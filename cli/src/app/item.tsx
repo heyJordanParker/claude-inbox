@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react'
-import Markdown from 'react-markdown'
+import { startTransition, useEffect, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react'
 import { actionsOf, type Action, type Given } from '../../../src/items/answers.js'
 import { kindOf } from '../../../src/items/drawings.js'
-import { closedLine, closingLines, closingOf, current, earlierNotes, isWithAgent, kindName, noteOn, notePlaceholder, plural, precedentLine, senderOf, sentCorrections, wording, type CardStatus, type Drawing, type Idea, type Item, type Note, type Person, type Senders, type Summary, type Thread } from '../../../src/items/item.js'
+import { closedLine, closingLines, closingOf, current, earlierNotes, isWithAgent, kindName, noteOn, notePlaceholder, plural, precedentLine, sentCorrections, wording, type CardStatus, type Drawing, type Idea, type Item, type Note, type Person, type Senders, type Summary, type Thread } from '../../../src/items/item.js'
 import { childrenOf, drawingPath, evidenceOf, evidencePath, foldedLine, foldKey, folds, headingOf, ideaPath, ideasOf, isDrawingUnchanged, isLeftOpen, isUnfolded, readingOf, rootGroups, summaryOf, titleOf, unseenAt, withRemoved, type Folds, type Node, type Part, type Reading } from '../../../src/items/tree.js'
 import { DrawingSubject, DrawingView, type OpenFile } from './drawing.js'
+import { Text } from './inspector/message.tsx'
 
 export type ItemActions = {
   readonly answer: (given: Given) => Promise<boolean>
@@ -29,71 +29,36 @@ function toggleFold(shared: Shared, path: string, isFoldedAtFirst = false): void
   shared.actions.toggleFold(foldKey(shared.item, path), !isUnfolded(shared, path, isFoldedAtFirst))
 }
 
-function Prose({ text }: { readonly text: string }): ReactNode {
+function Label({ children }: { readonly children: ReactNode }): ReactNode {
+  return <span className="label">{children}</span>
+}
+
+function Folder({ isOpen, onToggle, children }: { readonly isOpen: boolean; readonly onToggle: () => void; readonly children: ReactNode }): ReactNode {
   return (
-    <div className="prose">
-      <Markdown>{text.trim()}</Markdown>
-    </div>
-  )
-}
-
-type PartKind = 'goal' | 'problem' | 'solution' | 'option' | 'change'
-
-function Chip({ tone, kind, part, children }: { readonly tone: 'label' | 'folded' | 'unseen' | 'removed'; readonly kind?: Item['kind']; readonly part?: PartKind | undefined; readonly children: ReactNode }): ReactNode {
-  return (
-    <span className="tag" data-tone={tone} data-kind={kind} data-part={part}>
-      {children}
-    </span>
-  )
-}
-
-function partOf(node: Node): PartKind {
-  if (node.type !== 'solution') return node.type
-  return node.label === 'Option' ? 'option' : 'solution'
-}
-
-function Badge({ unseen }: { readonly unseen: 'new' | 'changed' | 'changed inside' }): ReactNode {
-  return <Chip tone="unseen">{unseen}</Chip>
-}
-
-export function Title({ title }: { readonly title: string }): ReactNode {
-  return title.split(/(\S+-\S+)/).map((part, index) =>
-    index % 2 === 0 ? (
-      part
-    ) : (
-      <span key={index} className="title__word">
-        {part}
-      </span>
-    ),
-  )
-}
-
-export function Sender({ title, color }: ReturnType<typeof senderOf>): ReactNode {
-  return (
-    <strong className="sender" data-color={color}>
-      {title}
-    </strong>
+    <button type="button" className="label" aria-expanded={isOpen} onClick={onToggle}>
+      {isOpen ? '▾' : '▸'} {children}
+    </button>
   )
 }
 
 function Mark({ shared, path }: { readonly shared: Shared; readonly path: string }): ReactNode {
   const unseen = unseenAt(shared, path)
-  return unseen === undefined ? null : <Badge unseen={unseen} />
+  return unseen === undefined ? null : <span className="label item-unseen">{unseen}</span>
 }
 
 function Was({ shared, path }: { readonly shared: Shared; readonly path: string }): ReactNode {
   const was = shared.revised.was.get(path)
-  return was === undefined ? null : <del className="was">{was}</del>
+  return was === undefined ? null : <del className="removed">{was}</del>
 }
 
 function removedPart(part: Part, path: string): ReactElement {
   return (
-    <div key={`removed:${path}`} className="part" data-removed>
-      <span className="part__marks">
-        {part.kind === 'idea' ? null : <Chip tone="folded">{part.kind}</Chip>}
-        <Chip tone="removed">{wording.removed}</Chip>
-      </span>
-      <del className="was">{part.words}</del>
+    <div key={`removed:${path}`} className="item-part">
+      <div className="chips">
+        {part.kind === 'idea' ? null : <Label>{part.kind}</Label>}
+        <Label>{wording.removed}</Label>
+      </div>
+      <del className="removed">{part.words}</del>
     </div>
   )
 }
@@ -101,7 +66,6 @@ function removedPart(part: Part, path: string): ReactElement {
 type WordsFormProps = {
   readonly id: string
   readonly label: string
-  readonly hotkey?: string
   readonly words: string
   readonly placeholder: string
   readonly submit: string
@@ -112,36 +76,26 @@ type WordsFormProps = {
   readonly ref?: Ref<HTMLTextAreaElement>
 }
 
-function WordsForm({ id, label, hotkey, words, placeholder, submit, hint, onSend, onCancel, autoFocus = false, ref }: WordsFormProps): ReactNode {
+function WordsForm({ id, label, words, placeholder, submit, hint, onSend, onCancel, autoFocus = false, ref }: WordsFormProps): ReactNode {
   const [text, setText] = useState(words)
-  const [isSending, setIsSending] = useState(false)
-  const sending = useRef(false)
   const send = async () => {
-    if (sending.current) return
-    sending.current = true
-    setIsSending(true)
-    const isSent = await onSend(text)
-    sending.current = false
-    setIsSending(false)
-    if (isSent) setText('')
+    const draft = text
+    setText('')
+    if (!(await onSend(draft))) setText(draft)
   }
   return (
     <form
-      className="note-editor"
+      className="ask"
+      aria-label={label}
       onSubmit={(event) => {
         event.preventDefault()
         void send()
       }}
     >
-      <label className="note-editor__label" htmlFor={id}>
-        {label}
-        {hotkey === undefined ? null : <kbd className="button__key">{hotkey}</kbd>}
-      </label>
       <textarea
         id={id}
         ref={ref}
-        className="note-editor__words"
-        rows={4}
+        rows={3}
         autoFocus={autoFocus}
         value={text}
         placeholder={placeholder}
@@ -156,17 +110,17 @@ function WordsForm({ id, label, hotkey, words, placeholder, submit, hint, onSend
           else onCancel()
         }}
       />
-      <span className="note-editor__actions">
-        <button type="submit" className="button" data-primary disabled={isSending}>
-          {submit}
-        </button>
+      <div className="acts">
+        <span className="hint grow">{hint}</span>
         {onCancel === undefined ? null : (
-          <button type="button" className="button" onClick={onCancel}>
+          <button type="button" className="clear" onClick={onCancel}>
             Cancel
           </button>
         )}
-        <span className="note-editor__hint">{hint}</span>
-      </span>
+        <button type="submit" className="send small">
+          {submit}
+        </button>
+      </div>
     </form>
   )
 }
@@ -184,9 +138,8 @@ function NoteOn({ shared, path, label = wording.note }: { readonly shared: Share
         submit="Save"
         hint="⌘↵ saves · Esc cancels"
         onSend={async (words) => {
-          const isSaved = await shared.actions.setNote(path, words)
-          if (isSaved) shared.setEditing(null)
-          return isSaved
+          shared.setEditing(null)
+          return shared.actions.setNote(path, words)
         }}
         onCancel={() => shared.setEditing(null)}
         autoFocus
@@ -194,8 +147,8 @@ function NoteOn({ shared, path, label = wording.note }: { readonly shared: Share
     )
   if (note === undefined) return null
   return (
-    <button type="button" className="note" onClick={() => shared.setEditing(key)}>
-      <span className="note__mark">✎</span> <em>{note.words}</em>
+    <button type="button" className="link-embed item-note" onClick={() => shared.setEditing(key)}>
+      ✎ {note.words}
     </button>
   )
 }
@@ -204,39 +157,34 @@ function NoteButton({ shared, path }: { readonly shared: Shared; readonly path: 
   const key = keyOf(shared.item, path)
   if (shared.editing === key || noteOn(shared.item, shared.person, path) !== undefined) return null
   return (
-    <button type="button" className="note-button" aria-label="Write a note here" onClick={() => shared.setEditing(key)}>
-      ✎
+    <button type="button" className="act quiet item-note-button" title="Write a note here" onClick={() => shared.setEditing(key)}>
+      ✎ Note
     </button>
   )
 }
 
-type HeadingProps = { readonly shared: Shared; readonly path: string; readonly part: PartKind; readonly label: string; readonly title: string; readonly summary: string; readonly precedent?: string | undefined; readonly status?: string | undefined }
+type HeadingProps = { readonly shared: Shared; readonly path: string; readonly label: string; readonly title: string; readonly summary: string; readonly precedent?: string | undefined; readonly status?: string | undefined }
 
-function Heading({ shared, path, part, label, title, summary, precedent, status }: HeadingProps): ReactNode {
+function Heading({ shared, path, label, title, summary, precedent, status }: HeadingProps): ReactNode {
   const isOpen = isUnfolded(shared, path)
-  const labeled = (
-    <Chip tone={isOpen ? 'label' : 'folded'} part={part}>
-      {label}
-    </Chip>
-  )
   return (
-    <div className="part">
-      <span className="part__marks">
+    <div className="item-part">
+      <div className="chips">
         {folds(path) ? (
-          <button type="button" className="folder" aria-expanded={isOpen} onClick={() => toggleFold(shared, path)}>
-            {labeled}
-          </button>
+          <Folder isOpen={isOpen} onToggle={() => toggleFold(shared, path)}>
+            {label}
+          </Folder>
         ) : (
-          labeled
+          <Label>{label}</Label>
         )}
-        {status === undefined ? null : <Chip tone="label">{status}</Chip>}
+        {status === undefined ? null : <Label>{status}</Label>}
         <Mark shared={shared} path={path} />
-      </span>
+      </div>
       <NoteButton shared={shared} path={path} />
-      <h3 className="part__title">{title}</h3>
-      {precedent === undefined ? null : <p className="part__aside">{precedentLine(precedent)}</p>}
+      <p className="item-title">{title}</p>
+      {precedent === undefined ? null : <p className="where">{precedentLine(precedent)}</p>}
       <Was shared={shared} path={path} />
-      {isOpen ? null : <p className="part__aside">{foldedLine(shared, path, summary)}</p>}
+      {isOpen ? null : <p className="where">{foldedLine(shared, path, summary)}</p>}
       <NoteOn shared={shared} path={path} />
     </div>
   )
@@ -246,23 +194,20 @@ function DrawingPart({ drawing, path, shared }: { readonly drawing: Drawing; rea
   const isFile = drawing.kind === 'files'
   const isOpen = isUnfolded(shared, path, isFile)
   return (
-    <div className="drawing-part">
-      <section className="drawing" data-open={isOpen}>
-        <header className="drawing__header">
-          <button type="button" className="folder" aria-expanded={isOpen} onClick={() => toggleFold(shared, path, isFile)}>
-            <Chip tone={isOpen ? 'label' : 'folded'}>{kindOf(drawing)}</Chip>
+    <div className="item-part">
+      <div className="block item-block">
+        <div className="block-head">
+          <button type="button" className="block-schema" aria-expanded={isOpen} onClick={() => toggleFold(shared, path, isFile)}>
+            {isOpen ? '▾' : '▸'} {kindOf(drawing)}
           </button>
-          <Mark shared={shared} path={path} />
           <DrawingSubject drawing={drawing} project={shared.item.project} onFile={shared.onFile} />
-          {!isOpen && isDrawingUnchanged(shared, path) ? <span className="drawing__note">{wording.unchanged}</span> : null}
-          <NoteButton shared={shared} path={path} />
-        </header>
-        {isOpen ? (
-          <div className="drawing__body">
-            <DrawingView drawing={drawing} onFile={shared.onFile} />
-          </div>
-        ) : null}
-      </section>
+          <Mark shared={shared} path={path} />
+          {!isOpen && isDrawingUnchanged(shared, path) ? <span className="faint">{wording.unchanged}</span> : null}
+          <span className="spacer" />
+        </div>
+        {isOpen ? <DrawingView drawing={drawing} onFile={shared.onFile} /> : null}
+      </div>
+      <NoteButton shared={shared} path={path} />
       <NoteOn shared={shared} path={path} />
     </div>
   )
@@ -274,15 +219,15 @@ function Evidence({ node, shared }: { readonly node: Node; readonly shared: Shar
   const path = evidencePath(node.path)
   const isOpen = isUnfolded(shared, path)
   return (
-    <div className="part">
-      <span className="part__marks">
-        <button type="button" className="folder" aria-expanded={isOpen} onClick={() => toggleFold(shared, path)}>
-          <Chip tone={isOpen ? 'label' : 'folded'}>{wording.evidence}</Chip>
-        </button>
-        <span className="part__aside">{plural(checks.length, 'check')}</span>
-      </span>
+    <div className="item-part">
+      <div className="chips">
+        <Folder isOpen={isOpen} onToggle={() => toggleFold(shared, path)}>
+          {wording.evidence}
+        </Folder>
+        <span className="where">{plural(checks.length, 'check')}</span>
+      </div>
       <NoteButton shared={shared} path={path} />
-      {isOpen ? <Prose text={checks.map((check) => `- ${check.trim()}`).join('\n')} /> : null}
+      {isOpen ? <Text text={checks.map((check) => `- ${check.trim()}`).join('\n')} /> : null}
       <NoteOn shared={shared} path={path} />
     </div>
   )
@@ -290,31 +235,25 @@ function Evidence({ node, shared }: { readonly node: Node; readonly shared: Shar
 
 function IdeaView({ idea, path, shared }: { readonly idea: Idea; readonly path: string; readonly shared: Shared }): ReactNode {
   return (
-    <div className="idea">
-      <div className="part">
-        <span className="part__marks">
-          <Mark shared={shared} path={path} />
-        </span>
+    <>
+      <div className="item-part">
         <NoteButton shared={shared} path={path} />
-        <Prose text={idea.idea} />
+        <Mark shared={shared} path={path} />
+        <Text text={idea.idea.trim()} />
         <Was shared={shared} path={path} />
         <NoteOn shared={shared} path={path} />
       </div>
       {idea.drawing === undefined ? null : <DrawingPart drawing={idea.drawing} path={drawingPath(path)} shared={shared} />}
-    </div>
+    </>
   )
 }
 
 function Ideas({ ideas, parent, shared }: { readonly ideas: readonly Idea[]; readonly parent: string; readonly shared: Shared }): ReactNode {
-  return (
-    <div className="ideas">
-      {withRemoved(
-        shared,
-        (index) => ideaPath(parent, index),
-        ideas.map((idea, index) => <IdeaView key={ideaPath(parent, index)} idea={idea} path={ideaPath(parent, index)} shared={shared} />),
-        removedPart,
-      )}
-    </div>
+  return withRemoved(
+    shared,
+    (index) => ideaPath(parent, index),
+    ideas.map((idea, index) => <IdeaView key={ideaPath(parent, index)} idea={idea} path={ideaPath(parent, index)} shared={shared} />),
+    removedPart,
   )
 }
 
@@ -323,10 +262,10 @@ function NodeView({ node, shared }: { readonly node: Node; readonly shared: Shar
   const status = isLeftOpen(node) ? wording.leftOpen : undefined
   const children = childrenOf(node)
   return (
-    <section className="node" data-type={node.type}>
-      <Heading shared={shared} path={node.path} part={partOf(node)} label={headingOf(node)} title={titleOf(node)} summary={summaryOf(node)} precedent={precedent} status={status} />
+    <section className="item-node">
+      <Heading shared={shared} path={node.path} label={headingOf(node)} title={titleOf(node)} summary={summaryOf(node)} precedent={precedent} status={status} />
       {isUnfolded(shared, node.path) ? (
-        <div className="node__body">
+        <div className="item-nest">
           {ideasOf(node).length === 0 ? null : <Ideas ideas={ideasOf(node)} parent={node.path} shared={shared} />}
           {node.type === 'change' && node.change.drawing !== undefined ? <DrawingPart drawing={node.change.drawing} path={drawingPath(node.path)} shared={shared} /> : null}
           <Evidence node={node} shared={shared} />
@@ -348,30 +287,26 @@ function NodeView({ node, shared }: { readonly node: Node; readonly shared: Shar
   )
 }
 
-function Section({ label, part, mark, children }: { readonly label: string; readonly part?: PartKind; readonly mark?: ReactNode; readonly children: ReactNode }): ReactNode {
+function Section({ label, mark, children }: { readonly label: string; readonly mark?: ReactNode; readonly children: ReactNode }): ReactNode {
   return (
-    <section className="section">
-      <span className="part__marks">
-        <Chip tone="label" part={part}>
-          {label}
-        </Chip>
+    <div className="item-part">
+      <div className="chips">
+        <Label>{label}</Label>
         {mark}
-      </span>
+      </div>
       {children}
-    </section>
+    </div>
   )
 }
 
 function Labeled({ shared, path, label, text }: { readonly shared: Shared; readonly path: string; readonly label: string; readonly text: string }): ReactNode {
   return (
-    <div className="part lead">
+    <Section label={label} mark={<Mark shared={shared} path={path} />}>
       <NoteButton shared={shared} path={path} />
-      <Section label={label} part="goal" mark={<Mark shared={shared} path={path} />}>
-        <Prose text={text} />
-        <Was shared={shared} path={path} />
-        <NoteOn shared={shared} path={path} />
-      </Section>
-    </div>
+      <Text text={text.trim()} />
+      <Was shared={shared} path={path} />
+      <NoteOn shared={shared} path={path} />
+    </Section>
   )
 }
 
@@ -382,10 +317,10 @@ function Lead({ shared }: { readonly shared: Shared }): ReactNode {
   return (
     <>
       <Labeled shared={shared} path="goal" label={wording.goal} text={content.goal} />
-      <section className="node">
-        <Heading shared={shared} path="problem" part="problem" label={wording.problem} title={content.problem.title} summary={plural(content.problem.ideas.length, 'idea')} />
+      <section className="item-node">
+        <Heading shared={shared} path="problem" label={wording.problem} title={content.problem.title} summary={plural(content.problem.ideas.length, 'idea')} />
         {isUnfolded(shared, 'problem') ? (
-          <div className="node__body">
+          <div className="item-nest">
             <Ideas ideas={content.problem.ideas} parent="problem" shared={shared} />
           </div>
         ) : null}
@@ -398,13 +333,11 @@ function Sent({ item, person }: { readonly item: Item; readonly person: Person }
   if (!isWithAgent(item, person)) return null
   return (
     <Section label={wording.sent}>
-      <ul className="notes">
-        {sentCorrections(item, person).map((correction) => (
-          <li key={`${correction.revision}:${correction.path}`} className="note" data-static>
-            <span className="note__mark">✎</span> <em>{`${correction.target}: ${correction.words}`}</em>
-          </li>
-        ))}
-      </ul>
+      {sentCorrections(item, person).map((correction) => (
+        <p key={`${correction.revision}:${correction.path}`} className="link-embed item-note">
+          ✎ {`${correction.target}: ${correction.words}`}
+        </p>
+      ))}
     </Section>
   )
 }
@@ -415,9 +348,7 @@ function Closing({ item, person, senders }: { readonly item: Item; readonly pers
   return (
     <Section label={closedLine(closing, Date.now())}>
       {closingLines(item, closing, senders).map((line) => (
-        <p key={line} className="prose">
-          {line}
-        </p>
+        <Text key={line} text={line} />
       ))}
     </Section>
   )
@@ -426,29 +357,25 @@ function Closing({ item, person, senders }: { readonly item: Item; readonly pers
 type Linked = { readonly statusOf: (item: Summary) => CardStatus | undefined; readonly onView: (id: string) => void }
 
 function ThreadLinks({ items, statusOf, onView }: Linked & { readonly items: readonly Summary[] }): ReactNode {
-  return (
-    <ul className="thread-links">
-      {items.map((each) => {
-        const status = statusOf(each)
-        return (
-          <li key={each.id}>
-            <a className="thread__link" href={`/items/${encodeURIComponent(each.id)}${location.search}`} onClick={(event) => {
-              event.preventDefault()
-              onView(each.id)
-            }}>
-              <span className="thread__kind" data-kind={each.kind}>
-                {kindName(each)}
-              </span>
-              <span className="thread__title">
-                <Title title={current(each).title} />
-              </span>
-              {status === undefined ? null : <span className="thread__status">{status.word}</span>}
-            </a>
-          </li>
-        )
-      })}
-    </ul>
-  )
+  return items.map((each) => {
+    const status = statusOf(each)
+    return (
+      <p key={each.id} className="item-link">
+        <span className="faint">{kindName(each)}</span>{' '}
+        <a
+          className="text-link"
+          href={`/items/${encodeURIComponent(each.id)}${location.search}`}
+          onClick={(event) => {
+            event.preventDefault()
+            onView(each.id)
+          }}
+        >
+          {current(each).title}
+        </a>
+        {status === undefined ? null : <span className="faint"> · {status.word}</span>}
+      </p>
+    )
+  })
 }
 
 function ThreadParts({ thread, ...linked }: Linked & { readonly thread: Thread }): ReactNode {
@@ -473,16 +400,12 @@ function EarlierNotes({ shared }: { readonly shared: Shared }): ReactNode {
   if (earlier.length === 0) return null
   return (
     <Section label={wording.earlierNotes}>
-      <p className="part__aside">{wording.earlierNotesHint}</p>
-      <ul className="notes">
-        {earlier.map((note) => (
-          <li key={`${note.revision}:${note.path}`}>
-            <button type="button" className="note" aria-label={`Drop the note on ${note.target}`} onClick={() => shared.actions.dropNote(note)}>
-              <span className="note__mark">✎</span> <em>{`${note.target}: ${note.words}`}</em>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <p className="where">{wording.earlierNotesHint}</p>
+      {earlier.map((note) => (
+        <button key={`${note.revision}:${note.path}`} type="button" className="link-embed item-note" title={`Drop the note on ${note.target}`} onClick={() => shared.actions.dropNote(note)}>
+          ✎ {`${note.target}: ${note.words}`}
+        </button>
+      ))}
     </Section>
   )
 }
@@ -497,20 +420,12 @@ function Actions({ shared, next }: { readonly shared: Shared; readonly next: Sum
   const actions = actionsOf(item, shared.person, { hasNext: next !== undefined, isCommenting: shared.editing === commentKey })
   const answering = actions.find(({ does }) => does === 'answer')
   const answerBox = useRef<HTMLTextAreaElement>(null)
-  const [isSending, setIsSending] = useState(false)
-  const sending = useRef(false)
   const press = (action: Action) => {
     const { does } = action
     if (does === 'answer') return answerBox.current?.focus()
     if (does === 'comment') return shared.setEditing(commentKey)
     if (does === 'next') return shared.actions.next()
-    if (sending.current) return
-    sending.current = true
-    setIsSending(true)
-    void shared.actions.answer(does).finally(() => {
-      sending.current = false
-      setIsSending(false)
-    })
+    void shared.actions.answer(does)
   }
   const latest = useRef({ actions, press })
   latest.current = { actions, press }
@@ -527,60 +442,70 @@ function Actions({ shared, next }: { readonly shared: Shared; readonly next: Sum
   }, [])
   if (actions.length === 0) return null
   return (
-    <footer className="answer-bar">
-      {answering === undefined ? null : (
-        <WordsForm
-          id={`answer:${item.id}`}
-          ref={answerBox}
-          label={answering.label}
-          {...(answering.hotkey === undefined ? {} : { hotkey: answering.hotkey })}
-          words=""
-          placeholder={wording.answerPlaceholder}
-          submit="Send"
-          hint="⌘↵ sends"
-          onSend={(words) => shared.actions.answer({ kind: 'answer', words })}
-        />
-      )}
-      <NoteOn shared={shared} path="" label={wording.comment} />
-      <div className="actions__buttons">
-        {actions.filter(({ does }) => does !== 'answer').map((action) => (
-          <button key={action.id} type="button" className="button" data-primary={action.isPrimary} disabled={isSending && action.does !== 'comment'} title={action.id === 'next' && next !== undefined ? `${kindName(next)}: ${current(next).title}` : undefined} onClick={() => press(action)}>
-            {action.label}
-            {action.hotkey === undefined ? null : <kbd className="button__key">{action.hotkey}</kbd>}
-          </button>
-        ))}
+    <div className="composer">
+      <div className="composer-box">
+        {answering === undefined ? null : (
+          <WordsForm id={`answer:${item.id}`} ref={answerBox} label={answering.label} words="" placeholder={wording.answerPlaceholder} submit="Send" hint="⌘↵ sends" onSend={(words) => shared.actions.answer({ kind: 'answer', words })} />
+        )}
+        <NoteOn shared={shared} path="" label={wording.comment} />
+        <div className="composer-footer acts">
+          {actions
+            .filter(({ does }) => does !== 'answer')
+            .map((action) => (
+              <button key={action.id} type="button" className={action.isPrimary ? 'send small' : 'act'} title={action.id === 'next' && next !== undefined ? `${kindName(next)}: ${current(next).title}` : undefined} onClick={() => press(action)}>
+                {action.label}
+                {action.hotkey === undefined ? null : <span className="item-key">{action.hotkey}</span>}
+              </button>
+            ))}
+        </div>
       </div>
-    </footer>
+    </div>
   )
 }
 
 type Drawn = Linked & { readonly item: Item; readonly person: Person; readonly senders: Senders; readonly thread: Thread; readonly folds: Folds; readonly editing: string | null; readonly setEditing: (key: string | null) => void; readonly actions: ItemActions; readonly onFile: OpenFile }
 
+let read: { readonly item: Item; readonly person: Person; readonly folds: Folds; readonly reading: Reading } | undefined
+
+function readingFor(item: Item, person: Person, folds: Folds): Reading {
+  if (read?.item !== item || read.person !== person || read.folds !== folds) read = { item, person, folds, reading: readingOf(item, person, folds) }
+  return read.reading
+}
+
 function sharedOf({ item, person, folds, editing, setEditing, actions, onFile }: Drawn): Shared {
-  return { ...readingOf(item, person, folds), editing, setEditing, actions, onFile }
+  return { ...readingFor(item, person, folds), editing, setEditing, actions, onFile }
+}
+
+const firstNodes = 2
+
+function useWhole(id: string): boolean {
+  const [whole, setWhole] = useState<string | null>(null)
+  useEffect(() => startTransition(() => setWhole(id)), [id])
+  return whole === id
 }
 
 export function ItemBody(drawn: Drawn): ReactNode {
   const { item, person, senders, thread, statusOf, onView } = drawn
   const shared = sharedOf(drawn)
+  const isWhole = useWhole(item.id)
   return (
-    <article className="entry" aria-label={current(item).title}>
+    <article className="item-body" aria-label={current(item).title}>
       <Was shared={shared} path="title" />
-      <div className="item__body">
-        <Closing item={item} person={person} senders={senders} />
-        <ThreadParts thread={thread} statusOf={statusOf} onView={onView} />
-        <Sent item={item} person={person} />
-        <EarlierNotes shared={shared} />
-        <Lead shared={shared} />
-        {rootGroups(current(item)).flatMap(({ part, nodes }) =>
+      <Closing item={item} person={person} senders={senders} />
+      <ThreadParts thread={thread} statusOf={statusOf} onView={onView} />
+      <Sent item={item} person={person} />
+      <EarlierNotes shared={shared} />
+      <Lead shared={shared} />
+      {rootGroups(current(item))
+        .flatMap(({ part, nodes }) =>
           withRemoved(
             shared,
             (index) => `${part}${index}`,
             nodes.map((node) => <NodeView key={node.path} node={node} shared={shared} />),
             removedPart,
           ),
-        )}
-      </div>
+        )
+        .slice(0, isWhole ? undefined : firstNodes)}
     </article>
   )
 }

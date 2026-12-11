@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@cfworker/json-schema": "4.1.1",
-    "@cmodjs/core": "20.5.0",
+    "@cmodjs/core": "20.6.0",
     "beautiful-mermaid": "1.1.3"
   }
 }

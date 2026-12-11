@@ -367,10 +367,12 @@ test('every frame says whether each session runs, so a session that stops moves 
   await new Promise((resolve) => setTimeout(resolve, 100))
 })
 
-test('GET /api/items is no route, since the stream carries the listing', async () => {
-  const { call } = await started()
+test('GET /api/items answers every item whole, so the tab opens any item from memory', async () => {
+  const { item, call } = await started()
 
-  expect((await call('/api/items')).status).toBe(404)
+  const items = (await (await call('/api/items')).json()) as Item[]
+
+  expect(items.map((each) => [each.id, each.revisions.at(-1)?.content])).toEqual([[item.id, item.revisions.at(-1)?.content]])
 })
 
 test('an Approve through the API stores the answer core.answer stores, with the notes, and says a running session hears it', async () => {

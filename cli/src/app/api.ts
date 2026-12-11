@@ -41,6 +41,7 @@ function waited(failures: number): Promise<void> {
 }
 
 export const api = {
+  items: () => call<readonly Item[]>('/api/items'),
   item: (id: string) => call<Item>(`/api/items/${id}`),
   answer: (id: string, seen: number, given: Given) => call<{ readonly person: Person; readonly isUnheard: boolean }>(`/api/items/${id}/answer`, { method: 'POST', body: { seen, ...given } }),
   setNote: (id: string, path: string, revision: number, words: string) => call<{ readonly person: Person }>(`/api/items/${id}/notes`, { method: 'PUT', body: { path, revision, words } }),

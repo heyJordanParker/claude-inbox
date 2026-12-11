@@ -70,6 +70,13 @@ function json(status: number, body: unknown): Response {
   return Response.json(body, { status, headers: { 'content-security-policy': csp } })
 }
 
+function compressed(request: Request, body: unknown): Response {
+  const text = JSON.stringify(body)
+  const headers = { 'content-type': 'application/json;charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': csp }
+  if (!(request.headers.get('accept-encoding') ?? '').includes('gzip')) return new Response(text, { headers })
+  return new Response(Bun.gzipSync(text), { headers: { ...headers, 'content-encoding': 'gzip' } })
+}
+
 function tailnetOf({ CMOD_TAILNET_NAME: name, CMOD_TAILNET_LOGIN: login }: NodeJS.ProcessEnv): Tailnet | undefined {
   if (name === undefined && login === undefined) return undefined
   if (name === undefined || name === '' || login === undefined || login === '') throw new Error('CMOD_TAILNET_NAME and CMOD_TAILNET_LOGIN must be set together, as cmod sets them for a web app.')
@@ -242,8 +249,8 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   }
 
   const onItem = async (request: Request, url: URL, id: string, action: string | undefined): Promise<Response> => {
+    if (action === undefined && request.method === 'GET') return compressed(request, items.get(id) ?? (await found(id)))
     const item = await found(id)
-    if (action === undefined && request.method === 'GET') return json(200, item)
     if (action === 'file' && request.method === 'GET') return fileOf(item, url)
     if (action === 'answer' && request.method === 'POST') {
       const body = await bodyOf(request)
@@ -268,10 +275,12 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     throw new Refusal(405, `${request.method} ${url.pathname} is not an inbox route.`)
   }
 
-  const page = (pathname: string): Response => {
+  const page = async (request: Request, pathname: string): Promise<Response> => {
     const asset = assets[pathname] ?? (/\.[a-z0-9]+$/i.test(pathname) ? undefined : { path: shell, type: 'text/html;charset=utf-8' })
     if (asset === undefined) throw new Refusal(404, `${pathname} is not part of the inbox.`)
-    return new Response(Bun.file(asset.path), { headers: { 'content-type': asset.type, 'cache-control': 'no-cache', 'content-security-policy': csp } })
+    const headers = { 'content-type': asset.type, 'cache-control': 'no-cache', 'content-security-policy': csp }
+    if (!(request.headers.get('accept-encoding') ?? '').includes('gzip')) return new Response(Bun.file(asset.path), { headers })
+    return new Response(Bun.gzipSync(await Bun.file(asset.path).bytes()), { headers: { ...headers, 'content-encoding': 'gzip' } })
   }
 
   const route = async (request: Request, url: URL, server: Bun.Server<undefined>): Promise<Response> => {
@@ -279,10 +288,11 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     const isApi = pathname === '/api' || pathname.startsWith('/api/')
     if (!isApi) {
       if (request.method !== 'GET') throw new Refusal(405, `${request.method} ${pathname} is not an inbox route.`)
-      return page(pathname)
+      return page(request, pathname)
     }
     if (pathname === '/api/events' && request.method === 'GET') return events(request, url, server)
     if (pathname === '/api/outbox' && request.method === 'GET') return json(200, { pending: outbox.pending() })
+    if (pathname === '/api/items' && request.method === 'GET') return compressed(request, [...items.values()])
     const [, thread] = threadReplyRoute.exec(pathname) ?? []
     if (thread !== undefined && request.method === 'POST') return json(200, await outbox.send(decodeURIComponent(thread), replyOf(await bodyOf(request))))
     const matched = itemRoute.exec(pathname)

@@ -17,6 +17,8 @@ export function Feed(props: {
   older?: () => Promise<boolean>
   /** The message to show: its ID, and which time it was asked for, since asking again marks it again. */
   target?: { id: string; time: number } | null
+  /** Where it opens: at its newest message, as a chat does, or at its top, as a document does, which a new scope needs a new Feed for. */
+  start?: 'top' | 'bottom'
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -64,7 +66,8 @@ export function Feed(props: {
   }
 
   useLayoutEffect(() => {
-    toBottom()
+    if (props.start === 'top') pinned.current = false
+    else toBottom()
     lastSeen.current = props.last
     done.current = false
   }, [props.scope])

@@ -1,40 +1,8 @@
-import bash from '@shikijs/langs/bash'
-import css from '@shikijs/langs/css'
-import go from '@shikijs/langs/go'
-import html from '@shikijs/langs/html'
-import javascript from '@shikijs/langs/javascript'
-import json from '@shikijs/langs/json'
-import jsx from '@shikijs/langs/jsx'
-import markdown from '@shikijs/langs/markdown'
-import php from '@shikijs/langs/php'
-import python from '@shikijs/langs/python'
-import rust from '@shikijs/langs/rust'
-import sql from '@shikijs/langs/sql'
-import toml from '@shikijs/langs/toml'
-import tsx from '@shikijs/langs/tsx'
-import typescript from '@shikijs/langs/typescript'
-import yaml from '@shikijs/langs/yaml'
-import githubDark from '@shikijs/themes/github-dark'
-import githubLight from '@shikijs/themes/github-light'
-import { renderMermaidSVGAsync } from 'beautiful-mermaid'
 import { useEffect, useState, type ReactNode } from 'react'
-import { createHighlighterCore, type HighlighterCore, type ThemedToken } from 'shiki/core'
-import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { changeCounts, changeWords, diagramKindOf, diffOf, diffRowsOf, lineRange, statsOf, treeOf, type Mark, type TreeRow } from '../../../src/items/drawings.js'
-import { projectName, whereLine, type Change, type Diagram, type Drawing } from '../../../src/items/item.js'
+import { projectName, whereLine, type Change, type Drawing } from '../../../src/items/item.js'
 
 export type OpenFile = (path: string, diff: string | undefined) => void
-
-let highlighter: Promise<HighlighterCore> | undefined
-
-function highlighterOf(): Promise<HighlighterCore> {
-  highlighter ??= createHighlighterCore({ themes: [githubLight, githubDark], langs: [bash, css, go, html, javascript, json, jsx, markdown, php, python, rust, sql, toml, tsx, typescript, yaml], engine: createJavaScriptRegexEngine() })
-  return highlighter
-}
-
-function languageOf(path: string): string | undefined {
-  return path.split('.').at(-1)
-}
 
 type RowKind = 'add' | 'remove' | 'context' | 'meta'
 
@@ -64,119 +32,41 @@ function plainRows(code: string, firstLine: number | undefined): Row[] {
   return code.split('\n').map((text, index) => ({ kind: 'context', text, ...(firstLine === undefined ? {} : { number: firstLine + index }) }))
 }
 
-function useTokens(rows: readonly Row[], language: string | undefined): readonly (readonly ThemedToken[])[] | undefined {
-  const [tokens, setTokens] = useState<readonly (readonly ThemedToken[])[] | undefined>(undefined)
-  const lang = language?.toLowerCase()
-  const code = rows.filter((row) => row.kind !== 'meta').map((row) => row.text).join('\n')
-  useEffect(() => {
-    setTokens(undefined)
-    if (lang === undefined) return
-    let isCurrent = true
-    void highlighterOf().then((ready) => {
-      if (isCurrent && ready.getLoadedLanguages().includes(lang)) setTokens(ready.codeToTokens(code, { lang, themes: { light: 'github-light', dark: 'github-dark' }, defaultColor: false }).tokens)
-    })
-    return () => {
-      isCurrent = false
-    }
-  }, [code, lang])
-  return tokens
-}
+const signs: Readonly<Record<RowKind, string>> = { add: '+', remove: '-', context: ' ', meta: '' }
 
-function CodeRows({ rows, language, label }: { readonly rows: readonly Row[]; readonly language: string | undefined; readonly label: string }): ReactNode {
-  const tokens = useTokens(rows, language)
-  let codeIndex = 0
+function Rows({ rows, label }: { readonly rows: readonly Row[]; readonly label: string }): ReactNode {
+  const numbered = rows.some((row) => row.number !== undefined)
   return (
-    <pre className="code-block" aria-label={label} data-highlighted={tokens !== undefined}>
-      {rows.map((row, index) => {
-        const lineTokens = row.kind === 'meta' ? undefined : tokens?.[codeIndex++]
-        return (
-          <span key={index} className="code__row" data-kind={row.kind}>
-            <span className="code__number">{row.number ?? ''}</span>
-            <span className="code__sign">{row.kind === 'add' ? '+' : row.kind === 'remove' ? '−' : ''}</span>
-            <span className="code__text">
-              {lineTokens === undefined
-                ? row.text
-                : lineTokens.map((token, n) => (
-                    <span key={n} style={token.htmlStyle as Record<string, string>}>
-                      {token.content}
-                    </span>
-                  ))}
-            </span>
-          </span>
-        )
-      })}
+    <pre className="block-raw item-code" aria-label={label}>
+      {rows.map((row, index) => (
+        <span key={index} className="item-line" data-kind={row.kind}>
+          {numbered ? <span className="item-line-number">{row.number ?? ''}</span> : null}
+          {signs[row.kind]}
+          {row.text}
+          {'\n'}
+        </span>
+      ))}
     </pre>
   )
 }
 
-export function DiffCode({ diff, path, language }: { readonly diff: string; readonly path?: string; readonly language?: string }): ReactNode {
-  return <CodeRows rows={diffRows(diff)} language={language ?? (path === undefined ? undefined : languageOf(path))} label={path === undefined ? 'diff' : `diff of ${path}`} />
+export function DiffCode({ diff, path }: { readonly diff: string; readonly path?: string }): ReactNode {
+  return <Rows rows={diffRows(diff)} label={path === undefined ? 'diff' : `diff of ${path}`} />
 }
 
-export function Code({ code, language, firstLine }: { readonly code: string; readonly language: string | undefined; readonly firstLine?: number }): ReactNode {
-  return <CodeRows rows={plainRows(code, firstLine)} language={language} label={language === undefined ? 'code' : `${language} code`} />
-}
-
-function themeColors(): { readonly bg: string; readonly fg: string; readonly line: string; readonly accent: string; readonly muted: string } {
-  const style = getComputedStyle(document.documentElement)
-  const token = (name: string) => style.getPropertyValue(name).trim()
-  return { bg: token('--surface'), fg: token('--text'), line: token('--text-secondary'), accent: token('--link'), muted: token('--text-secondary') }
-}
-
-const darkScheme = '(prefers-color-scheme: dark)'
-
-function useColorScheme(): 'light' | 'dark' {
-  const [scheme, setScheme] = useState<'light' | 'dark'>(() => (matchMedia(darkScheme).matches ? 'dark' : 'light'))
-  useEffect(() => {
-    const query = matchMedia(darkScheme)
-    const changed = (event: MediaQueryListEvent) => setScheme(event.matches ? 'dark' : 'light')
-    query.addEventListener('change', changed)
-    return () => query.removeEventListener('change', changed)
-  }, [])
-  return scheme
-}
-
-function MermaidImage({ diagram }: { readonly diagram: Diagram }): ReactNode {
-  const scheme = useColorScheme()
-  const [drawn, setDrawn] = useState<{ readonly url: string } | { readonly error: string } | undefined>(undefined)
-  useEffect(() => {
-    let url: string | undefined
-    let isCurrent = true
-    renderMermaidSVGAsync(diagram.mermaid, { ...themeColors(), transparent: true })
-      .then((svg) => {
-        url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-        if (isCurrent) setDrawn({ url })
-      })
-      .catch((error: unknown) => {
-        if (isCurrent) setDrawn({ error: error instanceof Error ? error.message : String(error) })
-      })
-    return () => {
-      isCurrent = false
-      if (url !== undefined) URL.revokeObjectURL(url)
-    }
-  }, [diagram.mermaid, scheme])
-  if (drawn === undefined) return <p className="drawing__note">Drawing the diagram…</p>
-  if ('error' in drawn) return <Code code={diagram.mermaid} language={undefined} />
-  return (
-    <div className="diagram">
-      <img className="diagram__image" src={drawn.url} alt={`${diagramKindOf(diagram)} diagram`} />
-    </div>
-  )
+export function Code({ code, label, firstLine }: { readonly code: string; readonly label: string; readonly firstLine?: number }): ReactNode {
+  return <Rows rows={plainRows(code, firstLine)} label={label} />
 }
 
 function Stats({ diffs }: { readonly diffs: readonly string[] }): ReactNode {
   if (diffs.length === 0) return null
   const { added, removed } = statsOf(diffs)
-  return (
-    <span className="stats">
-      <span className="stats__added">+{added}</span> <span className="stats__removed">−{removed}</span>
-    </span>
-  )
+  return <span className="faint">{`+${added} -${removed}`}</span>
 }
 
 function Counted({ changes }: { readonly changes: readonly (Change | undefined)[] }): ReactNode {
   return changeCounts(changes).map(({ change, count }) => (
-    <span key={change} className="change" data-change={change}>
+    <span key={change} className="faint">
       {count} {changeWords[change]}
     </span>
   ))
@@ -184,7 +74,7 @@ function Counted({ changes }: { readonly changes: readonly (Change | undefined)[
 
 function Opener({ path, onOpen }: { readonly path: string; readonly onOpen: () => void }): ReactNode {
   return (
-    <button type="button" className="opener" onClick={onOpen}>
+    <button type="button" className="text-link" onClick={onOpen}>
       {path}
     </button>
   )
@@ -210,7 +100,7 @@ export function DrawingSubject({ drawing, project, onFile }: { readonly drawing:
     return (
       <>
         <Opener path={drawing.path} onOpen={() => onFile(drawing.path, undefined)} />
-        <span className="drawing__note">{lineRange(drawing)}</span>
+        <span className="faint">{lineRange(drawing)}</span>
         <Stats diffs={[diffOf(drawing)]} />
       </>
     )
@@ -222,26 +112,25 @@ export function DrawingSubject({ drawing, project, onFile }: { readonly drawing:
       </>
     )
   if (drawing.kind === 'diagram') return <span>{diagramKindOf(drawing)}</span>
-  return <span className="drawing__note">{drawing.language}</span>
+  return <span className="faint">{drawing.language}</span>
 }
 
 const markKinds: Readonly<Record<Mark, RowKind>> = { '+': 'add', '-': 'remove', ' ': 'context' }
 
 function Marked({ rows, label, onFile }: { readonly rows: readonly TreeRow[]; readonly label: string; readonly onFile: OpenFile }): ReactNode {
   return (
-    <pre className="code-block code--marked" aria-label={label}>
+    <pre className="block-raw item-code" aria-label={label}>
       {rows.map(({ mark, line, path, diff }, index) => (
-        <span key={index} className="code__row" data-kind={markKinds[mark]}>
-          <span className="code__sign">{mark === '-' ? '−' : mark}</span>
-          <span className="code__text">
-            {path === undefined ? (
-              line
-            ) : (
-              <button type="button" className="code__opener" onClick={() => onFile(path, diff)}>
-                {line}
-              </button>
-            )}
-          </span>
+        <span key={index} className="item-line" data-kind={markKinds[mark]}>
+          {mark}
+          {path === undefined ? (
+            line
+          ) : (
+            <button type="button" className="item-line-opener" onClick={() => onFile(path, diff)}>
+              {line}
+            </button>
+          )}
+          {'\n'}
         </span>
       ))}
     </pre>
@@ -252,10 +141,10 @@ export function DrawingView({ drawing, onFile }: { readonly drawing: Drawing; re
   if (drawing.kind === 'files') return <Marked rows={treeOf(drawing)} label="files" onFile={onFile} />
   if (drawing.kind === 'api') return <Marked rows={treeOf(drawing)} label={`API of ${drawing.path}`} onFile={onFile} />
   if (drawing.kind === 'diff') return <DiffCode diff={diffOf(drawing)} path={drawing.path} />
-  if (drawing.kind === 'table') return <DiffCode diff={diffOf(drawing)} language="typescript" />
-  if (drawing.kind === 'diagram') return <MermaidImage diagram={drawing} />
+  if (drawing.kind === 'table') return <DiffCode diff={diffOf(drawing)} />
+  if (drawing.kind === 'diagram') return <Code code={drawing.drawn === '' ? drawing.mermaid : drawing.drawn} label={`${diagramKindOf(drawing)} diagram`} />
   if (drawing.language === 'diff') return <Marked rows={diffRowsOf(drawing.code)} label="diff" onFile={onFile} />
-  return <Code code={drawing.code} language={drawing.language} />
+  return <Code code={drawing.code} label={`${drawing.language} code`} />
 }
 
 export type ShownFile = { readonly id: string; readonly project: string; readonly path: string; readonly diff: string | undefined }
@@ -274,17 +163,19 @@ export function FileView({ file, read, onClose }: { readonly file: ShownFile; re
     }
   }, [file, read])
   return (
-    <article className="file-view" aria-label={file.path}>
-      <header className="file__header">
-        <button type="button" className="button" onClick={onClose}>
+    <section className="item-part" aria-label={file.path}>
+      <div className="acts">
+        <button type="button" className="act" onClick={onClose}>
           ← Back to the item
         </button>
-        <div className="file__title">
-          <h2 className="file__path">{file.path}</h2>
-          <p className="file__where">{whereLine(file.project, file.diff !== undefined)}</p>
+      </div>
+      <div className="block">
+        <div className="block-head">
+          <span className="block-schema">{file.path}</span>
+          <span className="faint">{whereLine(file.project, file.diff !== undefined)}</span>
         </div>
-      </header>
-      {text === undefined ? <p className="drawing__note">Reading {file.path}…</p> : 'error' in text ? <p className="notice__text" data-tone="error">{text.error}</p> : file.diff === undefined ? <Code code={text.text} language={languageOf(file.path)} firstLine={1} /> : <DiffCode diff={text.text} path={file.path} />}
-    </article>
+        {text === undefined ? null : 'error' in text ? <p className="block-raw error-text">{text.error}</p> : file.diff === undefined ? <Code code={text.text} label={file.path} firstLine={1} /> : <DiffCode diff={text.text} path={file.path} />}
+      </div>
+    </section>
   )
 }

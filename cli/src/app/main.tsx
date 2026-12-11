@@ -1,9 +1,9 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { Given } from '../../../src/items/answers.js'
+import { answeredWith, withNote, withoutNote, type Given } from '../../../src/items/answers.js'
 import { itemIdOf, threadIdOf } from '../../../src/items/board.js'
 import { unfollowedWarning } from '../../../src/items/heard.js'
-import { deliveriesOf, personOf, revisionOf, threadOf, threadStatusOf, type Item, type Note, type Summary } from '../../../src/items/item.js'
+import { deliveriesOf, personOf, revisionOf, threadOf, threadStatusOf, type Deliveries, type Item, type Note, type Person, type Summary } from '../../../src/items/item.js'
 import type { Folds } from '../../../src/items/tree.js'
 import { api, NoAnswer, Refused } from './api.js'
 import { FileView, type ShownFile } from './drawing.js'
@@ -13,7 +13,6 @@ import { toast } from './inspector/chrome.ts'
 import { here, navigate } from './inspector/nav.tsx'
 import { ItemBody, ItemComposer, type ItemActions } from './item.js'
 import './inspector/style.css'
-import './styles.css'
 
 const inbox = inboxBoard()
 
@@ -48,8 +47,20 @@ function useDrawing(): Drawing {
   )
 }
 
-function useShelf(): Shelf | undefined {
-  return useSyncExternalStore(inbox.onShelf, inbox.shelf)
+const delivered = new WeakMap<readonly Summary[], Deliveries>()
+
+function deliveriesIn(items: readonly Summary[]): Deliveries {
+  const known = delivered.get(items)
+  if (known !== undefined) return known
+  const deliveries = deliveriesOf(items)
+  delivered.set(items, deliveries)
+  return deliveries
+}
+
+function useWhole(id: string): Item | undefined {
+  const whole = useSyncExternalStore(inbox.onShelf, () => inbox.item(id))
+  useEffect(() => inbox.need(id), [id])
+  return whole
 }
 
 function failed(error: unknown): false {
@@ -57,40 +68,31 @@ function failed(error: unknown): false {
   return false
 }
 
-function useItem(summary: Summary | undefined): Item | undefined {
-  const [opened, setOpened] = useState<Item | undefined>(undefined)
-  useEffect(() => {
-    if (summary === undefined) return
-    let isCurrent = true
-    api
-      .item(summary.id)
-      .then((item) => isCurrent && setOpened(item))
-      .catch((error: unknown) => isCurrent && failed(error))
-    return () => {
-      isCurrent = false
-    }
-  }, [summary?.id, summary?.updatedAt])
-  return opened?.id === summary?.id ? opened : undefined
+function optimistic(write: () => Promise<unknown>): Promise<boolean> {
+  try {
+    write().catch(failed)
+    return Promise.resolve(true)
+  } catch (error) {
+    return Promise.resolve(failed(error))
+  }
 }
 
 function actionsFor(item: Summary): ItemActions {
   return {
     answer: (given: Given) =>
-      api
-        .answer(item.id, revisionOf(item), given)
-        .then(({ isUnheard }) => {
-          setDrawing((was) => ({ ...was, editing: null }))
-          if (isUnheard) toast(unfollowedWarning(item).message)
-          return true
-        })
-        .catch(failed),
+      optimistic(() => {
+        const seen = revisionOf(item)
+        const sent = inbox.write(item.id, (whole, person) => answeredWith(whole, person, seen, given), () =>
+          api.answer(item.id, seen, given).then(({ isUnheard }) => {
+            if (isUnheard) toast(unfollowedWarning(item).message)
+          }),
+        )
+        setDrawing((was) => ({ ...was, editing: null }))
+        return sent
+      }),
     next: () => {},
-    setNote: (path: string, words: string) =>
-      api
-        .setNote(item.id, path, revisionOf(item), words)
-        .then(() => true)
-        .catch(failed),
-    dropNote: (note: Note) => void api.dropNote(item.id, note).catch(failed),
+    setNote: (path: string, words: string) => optimistic(() => inbox.write(item.id, (whole, person) => withNote(whole, person, path, revisionOf(whole), words), () => api.setNote(item.id, path, revisionOf(item), words))),
+    dropNote: (note: Note) => void optimistic(() => inbox.write(item.id, (whole, person) => withoutNote(whole, person, note.path, note.revision), () => api.dropNote(item.id, note))),
     toggleFold: (key: string, isOpenNow: boolean) =>
       setDrawing((was) => {
         const folds = { ...was.folds, [key]: isOpenNow }
@@ -104,20 +106,30 @@ function actionsFor(item: Summary): ItemActions {
   }
 }
 
-function ItemPart({ id, part }: { readonly id: string; readonly part: 'root' | 'composer' }): ReactNode {
-  const shelf = useShelf()
+function useShelfPart<Part>(part: (shelf: Shelf) => Part): Part | undefined {
+  return useSyncExternalStore(inbox.onShelf, () => {
+    const shelf = inbox.shelf()
+    return shelf === undefined ? undefined : part(shelf)
+  })
+}
+
+const ItemPart = memo(function ItemPart({ id, part }: { readonly id: string; readonly part: 'root' | 'composer' }): ReactNode {
+  const items = useShelfPart((shelf) => shelf.items)
+  const own = useShelfPart((shelf) => shelf.person[id])
+  const senders = useShelfPart((shelf) => shelf.senders)
   const { folds, editing, file } = useDrawing()
-  const summary = shelf?.items.find((each) => each.id === itemIdOf(id))
-  const item = useItem(summary)
-  if (shelf === undefined || summary === undefined) return null
-  if (item === undefined) return part === 'root' ? <p className="part__aside item-reading">Reading the item…</p> : null
-  const deliveries = deliveriesOf(shelf.items)
+  const item = useWhole(id)
+  const person = useMemo((): Person => own ?? { notes: [], answers: [], lastRead: -1 }, [own])
+  const summary = items?.find((each) => each.id === id)
+  if (items === undefined || senders === undefined || summary === undefined || item === undefined) return null
+  const deliveries = deliveriesIn(items)
+  const people = () => inbox.shelf()?.person ?? {}
   const drawn = {
     item,
-    person: personOf(shelf.person, summary),
-    senders: shelf.senders,
-    thread: threadOf(summary, shelf.items, deliveries),
-    statusOf: (each: Summary) => threadStatusOf(each, personOf(shelf.person, each), shelf.senders, deliveries),
+    person,
+    senders,
+    thread: threadOf(summary, items, deliveries),
+    statusOf: (each: Summary) => threadStatusOf(each, personOf(people(), each), senders, deliveries),
     onView: (each: string) => navigate(here({ thread: threadIdOf(each) })),
     folds,
     editing,
@@ -128,15 +140,18 @@ function ItemPart({ id, part }: { readonly id: string; readonly part: 'root' | '
   if (part === 'composer') return <ItemComposer {...drawn} next={undefined} />
   if (file !== null && file.id === item.id) return <FileView file={file} read={api.file} onClose={() => setDrawing((was) => ({ ...was, file: null }))} />
   return <ItemBody {...drawn} />
+})
+
+function drawItem(thread: string): { readonly root: ReactNode; readonly composer: ReactNode } | null {
+  const id = itemIdOf(thread)
+  return id === undefined ? null : { root: <ItemPart id={id} part="root" />, composer: <ItemPart id={id} part="composer" /> }
 }
 
-const drawItem = (id: string) => (itemIdOf(id) === undefined ? null : { root: <ItemPart id={id} part="root" />, composer: <ItemPart id={id} part="composer" /> })
+function done(threads: string[]): void {
+  const reports = (inbox.shelf()?.items ?? []).filter((item) => item.kind === 'report' && threads.includes(threadIdOf(item.id)))
+  for (const report of reports) actionsFor(report).answer({ kind: 'acknowledge' })
+}
 
 const root = document.getElementById('root')
 if (root === null) throw new Error('index.html has no #root element.')
-function done(threads: string[]): void {
-  const reports = (inbox.shelf()?.items ?? []).filter((item) => item.kind === 'report' && threads.includes(threadIdOf(item.id)))
-  for (const report of reports) void api.answer(report.id, revisionOf(report), { kind: 'acknowledge' }).catch(failed)
-}
-
 createRoot(root).render(<App team={inbox.board} item={drawItem} done={done} />)

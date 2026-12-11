@@ -130,7 +130,7 @@ export function ThreadPane(props: { id: string; target: Where['target']; state: 
           ))}
         </dl>
       )}
-      <Feed scope={`thread:${id}`} target={props.target} first={id} last={`${t?.replies.at(-1)?.id ?? id}+${t?.pending.length ?? 0}`}>
+      <Feed key={id} scope={`thread:${id}`} target={props.target} start={props.item ? 'top' : 'bottom'} first={id} last={`${t?.replies.at(-1)?.id ?? id}+${t?.pending.length ?? 0}`}>
         {!t ? (
           <p className="empty">{missing ? 'No such thread' : 'Loading…'}</p>
         ) : (

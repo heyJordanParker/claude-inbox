@@ -1,6 +1,7 @@
 import { BoardError, type Board, type BoardEventView, type InboxEventView, type InboxItemView, type Me, type MessageView, type ThreadView } from '@vercel/board'
+import { readTo, removedAt, snoozedUntil, unreadFrom } from '../../../src/items/answers.js'
 import { itemIdOf, labelStatusOf, matches, threadIdOf } from '../../../src/items/board.js'
-import { deliveriesOf, isUnread, personOf, revisedAt, revisionNumber, revisionOf, senderOf, statusOf, type Answer, type PersonFiles, type Senders, type Summary } from '../../../src/items/item.js'
+import { deliveriesOf, isUnread, personOf, revisedAt, revisionOf, senderOf, statusOf, type Answer, type Deliveries, type Item, type Person, type PersonFiles, type Senders, type Summary } from '../../../src/items/item.js'
 import { api, follow, type Connection, type Listed } from './api.js'
 
 export type Shelf = { readonly items: readonly Summary[]; readonly person: PersonFiles; readonly repositories: Readonly<Record<string, string>>; readonly senders: Senders }
@@ -28,9 +29,8 @@ function answerText(answer: Answer): string {
 
 const answerWord: Readonly<Record<Answer['kind'], string>> = { approve: 'Approved', acknowledge: 'Done', correct: 'Requested changes', reject: 'Rejected', option: 'Chose', answer: 'Answered' }
 
-export function threadOfItem(item: Summary, shelf: Shelf, pending: readonly Pending[]): ThreadView {
+export function threadOfItem(item: Summary, shelf: Shelf, deliveries: Deliveries, pending: readonly Pending[]): ThreadView {
   const person = personOf(shelf.person, item)
-  const deliveries = deliveriesOf(shelf.items)
   const root = threadIdOf(item.id)
   const channel = channelOf(shelf.repositories[item.project] ?? item.project)
   const sender = senderOf(item.origin, item.project, shelf.senders)
@@ -64,22 +64,20 @@ export function threadOfItem(item: Summary, shelf: Shelf, pending: readonly Pend
   }) as MessageView
   const [first] = item.revisions
   const labels = { kind: item.kind, status: labelStatusOf(item, person, deliveries, shelf.senders), project: channel, session: sender.title }
-  const rootMessage = message(root, item.revisions.at(-1)?.content.title ?? '', labels, first?.session ?? item.origin.session, first?.at ?? item.updatedAt, null)
-  const revisions = item.revisions.slice(1).map((revision, index) => message(`${root}/r${revisionNumber(index + 1)}`, `Revision ${revisionNumber(index + 1)}: ${revision.content.title}`, { revision: String(revisionNumber(index + 1)) }, revision.session, revision.at, root))
-  const answers = person.answers.map((answer, index) => message(`${root}/a${index + 1}`, [answerWord[answer.kind], answerText(answer)].filter((each) => each !== '').join('\n'), { answer: answer.kind, revision: String(revisionNumber(answer.revision)) }, null, answer.at, root))
-  const withdrawn = item.withdrawal === undefined ? [] : [message(`${root}/w`, `Withdrawn: ${item.withdrawal.words}`, { status: 'withdrawn' }, item.withdrawal.by.session, item.withdrawal.at, root)]
+  const latest = item.revisions.at(-1)
+  const rootMessage = message(root, latest?.content.title ?? '', labels, latest?.session ?? first?.session ?? item.origin.session, first?.at ?? item.updatedAt, null)
+  const answers = person.answers.map((answer, index) => message(`${root}/a${index + 1}`, [answerWord[answer.kind], answerText(answer)].filter((each) => each !== '').join('\n'), {}, null, answer.at, root))
+  const withdrawn = item.withdrawal === undefined ? [] : [message(`${root}/w`, `Withdrawn: ${item.withdrawal.words}`, {}, item.withdrawal.by.session, item.withdrawal.at, root)]
   const waiting = pending.map((each) => message(`${root}/o/${each.reply.id}`, each.reply.text, { ...each.reply.labels, outbox: 'pending' }, null, each.at, root))
-  return { message: rootMessage, replies: [...revisions, ...answers, ...withdrawn].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).concat(waiting), cursor: '' }
+  return { message: rootMessage, replies: [...answers, ...withdrawn].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).concat(waiting), cursor: '' }
 }
 
-function isInInbox(item: Summary, shelf: Shelf): boolean {
-  const person = personOf(shelf.person, item)
+function isInInbox(item: Summary, person: Person): boolean {
   if (statusOf(item, person) !== 'open') return false
   return person.removedAt === undefined || person.removedAt < revisedAt(item)
 }
 
-function inboxItemOf(item: Summary, shelf: Shelf, thread: ThreadView, version: number): InboxItemView {
-  const person = personOf(shelf.person, item)
+function inboxItemOf(item: Summary, person: Person, thread: ThreadView, version: number): InboxItemView {
   const unread = isUnread(item, person)
   const snoozed = person.snoozedUntil !== undefined && at(person.snoozedUntil) > Date.now() ? person.snoozedUntil : null
   return {
@@ -125,13 +123,24 @@ function stream<Each>(listeners: Set<Waiter<Each>>, signal?: AbortSignal): Async
   })()
 }
 
-export type Inbox = { readonly board: Board; readonly shelf: () => Shelf | undefined; readonly onShelf: (listener: (shelf: Shelf) => void) => () => void; readonly onConnection: (listener: (connection: Connection) => void) => void }
+type Shown = { readonly thread: ThreadView; readonly threadKey: string; readonly inboxKey: string; readonly inInbox: boolean }
+
+export type Inbox = {
+  readonly board: Board
+  readonly shelf: () => Shelf | undefined
+  readonly onShelf: (listener: (shelf: Shelf) => void) => () => void
+  readonly onConnection: (listener: (connection: Connection) => void) => void
+  readonly item: (id: string) => Item | undefined
+  readonly need: (id: string) => void
+  readonly write: (id: string, change: (item: Item, person: Person) => Person, send: () => Promise<unknown>) => Promise<void>
+}
 
 export function inboxBoard(): Inbox {
   let shelf: Shelf | undefined
   let pending: readonly Pending[] = []
   let cursor = 0
-  const threads = new Map<string, ThreadView>()
+  const shown = new Map<string, Shown>()
+  const wholes = new Map<string, Item>()
   const shelfListeners = new Set<(shelf: Shelf) => void>()
   const connectionListeners = new Set<(connection: Connection) => void>()
   const boardListeners = new Set<Waiter<BoardEventView>>()
@@ -139,8 +148,6 @@ export function inboxBoard(): Inbox {
   let ready: () => void = () => {}
   const loaded = new Promise<void>((resolve) => (ready = resolve))
 
-  const pendingIn = (item: Summary) => pending.filter((each) => itemIdOf(each.thread) === item.id)
-  const threadOf = (item: Summary) => threadOfItem(item, shelf!, pendingIn(item))
   const held = (id: string): Summary => {
     const found = shelf?.items.find((item) => item.id === itemIdOf(id))
     if (found === undefined) throw new BoardError('not_found', `The inbox has no item ${id}.`, 404)
@@ -149,36 +156,56 @@ export function inboxBoard(): Inbox {
 
   const posted = (message: MessageView): BoardEventView => ({ cursor: String(++cursor), type: 'message.posted', createdAt: message.createdAt, payload: message, message, actor: { id: message.by.actor, ...message.author } }) as unknown as BoardEventView
 
+  const tellShelf = () => {
+    if (shelf !== undefined) for (const listener of shelfListeners) listener(shelf)
+  }
+
+  let drawn: { readonly shelf: Shelf; readonly pending: readonly Pending[] } | undefined
+  let deliveries: Deliveries = {}
+
   const take = (next: Shelf) => {
-    const before = threads
+    const was = drawn
+    const isWhole = was === undefined || was.pending !== pending || was.shelf.items !== next.items || was.shelf.senders !== next.senders || was.shelf.repositories !== next.repositories
     shelf = next
-    const changed: ThreadView[] = []
+    drawn = { shelf: next, pending }
+    if (isWhole) deliveries = deliveriesOf(next.items)
     const seen = new Set<string>()
     for (const item of next.items) {
-      const thread = threadOf(item)
-      seen.add(thread.message.id)
-      const was = before.get(thread.message.id)
-      threads.set(thread.message.id, thread)
-      if (was === undefined || was.message.version !== thread.message.version || JSON.stringify(was.message.labels) !== JSON.stringify(thread.message.labels)) changed.push(thread)
-      const inInbox = isInInbox(item, next)
+      seen.add(threadIdOf(item.id))
+      if (!isWhole && was.shelf.person[item.id] === next.person[item.id]) continue
+      const person = personOf(next.person, item)
+      const thread = threadOfItem(item, next, deliveries, pending.filter((each) => itemIdOf(each.thread) === item.id))
+      const id = thread.message.id
+      const before = shown.get(id)
+      const threadKey = JSON.stringify([thread.message.version, thread.message.labels, thread.message.text, thread.replies.length])
+      const inInbox = isInInbox(item, person)
+      const inboxKey = JSON.stringify([inInbox, isUnread(item, person), person.snoozedUntil, revisedAt(item), threadKey])
+      shown.set(id, { thread, threadKey, inboxKey, inInbox })
+      if (before?.threadKey !== threadKey) for (const each of [thread.message, ...thread.replies]) for (const listener of boardListeners) listener(posted(each))
+      if (before?.inboxKey === inboxKey) continue
       const event: InboxEventView = inInbox
-        ? { type: 'inbox.item', cursor: String(++cursor), change: 'arrived', item: inboxItemOf(item, next, thread, cursor) }
-        : { type: 'inbox.removed', cursor: String(++cursor), version: Number.MAX_SAFE_INTEGER, thread: thread.message.id, message: null, reader: you }
+        ? { type: 'inbox.item', cursor: String(++cursor), change: 'arrived', item: inboxItemOf(item, person, thread, cursor) }
+        : { type: 'inbox.removed', cursor: String(++cursor), version: Number.MAX_SAFE_INTEGER, thread: id, message: null, reader: you }
       for (const listener of inboxListeners) listener(event)
     }
-    for (const id of [...threads.keys()]) if (!seen.has(id)) threads.delete(id)
-    for (const thread of changed) for (const each of [thread.message, ...thread.replies]) for (const listener of boardListeners) listener(posted(each))
-    for (const listener of shelfListeners) listener(next)
+    for (const id of [...shown.keys()]) if (!seen.has(id)) shown.delete(id)
+    tellShelf()
   }
 
   const refreshOutbox = () =>
     api.outbox().then(
       (answer) => {
+        if (JSON.stringify(answer.pending) === JSON.stringify(pending)) return
         pending = answer.pending
         if (shelf !== undefined) take(shelf)
       },
       () => {},
     )
+
+  const keepWhole = (items: readonly Item[]) => {
+    for (const item of items) wholes.set(item.id, item)
+    tellShelf()
+  }
 
   follow(null, {
     onListed: (listed: Listed) => {
@@ -187,22 +214,48 @@ export function inboxBoard(): Inbox {
       take(listed)
       ready()
       void refreshOutbox()
+      void api.items().then(keepWhole, () => {})
     },
     onChanged: (changed) => {
       if (shelf === undefined) return
-      const items = new Map(shelf.items.map((item) => [item.id, item]))
+      const now = shelf
+      const isSame = (was: unknown, next: unknown) => JSON.stringify(was) === JSON.stringify(next)
+      const items = new Map(now.items.map((item) => [item.id, item]))
       for (const item of changed.items) items.set(item.id, item)
-      for (const id of changed.gone.items) items.delete(id)
-      const person = Object.fromEntries(Object.entries({ ...shelf.person, ...changed.person }).filter(([id]) => !changed.gone.person.includes(id)))
-      take({ ...shelf, items: [...items.values()], person, senders: changed.senders })
+      for (const id of changed.gone.items) {
+        items.delete(id)
+        wholes.delete(id)
+      }
+      const freshPeople = Object.entries(changed.person).filter(([id, each]) => !isSame(now.person[id], each))
+      const person = freshPeople.length === 0 && changed.gone.person.length === 0 ? now.person : Object.fromEntries(Object.entries({ ...now.person, ...Object.fromEntries(freshPeople) }).filter(([id]) => !changed.gone.person.includes(id)))
+      const isItemsSame = changed.items.length === 0 && changed.gone.items.length === 0
+      take({ ...now, items: isItemsSame ? now.items : [...items.values()], person, senders: isSame(now.senders, changed.senders) ? now.senders : changed.senders })
       void refreshOutbox()
+      const stale = changed.items.filter((item) => wholes.get(item.id)?.updatedAt !== item.updatedAt)
+      if (stale.length > 0) void Promise.all(stale.map((item) => api.item(item.id))).then(keepWhole, () => {})
     },
     onConnection: (connection) => {
       for (const listener of connectionListeners) listener(connection)
     },
   })
 
-  const all = () => [...threads.values()]
+  const write = (id: string, change: (item: Item, person: Person) => Person, send: () => Promise<unknown>): Promise<void> => {
+    const now = shelf
+    const item = wholes.get(id)
+    if (now === undefined || item === undefined) return send().then(() => {})
+    const before = now.person[id]
+    const after = change(item, personOf(now.person, item))
+    take({ ...now, person: { ...now.person, [id]: after } })
+    return send().then(
+      () => {},
+      (error: unknown) => {
+        if (shelf !== undefined && shelf.person[id] === after) take({ ...shelf, person: { ...Object.fromEntries(Object.entries(shelf.person).filter(([each]) => each !== id)), ...(before === undefined ? {} : { [id]: before }) } })
+        throw error
+      },
+    )
+  }
+
+  const all = () => [...shown.values()].map((each) => each.thread)
   const filtered = (query: { channel?: string; label?: readonly string[] | Record<string, string>; text?: string; from?: string } = {}) =>
     all().filter(
       (thread) =>
@@ -211,22 +264,26 @@ export function inboxBoard(): Inbox {
         (query.text === undefined || thread.message.text.toLowerCase().includes(query.text.toLowerCase())),
     )
   const newest = (thread: ThreadView) => (thread.replies.at(-1) ?? thread.message).createdAt
+  const inboxViews = (now: Shelf) =>
+    now.items.flatMap((item) => {
+      const each = shown.get(threadIdOf(item.id))
+      return each?.inInbox === true ? [inboxItemOf(item, personOf(now.person, item), each.thread, cursor)] : []
+    })
   const inboxPage = async (query: { unread?: boolean; read?: boolean; snoozed?: boolean; limit?: number } = {}) => {
     await loaded
-    const now = shelf!
-    const items = now.items
-      .filter((item) => isInInbox(item, now))
-      .map((item) => inboxItemOf(item, now, threads.get(threadIdOf(item.id)) ?? threadOf(item), cursor))
+    const views = inboxViews(shelf!)
+    const items = views
       .filter((item) => (query.snoozed === true ? item.snoozed !== null : item.snoozed === null))
       .filter((item) => (query.unread === true ? item.unread > 0 : query.read === true ? item.unread === 0 : true))
       .sort((a, b) => b.at.localeCompare(a.at))
-    const unread = now.items.filter((item) => isInInbox(item, now)).map((item) => inboxItemOf(item, now, threads.get(threadIdOf(item.id)) ?? threadOf(item), cursor)).filter((item) => item.unread > 0 && item.snoozed === null).length
+    const unread = views.filter((item) => item.unread > 0 && item.snoozed === null).length
     return { items: items.slice(0, query.limit ?? items.length), cursor: String(cursor), older: null, unread }
   }
-  const inboxItem = async (id: string, change: (item: Summary) => Promise<unknown>): Promise<InboxItemView> => {
+  const inboxItem = async (id: string, change: (item: Item, person: Person) => Person, send: (item: Summary) => Promise<unknown>): Promise<InboxItemView> => {
     const item = held(id)
-    await change(item)
-    return inboxItemOf(item, shelf!, threads.get(threadIdOf(item.id)) ?? threadOf(item), ++cursor)
+    await write(item.id, change, () => send(item))
+    const now = held(id)
+    return inboxItemOf(now, personOf(shelf!.person, now), shown.get(threadIdOf(now.id))!.thread, ++cursor)
   }
 
   const handle = {
@@ -268,7 +325,7 @@ export function inboxBoard(): Inbox {
     }),
     thread: async (id: string) => {
       await loaded
-      const thread = threads.get(threadIdOf(held(id).id))
+      const thread = shown.get(threadIdOf(held(id).id))?.thread
       if (thread === undefined) throw new BoardError('not_found', `The inbox has no thread ${id}.`, 404)
       return thread
     },
@@ -293,10 +350,17 @@ export function inboxBoard(): Inbox {
     inbox: {
       items: inboxPage,
       events: (_query: unknown, options: { signal?: AbortSignal } = {}) => stream(inboxListeners, options.signal),
-      mark: (id: string, options: { unread?: boolean } = {}) => inboxItem(id, (item) => (options.unread === true ? api.unread(item.id) : api.read(item.id, revisionOf(item)))),
-      snooze: (id: string, until: Date | null) => inboxItem(id, (item) => api.snooze(item.id, until === null ? null : until.toISOString())),
+      mark: (id: string, options: { unread?: boolean } = {}) =>
+        options.unread === true
+          ? inboxItem(id, (item, person) => unreadFrom(item, person), (item) => api.unread(item.id))
+          : inboxItem(id, (item, person) => readTo(person, revisionOf(item)), (item) => api.read(item.id, revisionOf(item))),
+      snooze: (id: string, until: Date | null) => {
+        const iso = until === null ? null : until.toISOString()
+        return inboxItem(id, (_item, person) => snoozedUntil(person, iso), (item) => api.snooze(item.id, iso))
+      },
       remove: async (id: string) => {
-        await api.remove(held(id).id)
+        const when = new Date().toISOString()
+        await inboxItem(id, (_item, person) => removedAt(person, when), (item) => api.remove(item.id))
       },
       add: () => refused('items you add by hand: every item an agent files is already here'),
       follow: () => refused('follows: every item an agent files reaches you'),
@@ -312,5 +376,10 @@ export function inboxBoard(): Inbox {
       return () => shelfListeners.delete(listener)
     },
     onConnection: (listener) => void connectionListeners.add(listener),
+    item: (id) => wholes.get(id),
+    need: (id) => {
+      if (!wholes.has(id)) void api.item(id).then((item) => keepWhole([item]), () => {})
+    },
+    write,
   }
 }

@@ -1,5 +1,5 @@
 import { AtSign, Bell, BellRing, CircleDot, Ellipsis, MessageSquare, Plus } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { InboxItemView } from '@vercel/board'
 import * as board from './board.ts'
 import { Avatar } from './message.tsx'
@@ -65,10 +65,12 @@ export function Inbox(props: { state: State; now: number; lead: ReactNode; where
   const shown = useRef<InboxItemView | null>(null)
   if (item && (shown.current === null || itemId(shown.current) !== itemId(item))) shown.current = item
   if (!item) shown.current = null
+  // The row moves at once, and the item it opens draws in the frames after, so a long one never holds the click.
+  const opened = useDeferredValue(item ? (shown.current ?? item) : undefined)
   // Opened from the unread ones, it's read, and stays among them while it's open.
   const rows = inboxRows(state, list, now, shown.current !== null && itemUnread(shown.current) ? shown.current : null)
   const chosen = rows.filter((row) => picked.includes(itemId(row)))
-  const pick = (id: string) => setPicked((was) => (was.includes(id) ? was.filter((each) => each !== id) : [...was, id]))
+  const pick = useCallback((id: string) => setPicked((was) => (was.includes(id) ? was.filter((each) => each !== id) : [...was, id])), [])
 
   // What's open beside the list is read: as it's opened, and as more arrives in it while it's
   // looked at. In a tab nobody is looking at, once they come back to it. Not one its reader just
@@ -100,10 +102,12 @@ export function Inbox(props: { state: State; now: number; lead: ReactNode; where
   /** On to the next unread item after this one, or to the end of the pass: past what the page holds, the unread list's next page says. */
   const move = () => void board.nextUnread(shown.current).then((next) => navigate(at(next)))
   /** Back to unread, from a row's menu: the one that's open stays so while it's open. */
-  const unread = (id: string) => {
-    if (id === openId) kept.current = id
+  const openNow = useRef(openId)
+  openNow.current = openId
+  const unread = useCallback((id: string) => {
+    if (id === openNow.current) kept.current = id
     void board.markUnread(id)
-  }
+  }, [])
   /** Back to unread as its reader came to it, from the message that was the first new one, and on: opening read it, or is about to. */
   const keep = () => {
     if (item) {
@@ -240,9 +244,9 @@ export function Inbox(props: { state: State; now: number; lead: ReactNode; where
             </div>
           </div>
           <div className="inbox-at">
-            {item ? (
+            {opened ? (
               // As its reader came to it: what was new, and where that starts, stay while it's open.
-              props.thread(shown.current ?? item, [...item.reasons, ...itemNews(shown.current ?? item)].join(' · '))
+              props.thread(opened, [...opened.reasons, ...itemNews(opened)].join(' · '))
             ) : asked === END ? (
               <div className="inbox-end">
                 <p>{left === 0 ? 'Nothing unread' : `${left} still unread`}</p>
@@ -267,7 +271,15 @@ export function Inbox(props: { state: State; now: number; lead: ReactNode; where
  * with who, and one that's read is drawn quieter. Opens it beside the list, which reads it. `unread`
  * is the way back to unread from its menu.
  */
-export function InboxRow({ item, state, names, now, open, unread: markUnread, picked, onPick }: { item: InboxItemView; state: State; names: Record<string, string>; now: number; open: boolean; unread: (id: string) => void; picked?: boolean; onPick?: (id: string) => void }) {
+type RowProps = { item: InboxItemView; state: State; names: Record<string, string>; now: number; open: boolean; unread: (id: string) => void; picked?: boolean; onPick?: (id: string) => void }
+
+/** A row draws again only when what it shows changed: with hundreds of rows, a click elsewhere redraws none of them. */
+const sameRow = (a: RowProps, b: RowProps) =>
+  a.item === b.item && a.open === b.open && a.picked === b.picked && a.now === b.now && a.names === b.names && a.unread === b.unread && a.onPick === b.onPick &&
+  [a.item.first, a.item.last].every((message) => a.state.messages[message.id] === b.state.messages[message.id] && a.state.ops[message.id] === b.state.ops[message.id] && a.state.actors[message.by.actor] === b.state.actors[message.by.actor]) &&
+  a.state.inbox.follows?.[followKey({ thread: a.item.thread })] === b.state.inbox.follows?.[followKey({ thread: b.item.thread })]
+
+export const InboxRow = memo(function InboxRow({ item, state, names, now, open, unread: markUnread, picked, onPick }: RowProps) {
   /** What a message says, as it reads: its files' names when it says nothing. */
   const says = (message: InboxItemView['first'], text: (written: string) => string) =>
     message.deleted ? 'Message removed' : text(withNames(message.text, names)) || (message.attachments ?? []).map((file) => file.name).join(', ')
@@ -353,7 +365,7 @@ export function InboxRow({ item, state, names, now, open, unread: markUnread, pi
       </div>
     </ContextMenuArea>
   )
-}
+}, sameRow)
 
 /** Whether you follow a channel or a thread, and the way to: what's written there reaches your inbox. Nothing, until the board has said what you follow. */
 export function FollowToggle({ what, state }: { what: board.Followed; state: State }) {

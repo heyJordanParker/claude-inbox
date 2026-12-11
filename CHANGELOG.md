@@ -2,6 +2,15 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.9.0]
+
+### Changed
+- The browser chat view has one look, Vercel Board's, item text, drawings, and answer controls included.
+- It is instant: every item is in memory, so an item opens in under 30 ms with no "Reading the item…", and answers, notes, mark read, snooze, and remove show the moment you act and roll back with a toast if the server refuses. The page no longer freezes for seconds after an open, and the script is 1.08 MB, down from 4.1 MB.
+- An item reads top to bottom like a document, and revisions no longer repeat as replies.
+- Code and diffs show as plain text, without syntax highlighting.
+- Runs on cmod 20.6.0.
+
 ## [0.8.0]
 
 ### Changed

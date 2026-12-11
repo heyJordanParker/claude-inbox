@@ -750,3 +750,24 @@ button.file:hover { background: var(--shade-hover); color: var(--bright); }
 .inbox-picked { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--hairline); color: var(--dim); font-size: 12px; }
 .inbox-pick { margin: 9px 0 0; accent-color: var(--accent); }
 .inbox-item:has(> .inbox-pick) { grid-template-columns: 14px 32px minmax(0, 1fr) auto; }
+
+/* --- an inbox item: its thread root's body, in the message column, with the board's own labels, blocks, and composer --- */
+.item-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 4px 20px 12px 56px; }
+.item-node { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.item-nest { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-left: 12px; border-left: 1px solid var(--hairline); }
+.item-part { position: relative; display: grid; gap: 4px; min-width: 0; }
+.item-part > .chips { margin-top: 0; }
+.item-part > .item-note-button { position: absolute; top: -2px; right: 0; height: 22px; }
+.item-title { margin: 0; color: var(--bright); font-size: 14px; font-weight: 600; }
+.item-unseen { border-color: var(--accent-transparent); color: var(--bright); }
+.item-note { display: block; text-align: left; color: var(--muted); font-style: italic; }
+.item-link { margin: 0; }
+.item-link .text-link { white-space: normal; }
+.item-block { max-width: none; }
+.item-code { margin: 0; max-height: 480px; overflow: auto; white-space: pre; overflow-wrap: normal; }
+.item-line[data-kind='add'] { color: var(--bright); background: var(--shade); }
+.item-line[data-kind='remove'] { color: var(--red); }
+.item-line[data-kind='meta'] { color: var(--faint); }
+.item-line-number { display: inline-block; width: 5ch; margin-right: 1ch; color: var(--faint); text-align: right; user-select: none; }
+.item-line-opener { color: inherit; text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+.item-key { margin-left: 6px; opacity: 0.6; font-size: 11px; }
