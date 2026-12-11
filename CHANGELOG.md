@@ -2,6 +2,11 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.9.5]
+
+### Fixed
+- A session starts faster: the inbox runs git once per project for the whole computer, in its browser program, instead of once per project in every session that starts.
+
 ## [0.9.4]
 
 ### Fixed
