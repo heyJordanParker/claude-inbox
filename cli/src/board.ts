@@ -1,4 +1,4 @@
-import { Validator } from '@cfworker/json-schema'
+import { Validator } from '../../src/vendor/json-schema/index.js'
 import type { BoardPost, BoardReply, BoardThreadsQuery, InterfaceMethods } from '../../node_modules/@cmodjs/core/mod.js'
 import { NotHeld } from '../../node_modules/@cmodjs/core/rpc.js'
 import { answer } from '../../src/items/answers.js'

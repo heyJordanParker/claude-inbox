@@ -1,4 +1,4 @@
-import { Validator } from '@cfworker/json-schema'
+import { Validator } from '../vendor/json-schema/index.js'
 import { isObject } from '../items/markdown.js'
 import { readFresh, type Stamps, type Store } from '../items/store.js'
 import { Invalid, validateSession } from './store.js'

@@ -2,6 +2,11 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.9.2]
+
+### Fixed
+- Claude Code loads the inbox from a linked checkout again, so every new session has the inbox tools.
+
 ## [0.9.1]
 
 ### Fixed
