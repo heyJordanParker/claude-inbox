@@ -272,7 +272,7 @@ function refusalOf(task: Task, action: 'start' | 'finish' | 'wait on' | 'drop'):
 }
 
 function refuseTakenElsewhere(mod: Mod<InboxState>, task: Task, action: 'finish it' | 'make it wait' | 'drop it'): void {
-  if (task.state === 'active' && task.owner !== sessions.current.id && isRunning(task.owner, mod.state.memory.senders)) throw new Error(`${task.id} is active in session ${task.owner}, which took it and still runs, so only that session can ${action}.`)
+  if (task.state === 'active' && task.owner !== sessions.current.id && mod.state.memory.senders[task.owner]?.isRunning === true) throw new Error(`${task.id} is active in session ${task.owner}, which took it and still runs, so only that session can ${action}.`)
 }
 
 function isChainedTo(goals: Goals, from: string, target: string): boolean {

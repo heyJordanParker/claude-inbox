@@ -7551,6 +7551,7 @@ var http = {
 var device = {
   read: () => bound().device.read()
 };
+var providers = (name) => bound().providers(name);
 function defineMod(definition) {
   if (definition.name.trim() === "")
     throw new Error("defineMod: the mod needs a name, such as the name in .claude-plugin/plugin.json.");
@@ -8073,7 +8074,7 @@ function plainText(node) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/items/item.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/items/item.ts
 var longestTitle = 32;
 function titleOf(title, agent, project, session) {
   const line = title.split(`
@@ -8301,7 +8302,7 @@ function whereLine(project, isDiff) {
   return isDiff ? `what the work changed in ${projectName(project)}` : `in ${projectName(project)}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/goals/goal.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/goals/goal.ts
 function emptyGoals(session, project) {
   return { format: 1, session, project, requirements: [], filings: [], tasks: [], updatedAt: new Date().toISOString() };
 }
@@ -8342,7 +8343,7 @@ function nextId(prefix, taken) {
   return `${prefix}${Math.max(0, ...taken.map(({ id }) => Number(id.slice(1)) || 0)) + 1}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/vendor/json-schema/deep-compare-strict.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/vendor/json-schema/deep-compare-strict.js
 function deepCompareStrict(a, b) {
   const typeofa = typeof a;
   if (typeofa !== typeof b) {
@@ -8382,7 +8383,7 @@ function deepCompareStrict(a, b) {
   }
   return a === b;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/vendor/json-schema/pointer.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/vendor/json-schema/pointer.js
 function encodePointer(p) {
   return encodeURI(escapePointer(p));
 }
@@ -8390,7 +8391,7 @@ function escapePointer(p) {
   return p.replace(/~/g, "~0").replace(/\//g, "~1");
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/vendor/json-schema/dereference.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/vendor/json-schema/dereference.js
 var schemaArrayKeyword = {
   prefixItems: true,
   items: true,
@@ -8510,7 +8511,7 @@ function dereference(schema, lookup = Object.create(null), baseURI = initialBase
   }
   return lookup;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/vendor/json-schema/format.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/vendor/json-schema/format.js
 var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
 var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 var TIME = /^(\d\d):(\d\d):(\d\d)(\.\d+)?(z|[+-]\d\d(?::?\d\d)?)?$/i;
@@ -8602,14 +8603,14 @@ function regex(str) {
     return false;
   }
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/vendor/json-schema/types.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/vendor/json-schema/types.js
 var OutputFormat;
 (function(OutputFormat) {
   OutputFormat[OutputFormat["Flag"] = 1] = "Flag";
   OutputFormat[OutputFormat["Basic"] = 2] = "Basic";
   OutputFormat[OutputFormat["Detailed"] = 4] = "Detailed";
 })(OutputFormat || (OutputFormat = {}));
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/vendor/json-schema/ucs2-length.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/vendor/json-schema/ucs2-length.js
 function ucs2length(s) {
   let result = 0;
   let length = s.length;
@@ -8627,7 +8628,7 @@ function ucs2length(s) {
   }
   return result;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/vendor/json-schema/validate.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/vendor/json-schema/validate.js
 function validate(instance, schema, draft = "2019-09", lookup = dereference(schema), shortCircuit = true, recursiveAnchor = null, instanceLocation = "#", schemaLocation = "#", evaluated = Object.create(null)) {
   if (schema === true) {
     return { valid: true, errors: [] };
@@ -9385,7 +9386,7 @@ Known schemas:
   }
   return { valid: errors.length === 0, errors };
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/vendor/json-schema/validator.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/vendor/json-schema/validator.js
 class Validator {
   schema;
   draft;
@@ -15212,7 +15213,7 @@ function renderMermaidASCII(text, options = {}) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/items/drawings.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/items/drawings.ts
 var kinds2 = { files: "Files", api: "API", diff: "Diff", table: "Data", diagram: "Diagram", example: "Example" };
 var changeWords = { add: "added", edit: "edited", remove: "removed" };
 var diagramKinds = { graph: "flowchart", flowchart: "flowchart", sequenceDiagram: "sequence", stateDiagram: "state", "stateDiagram-v2": "state", classDiagram: "class", erDiagram: "entities", "xychart-beta": "chart" };
@@ -15370,7 +15371,7 @@ function drawnDiagram(mermaid) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/items/markdown.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/items/markdown.ts
 var format3 = 7;
 function authorOf({ session, agent }) {
   return { session, ...agent === undefined ? {} : { agent } };
@@ -15896,7 +15897,7 @@ function parsePerson(id, text) {
   return { notes, answers, lastRead: field(fields, "lastRead", what, isCount) - 1, ...snoozedUntil === undefined ? {} : { snoozedUntil }, ...removedAt === undefined ? {} : { removedAt } };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/items/store.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/items/store.ts
 function storeIn(dataFolder, disk) {
   return { folder: dataFolder, items: `${dataFolder}/items`, revisions: `${dataFolder}/revisions`, person: `${dataFolder}/person`, changed: `${dataFolder}/changed`, deliveringSince: `${dataFolder}/delivering-since`, disk };
 }
@@ -16106,7 +16107,7 @@ function newId(title, taken) {
       return `${slug}-${index}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/goals/markdown.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/goals/markdown.ts
 var sources = ["prompt", "answer", "view"];
 var states = ["planned", "active", "done", "dropped"];
 var isTexts = (value) => Array.isArray(value) && value.every(isText);
@@ -16200,7 +16201,7 @@ function parseGoals(session, text) {
   return { format: field(fields, "format", what, (value) => value === 1), session, project: field(fields, "project", what, isText), requirements, filings, tasks, updatedAt: field(fields, "updatedAt", what, isText) };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/goals/store.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/goals/store.ts
 class Invalid extends Error {
 }
 function validateSession(session) {
@@ -16295,7 +16296,7 @@ async function updateGoals(store, lock, session, change, told, check) {
   }));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/goals/progress.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/goals/progress.ts
 var line = (description) => ({ type: "string", pattern: "\\S", description });
 var label = line('What the block measures, in a few words, such as "Tests" or "Live check".');
 var block = {
@@ -16430,7 +16431,7 @@ async function setProgress(store, rename, session, blocks) {
   return progress;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/items/heard.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/items/heard.ts
 function marksIn(heard, id, start) {
   const known = heard[id];
   if (known === undefined)
@@ -16504,7 +16505,7 @@ function unfollowedWarning(item) {
   return { message: `No running session follows "${current2(item).title}"`, description: "Your answer is kept with the item, and reaches its session when it resumes." };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/items/board.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/items/board.ts
 var channel = "inbox:items";
 var idPrefix = "inbox:";
 var followsKey = (session) => `follows.${session}`;
@@ -16589,7 +16590,7 @@ function viewHolding(offered, from, id, itemsIn) {
   return offered.find((each) => holds(each.id))?.id ?? from;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/actions.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/actions.ts
 function author() {
   const { id, agentType } = sessions.current;
   return { session: id, ...agentType === undefined ? {} : { agent: agentType } };
@@ -16643,12 +16644,16 @@ function learnSessions(mod) {
   const running = learning.get(mod);
   if (running !== undefined)
     return running;
-  const learned = sessions.list({ everyProject: true }).then(async (listed) => {
-    const listedSenders = sendersOf(listed);
-    mod.state.memory.senders = { ...listedSenders, ...sendersFor(mod.state.memory.items, listedSenders) };
-    const runningSessions = listed.filter((each) => each.isRunning);
+  const learned = sessions.list({ running: true, everyProject: true }).then(async (running) => {
+    const runningSenders = sendersOf(running);
+    const stopped = Object.fromEntries(Object.entries(mod.state.memory.senders).filter(([id]) => runningSenders[id] === undefined).map(([id, sender]) => [id, { ...sender, isRunning: false }]));
+    const known = { ...stopped, ...runningSenders };
+    const unknown = [...new Set(mod.state.memory.items.flatMap(sessionsOf))].filter((id) => known[id] === undefined);
+    const found = await Promise.all(unknown.map((id) => Promise.resolve(id).then((each) => sessions.get(SessionId.parse(each))).then((each) => [each], () => [])));
+    const listed = { ...known, ...sendersOf(found.flat()) };
+    mod.state.memory.senders = { ...listed, ...sendersFor(mod.state.memory.items, listed) };
     await loadGoals(mod, false);
-    mod.state.memory.goalTexts = goalTextsOf(runningSessions);
+    mod.state.memory.goalTexts = goalTextsOf(running);
   }).catch((error) => mod.log(`could not list the sessions, so items keep the session titles and goals read before: ${messageOf(error)}`)).finally(() => learning.delete(mod));
   learning.set(mod, learned);
   return learned;
@@ -16987,7 +16992,7 @@ async function deliver(mod) {
   await Promise.all(mod.state.memory.items.map((item) => deliverItem(mod, item.id, sending, isFiling)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/items/tree.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/items/tree.ts
 function letter(index) {
   const own = String.fromCharCode(65 + index % 26);
   return index < 26 ? own : `${letter(Math.floor(index / 26) - 1)}${own}`;
@@ -17353,7 +17358,7 @@ function withRemoved({ before, revised }, slot, parts, removedPart) {
   return [...parts.flatMap((part, index) => [...removedAt(slot(index)), part]), ...removedAt(slot(parts.length))];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/items/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/items/answers.ts
 class Moved extends Error {
 }
 
@@ -17427,7 +17432,7 @@ function actionsOf(item, person, { hasNext, isCommenting }) {
   return [...request, ...closing, ...reject, ...comment, ...next];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/answers.ts
 var sending = new Set;
 async function answer2(mod, id, seen, given) {
   if (sending.has(id))
@@ -17566,7 +17571,7 @@ function forget(mod, id) {
   mod.state.session.folds = Object.fromEntries(Object.entries(mod.state.session.folds).filter(([key]) => !key.startsWith(`${id}:`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/gates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/gates.ts
 var checklistTools = /^(TaskCreate|TaskUpdate|TaskList|TaskGet|TodoWrite)$/;
 var checklistRefusal = "Claude Code's checklist is off in this session, because the user reads your tasks in the inbox. Keep them there: mcp__inbox__plan adds tasks, mcp__inbox__start takes one, mcp__inbox__finish ends it with evidence, mcp__inbox__wait waits on the user's answer or on another task, mcp__inbox__drop drops it with the reason, and mcp__inbox__read with your session id lists them.";
 function tasksIn(mod) {
@@ -17725,7 +17730,7 @@ function toastWaiting(mod, open, isFirstLoad = false) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/links.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/links.tsx
 function itemLinks(source, items) {
   const prefix = `file://${items}/`;
   return [...source.matchAll(/\]\(([^)\s]+)\)/g)].map(([, href]) => href ?? "").filter((href) => href.startsWith(prefix) && href.endsWith(".md"));
@@ -17745,7 +17750,7 @@ function LinkedBlock({ props, items, onOpen }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/requirements.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/requirements.ts
 function viewQuote(words) {
   const at = new Date().toISOString();
   return { words, source: "view", id: `view:${at}`, at };
@@ -17851,7 +17856,7 @@ async function submitField(mod, action) {
     closeField(mod);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/views/file.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/views/file.tsx
 var fileView = {
   id: "file",
   title: "File",
@@ -17896,7 +17901,7 @@ async function showFile(mod, shownIn, project, path, diff) {
   await shownIn.open({ focus: true });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/components/fold.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/components/fold.tsx
 function Fold({ mod, foldKey, label }) {
   const isOpen = isUnfolded2(mod, foldKey);
   return /* @__PURE__ */ h(Box, {
@@ -17912,7 +17917,7 @@ function Fold({ mod, foldKey, label }) {
   }, `${isOpen ? "▾" : "▸"} ${label}`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/views/goal.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/views/goal.tsx
 var goalField = "goal:text";
 var addField = "goal:add";
 var capabilityInput = `${addField}:capability`;
@@ -18091,7 +18096,7 @@ function goalView(focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/components/chip.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/components/chip.tsx
 var tones = {
   label: { color: "inverseText", backgroundColor: "inactive" },
   folded: { color: "text", backgroundColor: "subtle" },
@@ -18104,7 +18109,7 @@ function chip(label, tone) {
   }, ` ${label} `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/components/drawing.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/components/drawing.tsx
 var changeColors = { add: "success", edit: "text", remove: "error" };
 function stats(diffs) {
   if (diffs.length === 0)
@@ -18350,7 +18355,7 @@ function DrawingView({ drawing, columns, keyPrefix, onFile }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/components/item.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/components/item.tsx
 var frameColumns = 10;
 var noteRoom = 3;
 function keyOf(item, path) {
@@ -19019,7 +19024,7 @@ function ItemView({ mod, item, place, columns, onFile, focus, next }) {
   })));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/views/inbox.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/views/inbox.tsx
 var checkColumns = 4;
 function check(isChecked) {
   return isChecked ? "[x]" : "[ ]";
@@ -19293,7 +19298,7 @@ function inboxView(onFile, onBrowser, focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/components/progress.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/components/progress.tsx
 var indent2 = 2;
 var shortestBar = 8;
 function checked(text, isDone, look = {}) {
@@ -19399,7 +19404,7 @@ function ProgressBlocks({ blocks, columns }) {
   })));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/views/tasks.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/views/tasks.tsx
 var wordColumns = 8;
 var indent3 = 2;
 var words = { active: "Active", "waiting on you": "Waiting", "waiting after": "Waiting", planned: "Planned", done: "Done", dropped: "Dropped" };
@@ -19597,7 +19602,7 @@ function tasksView(onOpen, focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/state.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/state.ts
 var initialState = {
   memory: { items: [], person: {}, repositories: {}, senders: {}, progress: null, goals: {}, goalTexts: {} },
   session: { view: "session", kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, file: null, heard: {}, unfiled: [], takenFrom: [], goalsSession: null, unfolded: [], openField: null }
@@ -19658,7 +19663,7 @@ function resultOf2(value) {
   return JSON.stringify(value);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/completion.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/completion.ts
 var contextLines = 3;
 var memberKinds = new Set(["property", "field"]);
 async function completeContent(content, project) {
@@ -19872,7 +19877,7 @@ function linesOf(text) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/goals/templates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/goals/templates.ts
 var taskLine = /^- \[ \] (.*?)( \(required\))?$/;
 function templatePaths(project, name) {
   return [`${project}/.claude/cmods/inbox/templates/${name}.md`, `~/.claude/cmods/inbox/templates/${name}.md`];
@@ -19888,7 +19893,7 @@ function parseTemplate(markdown, path) {
   return tasks;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/schemas.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/schemas.ts
 var change2 = { type: "string", enum: ["add", "remove", "edit"] };
 var line2 = (description) => ({ type: "string", pattern: "\\S", description });
 var heading2 = (description) => line2(`${description} It cannot hold a line break, or a space followed by {", which starts a heading's attributes in the stored Markdown.`);
@@ -20218,7 +20223,7 @@ var schemas = {
   progress: progressInput
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/tools.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/tools.ts
 var untyped = (schema) => schema;
 function linkOf(mod, item) {
   return `[${current2(item).title}](file://${itemPath(storeOf(mod), item.id)})`;
@@ -20429,7 +20434,7 @@ function refusalOf(task, action) {
   return `${task.id} is planned. Take it with start before you ${action === "wait on" ? "wait" : action} it.`;
 }
 function refuseTakenElsewhere(mod, task, action) {
-  if (task.state === "active" && task.owner !== sessions.current.id && isRunning(task.owner, mod.state.memory.senders))
+  if (task.state === "active" && task.owner !== sessions.current.id && mod.state.memory.senders[task.owner]?.isRunning === true)
     throw new Error(`${task.id} is active in session ${task.owner}, which took it and still runs, so only that session can ${action}.`);
 }
 function isChainedTo(goals, from, target) {
@@ -20617,7 +20622,7 @@ function goalsTools(inboxTool) {
   ];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/widgets/goal.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/widgets/goal.tsx
 function goalLine(mod) {
   const goal = goalTextIn(mod);
   if (goalsIn(mod) === undefined && goal === "")
@@ -20646,7 +20651,7 @@ function goalWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/widgets/sessions.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/widgets/sessions.tsx
 var widestTitle = 16;
 var indent4 = 2;
 var gap = 2;
@@ -20720,7 +20725,7 @@ var sessionsWidget = {
   }
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/widgets/task.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/widgets/task.tsx
 function taskWidget(onOpen) {
   return {
     id: "active-task",
@@ -20745,7 +20750,7 @@ function taskWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/widgets/waiting.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/widgets/waiting.tsx
 function waitingWidget(onOpen) {
   return {
     id: "waiting",
@@ -20766,12 +20771,13 @@ function waitingWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/src/mod.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/src/mod.tsx
 var titleOf3 = (item) => current2(item).title;
 var progressTool = "mcp__inbox__progress";
 function UnlessProgress({ tool, isExpanded, Default }) {
   return tool === progressTool && isExpanded !== true ? /* @__PURE__ */ h(Box, null) : /* @__PURE__ */ h(Default, null);
 }
+var sessionParts = new Set(["running", "title", "metadata", "deleted"]);
 var inbox = defineMod({
   name: "inbox",
   state: initialState,
@@ -20846,7 +20852,11 @@ var inbox = defineMod({
     fs.onChange({ path: store.changed }, reload);
     board.onEvent({ message: { channel } }, reload);
     followProgress(mod);
-    mod.every(rereadMs, () => Promise.all([reload(), learnSessions(mod)]));
+    mod.every(rereadMs, reload);
+    providers("cmod/Sessions").then((each) => {
+      for (const watch of each)
+        watch.onChange((change) => sessionParts.has(change.part) ? learnSessions(mod) : undefined);
+    });
     sessions.current.onSessionStart(() => Promise.all([afterNote(mod).then(() => loadAll(mod)).then(() => toastWaiting(mod, linked, true)), learnSessions(mod)]));
     learnSessions(mod);
     installGates(mod);
@@ -20883,7 +20893,7 @@ var inbox = defineMod({
   }
 });
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-1qDAoq/release/hooks/register.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-rDKhhM/release/hooks/register.ts
 function register(addHook, options) {
   registerMod(addHook, inbox, options);
 }

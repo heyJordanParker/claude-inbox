@@ -1100,15 +1100,21 @@ test("a Board event on an inbox: thread delivers the person's answer with no fil
   expect(answerNumbers(mod.shown.prompts)).toEqual(['1'])
 })
 
-test('an open item leaves Needs you for the Archive once the only session that follows it ends', async () => {
-  const mod = tested({ sessions: [{ id: 'worker', title: 'schema work', isRunning: true }], files: stored(question([{ session: 'worker' }])) })
+test('an open item leaves Needs you for the Archive once cmod tells that the only session that follows it stopped running', async () => {
+  const mod = testMod(inbox, {
+    projectRoot: project,
+    files: { [deliveringSince]: '2026-10-01T00:00:00.000Z\n', ...files, ...stored(question([{ session: 'worker' }])) },
+    sessions: [{ id: 'test-session', title: 'php#', isRunning: true }, { id: 'worker', title: 'schema work', isRunning: true }],
+    providers: [{ name: 'cmod/Sessions', mod: 'cmod', methods: {} }],
+  })
   const tick = ticking(mod)
   await mod.start()
   await tick()
   const before = [viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]
 
   await (await sessions.get(SessionId.parse('worker')))?.end()
-  await tick()
+  mod.providers[0].tell('Change', { session: SessionId.parse('worker'), part: 'running' })
+  await mod.settle()
 
   expect(before).toEqual([['courses'], []])
   expect([viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]).toEqual([[], ['courses']])

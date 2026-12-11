@@ -114,7 +114,7 @@ export function senderOf(author: Author, project: string, senders: Senders): Sen
   return known === undefined || known.title === '' ? { title: titleOf('', author.agent, project, author.session) } : known
 }
 
-function sessionsOf(item: Summary): string[] {
+export function sessionsOf(item: Summary): string[] {
   return [item.origin, ...item.subscribers, ...item.revisions, ...(item.withdrawal === undefined ? [] : [item.withdrawal.by])].map((each) => each.session)
 }
 

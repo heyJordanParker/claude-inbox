@@ -1,10 +1,10 @@
-import { fs, messageOf, Note, process, Prompt, sessions, type JsonValue, type Mod, type Session, type Subagent, type SubagentStatus, type Subscription } from '../node_modules/@cmodjs/core/mod.js'
+import { fs, messageOf, Note, process, Prompt, SessionId, sessions, type JsonValue, type Mod, type Session, type Subagent, type SubagentStatus, type Subscription } from '../node_modules/@cmodjs/core/mod.js'
 import { counts, emptyGoals, type Counts, type Goals, type Task, type Unfiled } from './goals/goal.js'
 import { progressPath, storedProgress, type Progress } from './goals/progress.js'
 import { readGoals, storedGoals, updateGoals, type Lock } from './goals/store.js'
 import { advanced, marksIn, unheard, type Told } from './items/heard.js'
 import { inView, offeredViews, viewHolding, type Here, type ViewId } from './items/board.js'
-import { deliveriesOf, isUnnamed, ofKind, personOf, repositoryOf, senderOf, sendersFor, sendersOf, type Author, type Deliveries, type Item, type Person, type Sender, type Summary } from './items/item.js'
+import { deliveriesOf, isUnnamed, ofKind, personOf, repositoryOf, senderOf, sendersFor, sendersOf, sessionsOf, type Author, type Deliveries, type Item, type Person, type Sender, type Summary } from './items/item.js'
 import { createItem, deliveryStart, itemOf, personFileOf, readerOf, savedRepositories, storeIn, updateItem, type Check, type Reader, type Reread, type Stamps, type Store } from './items/store.js'
 import type { InboxState } from './state.js'
 
@@ -71,13 +71,17 @@ export function learnSessions(mod: Mod<InboxState>): Promise<void> {
   const running = learning.get(mod)
   if (running !== undefined) return running
   const learned = sessions
-    .list({ everyProject: true })
-    .then(async (listed) => {
-      const listedSenders = sendersOf(listed)
-      mod.state.memory.senders = { ...listedSenders, ...sendersFor(mod.state.memory.items, listedSenders) }
-      const runningSessions = listed.filter((each) => each.isRunning)
+    .list({ running: true, everyProject: true })
+    .then(async (running) => {
+      const runningSenders = sendersOf(running)
+      const stopped = Object.fromEntries(Object.entries(mod.state.memory.senders).filter(([id]) => runningSenders[id] === undefined).map(([id, sender]) => [id, { ...sender, isRunning: false }]))
+      const known = { ...stopped, ...runningSenders }
+      const unknown = [...new Set(mod.state.memory.items.flatMap(sessionsOf))].filter((id) => known[id] === undefined)
+      const found = await Promise.all(unknown.map((id) => Promise.resolve(id).then((each) => sessions.get(SessionId.parse(each))).then((each) => [each], () => [])))
+      const listed = { ...known, ...sendersOf(found.flat()) }
+      mod.state.memory.senders = { ...listed, ...sendersFor(mod.state.memory.items, listed) }
       await loadGoals(mod, false)
-      mod.state.memory.goalTexts = goalTextsOf(runningSessions)
+      mod.state.memory.goalTexts = goalTextsOf(running)
     })
     .catch((error: unknown) => mod.log(`could not list the sessions, so items keep the session titles and goals read before: ${messageOf(error)}`))
     .finally(() => learning.delete(mod))
