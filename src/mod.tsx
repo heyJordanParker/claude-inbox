@@ -1,4 +1,4 @@
-import { board, defineMod, device, fs, http, messageOf, process, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View } from '../node_modules/@cmodjs/core/mod.js'
+import { board, defineMod, device, fs, http, messageOf, process, providers, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View } from '../node_modules/@cmodjs/core/mod.js'
 import { program } from '../node_modules/@cmodjs/core/jobs/program.js'
 import { slashCommand } from '../node_modules/@cmodjs/core/jobs/slash-command.js'
 import { Box } from '../node_modules/@cmodjs/core/ui/elements.js'
@@ -29,6 +29,8 @@ const progressTool = 'mcp__inbox__progress'
 function UnlessProgress({ tool, isExpanded, Default }: { readonly tool: string; readonly isExpanded?: boolean; readonly Default: (props: Record<never, never>) => JSX.Element }): JSX.Element {
   return tool === progressTool && isExpanded !== true ? <Box /> : <Default />
 }
+
+const sessionParts = new Set(['running', 'title', 'metadata', 'deleted'])
 
 export const inbox = defineMod({
   name: 'inbox',
@@ -99,7 +101,10 @@ export const inbox = defineMod({
     fs.onChange({ path: store.changed }, reload)
     board.onEvent({ message: { channel } }, reload)
     void followProgress(mod)
-    mod.every(rereadMs, () => Promise.all([reload(), learnSessions(mod)]))
+    mod.every(rereadMs, reload)
+    void providers('cmod/Sessions').then((each) => {
+      for (const watch of each) watch.onChange((change) => (sessionParts.has(change.part) ? learnSessions(mod) : undefined))
+    })
     sessions.current.onSessionStart(() => Promise.all([afterNote(mod).then(() => loadAll(mod)).then(() => toastWaiting(mod, linked, true)), learnSessions(mod)]))
     void learnSessions(mod)
     installGates(mod)

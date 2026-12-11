@@ -2,6 +2,11 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.9.6]
+
+### Fixed
+- Every session runs faster: the inbox no longer reads the list of every session on the computer twice a minute. It reads the running sessions, and each session an item names, when cmod tells that one changed.
+
 ## [0.9.5]
 
 ### Fixed
