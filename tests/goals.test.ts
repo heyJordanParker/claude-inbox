@@ -1213,20 +1213,16 @@ test('an item answer stored while a stale goals lock is held lands before the lo
   }
 }, 1000)
 
-test('after a resume to another session, the note shows its task that waits on an open item as waiting on you', async () => {
+test('after a resume to another session, the note shows its task that waits on an open item as waiting on you, reading no other item', async () => {
   const mod = tested()
   const asked = (await called(mod, 'ask_question', question)).match(/ as (\S+), /)?.[1] ?? ''
+  await called(mod, 'ask_question', question)
   const resumed: Goals = { ...emptyGoals('resumed', '/work'), tasks: [{ ...activeTask('t1', 'Pick the schema', 'resumed'), waitsOn: asked }] }
   await mod.fakes.fs.write?.(goalsFile('resumed'), goalsMarkdown(resumed))
-  const { read, exists } = mod.fakes.fs
-  const secondLoad = Promise.withResolvers<void>()
-  let loads = 0
-  mod.fakes.fs.exists = async (path) => {
-    if (path === progressFile('resumed') && ++loads === 2) secondLoad.resolve()
-    return (await exists?.(path)) === true
-  }
+  const { read } = mod.fakes.fs
+  const never = new Promise<never>(() => {})
   mod.fakes.fs.read = async (path) => {
-    if (path.startsWith(`${data}/items/`)) await secondLoad.promise
+    if (path.startsWith(`${data}/items/`) && path !== `${data}/items/${asked}.md`) await never
     return String(await read?.(path))
   }
 

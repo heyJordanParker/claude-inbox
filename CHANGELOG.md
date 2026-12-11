@@ -2,6 +2,11 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.9.3]
+
+### Fixed
+- A new or forked session's first prompt no longer waits on the inbox reading every item. The session-start note reads only the goals and items it shows, and the full read runs after it.
+
 ## [0.9.2]
 
 ### Fixed
