@@ -2,6 +2,11 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.9.4]
+
+### Fixed
+- A session's first prompt waits less on the inbox: its session-start note reads its files at once, one call each.
+
 ## [0.9.3]
 
 ### Fixed

@@ -85,10 +85,21 @@ async function lastWritten(store: Store): Promise<string | undefined> {
   return (await store.disk.read(store.changed)).trim().split(' ')[1]
 }
 
+export async function readIfStored(disk: Disk, path: string): Promise<string | undefined> {
+  try {
+    return await disk.read(path)
+  } catch {
+    return (await disk.exists(path)) ? disk.read(path) : undefined
+  }
+}
+
 async function storedItem(store: Store, id: string): Promise<Item> {
   const folder = `${store.revisions}/${id}`
-  const earlier = (await store.disk.exists(folder)) ? await Promise.all((await storedFiles(store, folder)).map(({ name }) => store.disk.read(`${folder}/${name}`))) : []
-  return parseItem(id, await store.disk.read(itemPath(store, id)), earlier)
+  const [earlier, text] = await Promise.all([
+    storedFiles(store, folder).then((files) => Promise.all(files.map(({ name }) => store.disk.read(`${folder}/${name}`)))),
+    store.disk.read(itemPath(store, id)),
+  ])
+  return parseItem(id, text, earlier)
 }
 
 async function storedPerson(store: Store, id: string): Promise<Person> {
@@ -219,7 +230,8 @@ export async function itemOf(store: Store, id: string): Promise<Item> {
 }
 
 export async function personFileOf(store: Store, item: Item): Promise<Person> {
-  return (await store.disk.exists(personPath(store, item.id))) ? storedPerson(store, item.id) : personOf({}, item)
+  const text = await readIfStored(store.disk, personPath(store, item.id))
+  return text === undefined ? personOf({}, item) : parsePerson(item.id, text)
 }
 
 export async function updateItem(store: Store, id: string, change: (fresh: Item, person: Person) => Item, check?: Check): Promise<Item> {
