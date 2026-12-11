@@ -218,7 +218,7 @@ export async function itemOf(store: Store, id: string): Promise<Item> {
   return storedItem(store, id)
 }
 
-async function personFileOf(store: Store, item: Item): Promise<Person> {
+export async function personFileOf(store: Store, item: Item): Promise<Person> {
   return (await store.disk.exists(personPath(store, item.id))) ? storedPerson(store, item.id) : personOf({}, item)
 }
 

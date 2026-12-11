@@ -1,11 +1,11 @@
 import { fs, messageOf, Note, process, Prompt, sessions, type JsonValue, type Mod, type Session, type Subagent, type SubagentStatus, type Subscription } from '../node_modules/@cmodjs/core/mod.js'
 import { counts, emptyGoals, type Counts, type Goals, type Task, type Unfiled } from './goals/goal.js'
 import { progressPath, storedProgress, type Progress } from './goals/progress.js'
-import { readGoals, updateGoals, type Lock } from './goals/store.js'
+import { readGoals, storedGoals, updateGoals, type Lock } from './goals/store.js'
 import { advanced, marksIn, unheard, type Told } from './items/heard.js'
 import { inView, offeredViews, viewHolding, type Here, type ViewId } from './items/board.js'
 import { deliveriesOf, isUnnamed, ofKind, personOf, repositoryOf, senderOf, sendersFor, sendersOf, type Author, type Deliveries, type Item, type Person, type Sender, type Summary } from './items/item.js'
-import { createItem, deliveryStart, readerOf, storeIn, updateItem, type Check, type Reader, type Reread, type Stamps, type Store } from './items/store.js'
+import { createItem, deliveryStart, itemOf, personFileOf, readerOf, storeIn, updateItem, type Check, type Reader, type Reread, type Stamps, type Store } from './items/store.js'
 import type { InboxState } from './state.js'
 
 export function author(): Author {
@@ -168,6 +168,44 @@ export async function loadGoals(mod: Mod<InboxState>, isEveryFile: boolean): Pro
   for (const { id, reason } of fresh.unreadable) mod.log(`skipped goals/${id}.md, which does not read as goals: ${reason}`)
 }
 
+export async function loadNoted(mod: Mod<InboxState>): Promise<void> {
+  const parent = mod.state.session.goalsSession
+  const { id: session, project } = sessions.current
+  const isFork = parent !== null && parent !== session
+  const unread = (from: string) => (error: unknown) => {
+    mod.log(`could not read goals/${from}.md, so the note leaves it out: ${messageOf(error)}`)
+    return undefined
+  }
+  const [forked] = await Promise.all([
+    isFork ? storedGoals(storeOf(mod), parent).catch(unread(parent)) : undefined,
+    ...[session, ...mod.state.session.takenFrom].map((each) => loadGoalsOf(mod, each).catch(unread(each))),
+  ])
+  if (isFork) void copyForkedGoals(mod)
+  if (forked !== undefined) {
+    const known = goalsIn(mod) ?? emptyGoals(session, project)
+    rememberGoals(mod, [{ ...known, requirements: withNew(known.requirements, forked.requirements), filings: withNew(known.filings, forked.filings) }])
+  }
+  await loadWaitedOn(mod)
+}
+
+async function loadWaitedOn(mod: Mod<InboxState>): Promise<void> {
+  const known = new Set(mod.state.memory.items.map((item) => item.id))
+  const ids = [...new Set(Object.values(mod.state.memory.goals).flatMap((goals) => goals.tasks.flatMap((task) => (task.waitsOn === undefined || known.has(task.waitsOn) ? [] : [task.waitsOn]))))]
+  const store = storeOf(mod)
+  const read = await Promise.all(ids.map(async (id) => {
+    try {
+      const item = await itemOf(store, id)
+      return { item, person: await personFileOf(store, item) }
+    } catch (error) {
+      mod.log(`could not read the item ${id} a task waits on, so the note shows the task without it: ${messageOf(error)}`)
+      return undefined
+    }
+  }))
+  const found = read.filter((each) => each !== undefined)
+  remember(mod, found.map((each) => each.item))
+  mod.state.memory.person = { ...mod.state.memory.person, ...Object.fromEntries(found.map((each) => [each.item.id, each.person])) }
+}
+
 async function loadProgress(mod: Mod<InboxState>, session: string): Promise<void> {
   try {
     const progress = await storedProgress(storeOf(mod), session)
@@ -208,10 +246,8 @@ export function goalTextIn(mod: Mod<InboxState>, session: string = sessions.curr
 }
 
 export async function loadGoalsOf(mod: Mod<InboxState>, session: string): Promise<Goals | undefined> {
-  const { goals, unreadable } = await readGoals(storeOf(mod), new Map(), (each) => each === session)
-  const [failed] = unreadable
-  if (failed !== undefined) throw new Error(`goals/${session}.md does not read as goals: ${failed.reason}`)
-  rememberGoals(mod, goals)
+  const goals = await storedGoals(storeOf(mod), session)
+  if (goals !== undefined) rememberGoals(mod, [goals])
   return goalsIn(mod, session)
 }
 
@@ -279,9 +315,8 @@ export function copyForkedGoals(mod: Mod<InboxState>): Promise<void> {
   if (parent === null || parent === session) return Promise.resolve()
   const running = forkCopies.get(mod)
   if (running !== undefined) return running
-  const copied = readGoals(storeOf(mod), new Map(), (each) => each === parent)
-    .then(async ({ goals: [kept], unreadable: [failed] }) => {
-      if (failed !== undefined) throw new Error(`goals/${parent}.md does not read as goals: ${failed.reason}`)
+  const copied = storedGoals(storeOf(mod), parent)
+    .then(async (kept) => {
       if (kept !== undefined) {
         await changeGoals(mod, session, (fresh) => {
           const known = fresh ?? emptyGoals(session, project)

@@ -5,7 +5,7 @@ import { Box } from '../node_modules/@cmodjs/core/ui/elements.js'
 import { List, Paragraph } from '../node_modules/@cmodjs/core/ui/markdown.js'
 import { followProgress, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo } from './actions.js'
 import { isWriting, markRead, setEditing, view } from './answers.js'
-import { installGates, toastWaiting } from './gates.js'
+import { afterNote, installGates, toastWaiting } from './gates.js'
 import { channel } from './items/board.js'
 import { current as contentOf, type Item } from './items/item.js'
 import { rereadMs, savedServer, serverPath, type Server } from './items/store.js'
@@ -100,9 +100,9 @@ export const inbox = defineMod({
     board.onEvent({ message: { channel } }, reload)
     void followProgress(mod)
     mod.every(rereadMs, () => Promise.all([reload(), learnSessions(mod)]))
-    sessions.current.onSessionStart(() => Promise.all([loadAll(mod).then(() => toastWaiting(mod, linked, true)), learnSessions(mod)]))
+    sessions.current.onSessionStart(() => Promise.all([afterNote(mod).then(() => loadAll(mod)).then(() => toastWaiting(mod, linked, true)), learnSessions(mod)]))
     void learnSessions(mod)
-    installGates(mod, loaded)
+    installGates(mod)
     for (const job of inboxTools(loaded, filed)) mod.use(job)
     const web = mod.use(program({ command: ['inbox', 'serve', '--data', mod.dataFolder], isService: true, isWebApp: true }))
 

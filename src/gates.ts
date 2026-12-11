@@ -1,5 +1,5 @@
 import { Note, Person, sessions, type Mod } from '../node_modules/@cmodjs/core/mod.js'
-import { addUnfiled, goalsIn, goalTextIn, handBack, hasSurfaces, loadAll, loadGoals, loadsFilesOf } from './actions.js'
+import { addUnfiled, goalsIn, goalTextIn, handBack, hasSurfaces, loadNoted, loadsFilesOf } from './actions.js'
 import { isClosed, isMet, shownState, waitingOn, type Goals, type Quote, type ShownState, type Task, type Unfiled } from './goals/goal.js'
 import { current } from './items/item.js'
 import type { InboxState } from './state.js'
@@ -120,16 +120,25 @@ export function cmodTaskOf(mod: Mod<InboxState>, session: string | undefined, ta
   return linked?.cmodTask
 }
 
-export function installGates(mod: Mod<InboxState>, loaded: Promise<void>): void {
+const noting = new WeakMap<Mod<InboxState>, Promise<unknown>>()
+
+export function afterNote(mod: Mod<InboxState>): Promise<unknown> {
+  return noting.get(mod) ?? Promise.resolve()
+}
+
+export function installGates(mod: Mod<InboxState>): void {
   const links = new Map<string, StartLink>()
   startLinks.set(mod, links)
-  const noted = async (task: string | undefined, isEveryFile = false) => {
-    await loaded
-    await (isEveryFile ? loadAll(mod) : loadGoals(mod, false))
+  const noted = async (task: string | undefined) => {
+    await loadNoted(mod)
     const note = goalNote(mod, task)
     return note === undefined ? undefined : { note }
   }
-  sessions.current.agents.beforeSessionStart((start) => noted(start.task, start.task === undefined && start.source !== 'compact'))
+  sessions.current.agents.beforeSessionStart((start) => {
+    const answer = noted(start.task)
+    if (start.task === undefined) noting.set(mod, answer.catch(() => undefined))
+    return answer
+  })
   sessions.current.agents.beforePrompt((prompt) => (prompt.task === undefined ? undefined : noted(prompt.task)))
   sessions.current.agents.beforeToolCall({ name: 'mcp__inbox__start' }, (call) => {
     if (call.task !== undefined) links.set(startKey(call.input['session'], call.input['task']), { cmodTask: call.task, callId: call.callId })

@@ -18,7 +18,7 @@ function goalsPath(store: Store, session: string): string {
   return `${goalsFolder(store)}/${validateSession(session)}.md`
 }
 
-async function storedGoals(store: Store, session: string): Promise<Goals | undefined> {
+export async function storedGoals(store: Store, session: string): Promise<Goals | undefined> {
   const path = goalsPath(store, session)
   return (await store.disk.exists(path)) ? parseGoals(session, await store.disk.read(path)) : undefined
 }
