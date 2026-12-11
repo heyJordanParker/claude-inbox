@@ -41,7 +41,7 @@ type PartKind = 'goal' | 'problem' | 'solution' | 'option' | 'change'
 
 function Chip({ tone, kind, part, children }: { readonly tone: 'label' | 'folded' | 'unseen' | 'removed'; readonly kind?: Item['kind']; readonly part?: PartKind | undefined; readonly children: ReactNode }): ReactNode {
   return (
-    <span className="chip" data-tone={tone} data-kind={kind} data-part={part}>
+    <span className="tag" data-tone={tone} data-kind={kind} data-part={part}>
       {children}
     </span>
   )
@@ -223,7 +223,7 @@ function Heading({ shared, path, part, label, title, summary, precedent, status 
     <div className="part">
       <span className="part__marks">
         {folds(path) ? (
-          <button type="button" className="fold" aria-expanded={isOpen} onClick={() => toggleFold(shared, path)}>
+          <button type="button" className="folder" aria-expanded={isOpen} onClick={() => toggleFold(shared, path)}>
             {labeled}
           </button>
         ) : (
@@ -249,7 +249,7 @@ function DrawingPart({ drawing, path, shared }: { readonly drawing: Drawing; rea
     <div className="drawing-part">
       <section className="drawing" data-open={isOpen}>
         <header className="drawing__header">
-          <button type="button" className="fold" aria-expanded={isOpen} onClick={() => toggleFold(shared, path, isFile)}>
+          <button type="button" className="folder" aria-expanded={isOpen} onClick={() => toggleFold(shared, path, isFile)}>
             <Chip tone={isOpen ? 'label' : 'folded'}>{kindOf(drawing)}</Chip>
           </button>
           <Mark shared={shared} path={path} />
@@ -276,7 +276,7 @@ function Evidence({ node, shared }: { readonly node: Node; readonly shared: Shar
   return (
     <div className="part">
       <span className="part__marks">
-        <button type="button" className="fold" aria-expanded={isOpen} onClick={() => toggleFold(shared, path)}>
+        <button type="button" className="folder" aria-expanded={isOpen} onClick={() => toggleFold(shared, path)}>
           <Chip tone={isOpen ? 'label' : 'folded'}>{wording.evidence}</Chip>
         </button>
         <span className="part__aside">{plural(checks.length, 'check')}</span>
@@ -427,7 +427,7 @@ type Linked = { readonly statusOf: (item: Summary) => CardStatus | undefined; re
 
 function ThreadLinks({ items, statusOf, onView }: Linked & { readonly items: readonly Summary[] }): ReactNode {
   return (
-    <ul className="thread">
+    <ul className="thread-links">
       {items.map((each) => {
         const status = statusOf(each)
         return (
@@ -527,7 +527,7 @@ function Actions({ shared, next }: { readonly shared: Shared; readonly next: Sum
   }, [])
   if (actions.length === 0) return null
   return (
-    <footer className="actions">
+    <footer className="answer-bar">
       {answering === undefined ? null : (
         <WordsForm
           id={`answer:${item.id}`}
@@ -554,32 +554,25 @@ function Actions({ shared, next }: { readonly shared: Shared; readonly next: Sum
   )
 }
 
-export function ItemView({ item, person, senders, thread, statusOf, onView, place, next, folds: openFolds, editing, setEditing, actions, onFile }: Linked & { readonly item: Item; readonly person: Person; readonly senders: Senders; readonly thread: Thread; readonly place: string | undefined; readonly next: Summary | undefined; readonly folds: Folds; readonly editing: string | null; readonly setEditing: (key: string | null) => void; readonly actions: ItemActions; readonly onFile: OpenFile }): ReactNode {
-  const content = current(item)
-  const shared: Shared = { ...readingOf(item, person, openFolds), editing, setEditing, actions, onFile }
+type Drawn = Linked & { readonly item: Item; readonly person: Person; readonly senders: Senders; readonly thread: Thread; readonly folds: Folds; readonly editing: string | null; readonly setEditing: (key: string | null) => void; readonly actions: ItemActions; readonly onFile: OpenFile }
+
+function sharedOf({ item, person, folds, editing, setEditing, actions, onFile }: Drawn): Shared {
+  return { ...readingOf(item, person, folds), editing, setEditing, actions, onFile }
+}
+
+export function ItemBody(drawn: Drawn): ReactNode {
+  const { item, person, senders, thread, statusOf, onView } = drawn
+  const shared = sharedOf(drawn)
   return (
-    <article className="item" aria-label={content.title}>
-      <header className="item__header">
-        <p className="item__meta">
-          <Chip tone="label" kind={item.kind}>
-            {kindName(item)}
-          </Chip>
-          <span>from</span>
-          <Sender {...senderOf(item.origin, item.project, senders)} />
-          {place === undefined ? null : <span>· {place}</span>}
-        </p>
-        <h2 className="item__title">
-          <Title title={content.title} />
-        </h2>
-        <Was shared={shared} path="title" />
-      </header>
+    <article className="entry" aria-label={current(item).title}>
+      <Was shared={shared} path="title" />
       <div className="item__body">
         <Closing item={item} person={person} senders={senders} />
         <ThreadParts thread={thread} statusOf={statusOf} onView={onView} />
         <Sent item={item} person={person} />
         <EarlierNotes shared={shared} />
         <Lead shared={shared} />
-        {rootGroups(content).flatMap(({ part, nodes }) =>
+        {rootGroups(current(item)).flatMap(({ part, nodes }) =>
           withRemoved(
             shared,
             (index) => `${part}${index}`,
@@ -588,7 +581,10 @@ export function ItemView({ item, person, senders, thread, statusOf, onView, plac
           ),
         )}
       </div>
-      <Actions shared={shared} next={next} />
     </article>
   )
+}
+
+export function ItemComposer({ next, ...drawn }: Drawn & { readonly next: Summary | undefined }): ReactNode {
+  return <Actions shared={sharedOf(drawn)} next={next} />
 }

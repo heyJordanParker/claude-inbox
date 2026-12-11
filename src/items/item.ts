@@ -168,6 +168,8 @@ export type Person = {
   readonly notes: readonly Note[]
   readonly answers: readonly Answer[]
   readonly lastRead: number
+  readonly snoozedUntil?: string
+  readonly removedAt?: string
 }
 
 export type PersonFiles = Readonly<Record<string, Person>>

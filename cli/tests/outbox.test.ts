@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { expect, setSystemTime, test } from 'bun:test'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,14 +16,16 @@ test('an answer to a thread whose computer is offline waits in the outbox, and r
   const outbox = await outboxOf({ path, disk, reply })
   const answer = { text: 'Yes', labels: { answer: 'comment' }, id: 'answer-1' }
 
+  setSystemTime(new Date('2026-12-11T09:30:00.000Z'))
   const sent = await outbox.send('7f3a9c21-4', answer)
+  setSystemTime()
   const waiting = (await outboxOf({ path, disk, reply })).pending()
   isOnline = true
   await outbox.deviceBack('devbox')
   await outbox.deviceBack('devbox')
 
   expect(sent).toEqual({ status: 'pending', device: 'devbox' })
-  expect(waiting).toEqual([{ thread: '7f3a9c21-4', device: 'devbox', reply: answer }])
+  expect(waiting).toEqual([{ thread: '7f3a9c21-4', device: 'devbox', reply: answer, at: '2026-12-11T09:30:00.000Z' }])
   expect(posted).toEqual([{ thread: '7f3a9c21-4', reply: answer }])
   expect(outbox.pending()).toEqual([])
 })

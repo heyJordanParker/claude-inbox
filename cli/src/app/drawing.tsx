@@ -86,7 +86,7 @@ function CodeRows({ rows, language, label }: { readonly rows: readonly Row[]; re
   const tokens = useTokens(rows, language)
   let codeIndex = 0
   return (
-    <pre className="code" aria-label={label} data-highlighted={tokens !== undefined}>
+    <pre className="code-block" aria-label={label} data-highlighted={tokens !== undefined}>
       {rows.map((row, index) => {
         const lineTokens = row.kind === 'meta' ? undefined : tokens?.[codeIndex++]
         return (
@@ -229,7 +229,7 @@ const markKinds: Readonly<Record<Mark, RowKind>> = { '+': 'add', '-': 'remove', 
 
 function Marked({ rows, label, onFile }: { readonly rows: readonly TreeRow[]; readonly label: string; readonly onFile: OpenFile }): ReactNode {
   return (
-    <pre className="code code--marked" aria-label={label}>
+    <pre className="code-block code--marked" aria-label={label}>
       {rows.map(({ mark, line, path, diff }, index) => (
         <span key={index} className="code__row" data-kind={markKinds[mark]}>
           <span className="code__sign">{mark === '-' ? '−' : mark}</span>
@@ -274,7 +274,7 @@ export function FileView({ file, read, onClose }: { readonly file: ShownFile; re
     }
   }, [file, read])
   return (
-    <article className="file" aria-label={file.path}>
+    <article className="file-view" aria-label={file.path}>
       <header className="file__header">
         <button type="button" className="button" onClick={onClose}>
           ← Back to the item

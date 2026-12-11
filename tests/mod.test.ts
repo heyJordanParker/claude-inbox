@@ -1079,6 +1079,27 @@ test("the person's answer to a followed item reaches this session once across lo
   expect([viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]).toEqual([[], ['courses']])
 })
 
+test("a Board event on an inbox: thread delivers the person's answer with no file change, and a second event of it delivers nothing", async () => {
+  const mod = testMod(inbox, {
+    projectRoot: project,
+    files: { [deliveringSince]: '2026-10-01T00:00:00.000Z\n', ...files, ...stored(question([here])) },
+    sessions: [{ id: 'test-session', title: 'php#', isRunning: true }],
+    providers: [{ name: 'cmod/Board', mod: 'cmod', program: 'cmod', methods: {} }],
+  })
+  mod.fakes.process.spawn = () => serving('127.0.0.1:4800')
+  await mod.start()
+  const [board] = mod.providers
+  const event = { cursor: '', type: 'message.posted', createdAt: '2026-11-01T00:00:00.000Z', payload: { id: 'inbox:courses/a1', thread: 'inbox:courses' }, message: { id: 'inbox:courses/a1', channel: 'inbox:items', thread: 'inbox:courses' } }
+
+  await mod.fakes.fs.write?.(`${personFolder}/courses.md`, answered({ kind: 'answer', words: 'Yes', at: '2026-11-01T00:00:00.000Z' }))
+  await board.tell('Event', event as never)
+  await mod.settle()
+  await board.tell('Event', event as never)
+  await mod.settle()
+
+  expect(answerNumbers(mod.shown.prompts)).toEqual(['1'])
+})
+
 test('an open item leaves Needs you for the Archive once the only session that follows it ends', async () => {
   const mod = tested({ sessions: [{ id: 'worker', title: 'schema work', isRunning: true }], files: stored(question([{ session: 'worker' }])) })
   const tick = ticking(mod)

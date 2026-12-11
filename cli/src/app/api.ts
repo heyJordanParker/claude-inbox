@@ -46,6 +46,10 @@ export const api = {
   setNote: (id: string, path: string, revision: number, words: string) => call<{ readonly person: Person }>(`/api/items/${id}/notes`, { method: 'PUT', body: { path, revision, words } }),
   dropNote: (id: string, note: Note) => call<{ readonly person: Person }>(`/api/items/${id}/notes`, { method: 'DELETE', body: { path: note.path, revision: note.revision } }),
   read: (id: string, seen: number, keepalive = false) => call<{ readonly person: Person }>(`/api/items/${id}/read`, { method: 'POST', body: { seen }, keepalive }),
+  unread: (id: string) => call<{ readonly person: Person }>(`/api/items/${id}/unread`, { method: 'POST', body: {} }),
+  snooze: (id: string, until: string | null) => call<{ readonly person: Person }>(`/api/items/${id}/snooze`, { method: 'POST', body: { until } }),
+  remove: (id: string) => call<{ readonly person: Person }>(`/api/items/${id}/remove`, { method: 'POST', body: {} }),
+  outbox: () => call<{ readonly pending: readonly { readonly thread: string; readonly device: string; readonly reply: { readonly text: string; readonly labels?: Record<string, string>; readonly id: string }; readonly at: string }[] }>('/api/outbox'),
   async file(id: string, path: string): Promise<string> {
     const response = await fetch(`/api/items/${id}/file?path=${encodeURIComponent(path)}`).catch(() => {
       throw new NoAnswer('The inbox server did not answer, so the file could not be read.')

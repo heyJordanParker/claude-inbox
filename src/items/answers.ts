@@ -54,6 +54,22 @@ export function markRead(store: Store, item: Item, seen: number): Promise<Person
   return updatePerson(store, item, (fresh) => ({ ...fresh, lastRead: Math.max(fresh.lastRead, seen) }))
 }
 
+export function markUnread(store: Store, item: Item): Promise<Person> {
+  return updatePerson(store, item, (fresh) => ({ ...fresh, lastRead: revisionOf(item) - 1 }))
+}
+
+function unsnoozed({ notes, answers, lastRead, removedAt }: Person): Person {
+  return { notes, answers, lastRead, ...(removedAt === undefined ? {} : { removedAt }) }
+}
+
+export function snooze(store: Store, item: Item, until: string | null): Promise<Person> {
+  return updatePerson(store, item, (fresh) => (until === null ? unsnoozed(fresh) : { ...fresh, snoozedUntil: until }))
+}
+
+export function remove(store: Store, item: Item, at: string): Promise<Person> {
+  return updatePerson(store, item, (fresh) => ({ ...unsnoozed(fresh), removedAt: at }))
+}
+
 export type Action = {
   readonly id: string
   readonly label: string

@@ -209,7 +209,7 @@ test("an answer to a thread held on a computer that is offline shows as pending 
   await provider.deviceChanged('devbox')
 
   expect(sent).toEqual({ status: 'pending', device: 'devbox' })
-  expect(pending).toEqual({ pending: [{ thread: '7f3a9c21-4', device: 'devbox', reply: answer }] })
+  expect(pending).toEqual({ pending: [{ thread: '7f3a9c21-4', device: 'devbox', reply: answer, at: expect.any(String) }] })
   expect(replies).toEqual([{ thread: '7f3a9c21-4', given: answer }])
   expect(await (await fetch(`${at}/api/outbox`)).json()).toEqual({ pending: [] })
 })
@@ -884,4 +884,23 @@ test('inbox --version prints the version in .claude-plugin/plugin.json and exits
 
   expect(await new Response(child.stdout).text()).toBe(`${plugin.version}\n`)
   expect(await child.exited).toBe(0)
+})
+
+test('the inbox room keeps an item unread, snoozes it, and removes it in the person file, which reads back the same', async () => {
+  const { store, item, call } = await started()
+  const posted = async (action: string, body: unknown) => {
+    const response = await call(`/api/items/${item.id}/${action}`, { method: 'POST', body })
+    return [response.status, ((await response.json()) as { readonly person: Person }).person] as const
+  }
+
+  await posted('read', { seen: 0 })
+  const [unreadStatus, unread] = await posted('unread', {})
+  const [snoozeStatus, snoozed] = await posted('snooze', { until: '2026-12-12T09:00:00.000Z' })
+  const [wakeStatus, woken] = await posted('snooze', { until: null })
+  const [removeStatus, removed] = await posted('remove', {})
+  const refused = await call(`/api/items/${item.id}/snooze`, { method: 'POST', body: { until: 'tomorrow' } })
+
+  expect([unreadStatus, snoozeStatus, wakeStatus, removeStatus, refused.status]).toEqual([200, 200, 200, 200, 400])
+  expect([unread.lastRead, snoozed.snoozedUntil, woken.snoozedUntil, typeof removed.removedAt]).toEqual([-1, '2026-12-12T09:00:00.000Z', undefined, 'string'])
+  expect(personFile(store, item.id)).toEqual(removed)
 })

@@ -1,7 +1,7 @@
 import { readFile, realpath } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import type { InterfaceMethods, Provided } from '../../node_modules/@cmodjs/core/mod.js'
-import { answer, dropNote, markRead, Moved, NotOffered, setNote, type Given } from '../../src/items/answers.js'
+import { answer, dropNote, markRead, markUnread, Moved, NotOffered, remove, setNote, snooze, type Given } from '../../src/items/answers.js'
 import { isUnheard } from '../../src/items/heard.js'
 import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
 import { deliveriesOf, isUnnamed, personOf, sendersFor, summaryOf, type Item, type Person, type Senders } from '../../src/items/item.js'
@@ -50,7 +50,7 @@ const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'u
 
 const threadReplyRoute = /^\/api\/threads\/([^/]+)\/replies$/
 
-const itemRoute = /^\/api\/items\/([a-z0-9-]+)(?:\/(answer|notes|read|file))?$/
+const itemRoute = /^\/api\/items\/([a-z0-9-]+)(?:\/(answer|notes|read|unread|snooze|remove|file))?$/
 
 const assets: Readonly<Record<string, { readonly path: string; readonly type: string }>> = {
   '/app.js': { path: script, type: 'text/javascript;charset=utf-8' },
@@ -258,11 +258,18 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       return json(200, { person: await setNote(store, item, path, revision, words) })
     }
     if (action === 'read' && request.method === 'POST') return json(200, { person: await markRead(store, item, seenOf(await bodyOf(request))) })
+    if (action === 'unread' && request.method === 'POST') return json(200, { person: await markUnread(store, item) })
+    if (action === 'remove' && request.method === 'POST') return json(200, { person: await remove(store, item, new Date().toISOString()) })
+    if (action === 'snooze' && request.method === 'POST') {
+      const { until } = await bodyOf(request)
+      if (until !== null && (typeof until !== 'string' || Number.isNaN(Date.parse(until)))) throw new Refusal(400, '"until" must be a time or null.')
+      return json(200, { person: await snooze(store, item, until) })
+    }
     throw new Refusal(405, `${request.method} ${url.pathname} is not an inbox route.`)
   }
 
   const page = (pathname: string): Response => {
-    const asset = pathname === '/' || /^\/items\/[^/]+$/.test(pathname) ? { path: shell, type: 'text/html;charset=utf-8' } : assets[pathname]
+    const asset = assets[pathname] ?? (/\.[a-z0-9]+$/i.test(pathname) ? undefined : { path: shell, type: 'text/html;charset=utf-8' })
     if (asset === undefined) throw new Refusal(404, `${pathname} is not part of the inbox.`)
     return new Response(Bun.file(asset.path), { headers: { 'content-type': asset.type, 'cache-control': 'no-cache', 'content-security-policy': csp } })
   }

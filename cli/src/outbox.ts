@@ -2,7 +2,7 @@ import type { Disk } from '../../src/items/store.js'
 
 export type Reply = { readonly text: string; readonly labels?: Record<string, string>; readonly id: string }
 
-export type Pending = { readonly thread: string; readonly device: string; readonly reply: Reply }
+export type Pending = { readonly thread: string; readonly device: string; readonly reply: Reply; readonly at: string }
 
 export type Sent = { readonly status: 'sent' } | { readonly status: 'pending'; readonly device: string }
 
@@ -39,7 +39,7 @@ export async function outboxOf({ path, disk, reply }: Options): Promise<Outbox> 
     async send(thread, given) {
       const sent = await attempt(thread, given)
       if (sent.status === 'pending') {
-        kept = [...kept.filter((each) => each.reply.id !== given.id), { thread, device: sent.device, reply: given }]
+        kept = [...kept.filter((each) => each.reply.id !== given.id), { thread, device: sent.device, reply: given, at: new Date().toISOString() }]
         await save()
       }
       return sent
