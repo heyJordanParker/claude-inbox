@@ -1,7 +1,7 @@
 {
   "name": "inbox",
   "displayName": "Inbox",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "One inbox for every proposal, choice, question, and report your Claude Code agents bring you, across every session. Agents fill typed fields, the inbox checks them against the code and draws the Architecture, and your answer goes back to every session that follows the item.",
   "author": {
     "name": "Jordan Parker",
@@ -16,7 +16,7 @@
   "dependencies": [
     {
       "name": "cmod",
-      "version": ">=20.6.0"
+      "version": ">=20.8.0"
     }
   ]
 }
