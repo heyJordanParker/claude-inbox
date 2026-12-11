@@ -1,10 +1,10 @@
-import { fs, messageOf, Note, process, Prompt, providers, sessions, type Mod, type Session, type Subscription, type Task as CmodTask, type TaskStatus } from '../node_modules/@cmodjs/core/mod.js'
-import type { Program } from '../node_modules/@cmodjs/core/jobs/program.js'
+import { fs, messageOf, Note, process, Prompt, sessions, type JsonValue, type Mod, type Session, type Subagent, type SubagentStatus, type Subscription } from '../node_modules/@cmodjs/core/mod.js'
 import { counts, emptyGoals, type Counts, type Goals, type Task, type Unfiled } from './goals/goal.js'
 import { progressPath, storedProgress, type Progress } from './goals/progress.js'
 import { readGoals, updateGoals, type Lock } from './goals/store.js'
 import { advanced, marksIn, unheard, type Told } from './items/heard.js'
-import { deliveriesOf, isInScope, isUnnamed, narrowestScope, ofKind, personOf, queue, repositoryOf, scopes, senderOf, sendersFor, sendersOf, type Author, type Deliveries, type Item, type Person, type Scope, type Sender, type Summary } from './items/item.js'
+import { inView, offeredViews, viewHolding, type Here, type ViewId } from './items/board.js'
+import { deliveriesOf, isUnnamed, ofKind, personOf, repositoryOf, senderOf, sendersFor, sendersOf, type Author, type Deliveries, type Item, type Person, type Sender, type Summary } from './items/item.js'
 import { createItem, deliveryStart, readerOf, storeIn, updateItem, type Check, type Reader, type Reread, type Stamps, type Store } from './items/store.js'
 import type { InboxState } from './state.js'
 
@@ -50,19 +50,19 @@ async function learnRepositories(mod: Mod<InboxState>, projects: readonly string
   mod.state.memory.repositories = { ...mod.state.memory.repositories, ...Object.fromEntries(learned) }
 }
 
-async function goalTextsOf(mod: Mod<InboxState>, listed: readonly Session[]): Promise<Record<string, string>> {
-  const texts = await Promise.all(
-    listed.map((each) =>
-      each.goal.text().then(
-        (text) => [[each.id, text] as const],
-        (error: unknown) => {
-          mod.log(`could not read the goal of session ${each.id}: ${messageOf(error)}`)
-          return []
-        },
-      ),
-    ),
-  )
-  return Object.fromEntries(texts.flat())
+export function goalOf(metadata: Readonly<Record<string, JsonValue>>): string {
+  const own = metadata['inbox']
+  const goal = typeof own === 'object' && own !== null && 'goal' in own ? own.goal : undefined
+  return typeof goal === 'string' ? goal : ''
+}
+
+export async function setGoal(mod: Mod<InboxState>, text: string): Promise<void> {
+  await sessions.current.update({ metadata: { goal: text } })
+  mod.state.memory.goalTexts = { ...mod.state.memory.goalTexts, [sessions.current.id]: text }
+}
+
+function goalTextsOf(listed: readonly Session[]): Record<string, string> {
+  return Object.fromEntries(listed.map((each) => [each.id, goalOf(each.metadata)]))
 }
 
 const learning = new WeakMap<Mod<InboxState>, Promise<void>>()
@@ -76,20 +76,13 @@ export function learnSessions(mod: Mod<InboxState>): Promise<void> {
       const listedSenders = sendersOf(listed)
       mod.state.memory.senders = { ...listedSenders, ...sendersFor(mod.state.memory.items, listedSenders) }
       const runningSessions = listed.filter((each) => each.isRunning)
-      const [texts] = await Promise.all([goalTextsOf(mod, runningSessions.filter((each) => mod.state.memory.goalTexts[each.id] === undefined)), loadGoals(mod, false)])
-      const runningIds = new Set(runningSessions.map((each) => each.id))
-      mod.state.memory.goalTexts = { ...texts, ...Object.fromEntries(Object.entries(mod.state.memory.goalTexts).filter(([session]) => runningIds.has(session))) }
+      await loadGoals(mod, false)
+      mod.state.memory.goalTexts = goalTextsOf(runningSessions)
     })
     .catch((error: unknown) => mod.log(`could not list the sessions, so items keep the session titles and goals read before: ${messageOf(error)}`))
     .finally(() => learning.delete(mod))
   learning.set(mod, learned)
   return learned
-}
-
-async function rereadGoalText(mod: Mod<InboxState>, session: string): Promise<void> {
-  if (mod.state.memory.goalTexts[session] === undefined) return
-  const texts = await goalTextsOf(mod, [await sessions.get(session)])
-  if (mod.state.memory.goalTexts[session] !== undefined) mod.state.memory.goalTexts = { ...mod.state.memory.goalTexts, ...texts }
 }
 
 const surfaced = new WeakMap<Mod<InboxState>, Promise<boolean>>()
@@ -106,28 +99,6 @@ export function hasSurfaces(mod: Mod<InboxState>): Promise<boolean> {
   )
   surfaced.set(mod, read)
   return read
-}
-
-export function hearGoalChanges(mod: Mod<InboxState>, program: Pick<Program, 'provider'>): Promise<void> {
-  let heard: readonly Subscription[] = []
-  const reread = ({ session }: { readonly session: string }) => rereadGoalText(mod, session).catch((error: unknown) => mod.log(`could not reread the goal of session ${session}: ${messageOf(error)}`))
-  const listen = async (): Promise<void> => {
-    const found = await providers('cmod/Sessions')
-    for (const each of heard) each.remove()
-    heard = found.map((provider) => provider.onChange({ part: 'goal' }, reread))
-  }
-  const listenHere = async (): Promise<void> => {
-    if (!(await hasSurfaces(mod))) return
-    const own = await program.provider('inbox/Goals')
-    own.onChange({ part: 'goal' }, reread)
-  }
-  const failed = (error: unknown) => mod.log(`could not hear the goal changes of other sessions, so each keeps the goal text read when it was first listed running: ${messageOf(error)}`)
-  return providers('cmod/Providers')
-    .then(async ([watch]) => {
-      watch?.onChange({ interface: 'cmod/Sessions' }, () => listen().catch(failed))
-      await Promise.all([listen(), listenHere()])
-    })
-    .catch(failed)
 }
 
 const readers = new WeakMap<Mod<InboxState>, Reader>()
@@ -227,12 +198,13 @@ export async function loadAll(mod: Mod<InboxState>): Promise<void> {
   await Promise.all([readerIn(mod).readAll().then((fresh) => remembered(mod, fresh)), followProgress(mod), loadGoals(mod, true).then(() => handBackEnded(mod))])
 }
 
-export function goalsIn(mod: Mod<InboxState>, session = sessions.current.id): Goals | undefined {
+export function goalsIn(mod: Mod<InboxState>, session: string = sessions.current.id): Goals | undefined {
   return mod.state.memory.goals[session]
 }
 
-export function goalTextIn(mod: Mod<InboxState>, session = sessions.current.id): string {
-  return (mod.state.memory.goalTexts[session] ?? '').trim()
+export function goalTextIn(mod: Mod<InboxState>, session: string = sessions.current.id): string {
+  const own = session === sessions.current.id ? goalOf(sessions.current.metadata) : ''
+  return (own === '' ? (mod.state.memory.goalTexts[session] ?? '') : own).trim()
 }
 
 export async function loadGoalsOf(mod: Mod<InboxState>, session: string): Promise<Goals | undefined> {
@@ -243,7 +215,7 @@ export async function loadGoalsOf(mod: Mod<InboxState>, session: string): Promis
   return goalsIn(mod, session)
 }
 
-export function countsIn(mod: Mod<InboxState>, session = sessions.current.id): Counts {
+export function countsIn(mod: Mod<InboxState>, session: string = sessions.current.id): Counts {
   return counts(goalsIn(mod, session) ?? emptyGoals(session, ''), mod.state.memory.items, mod.state.memory.person)
 }
 
@@ -347,19 +319,19 @@ export async function handBack(mod: Mod<InboxState>, isEnded: (cmodTask: string)
   )
 }
 
-const runningStatuses: readonly TaskStatus[] = ['pending', 'running', 'waiting', 'idle']
+const runningStatuses: readonly SubagentStatus[] = ['pending', 'running', 'waiting', 'idle']
 
-const isRunningTask = ({ closedAt, status }: CmodTask): boolean => closedAt === undefined && (status === undefined || runningStatuses.includes(status))
+const isRunningTask = ({ closedAt, status }: Subagent): boolean => closedAt === undefined && (status === undefined || runningStatuses.includes(status))
 
-async function runningTasksIn(tasks: readonly CmodTask[]): Promise<string[]> {
-  const nested = await Promise.all(tasks.map(async (task) => runningTasksIn(await task.tasks())))
+async function runningTasksIn(tasks: readonly Subagent[]): Promise<string[]> {
+  const nested = await Promise.all(tasks.map(async (task) => runningTasksIn(await task.subagents())))
   return [...tasks.filter(isRunningTask).map((task) => task.id), ...nested.flat()]
 }
 
 async function handBackEnded(mod: Mod<InboxState>): Promise<void> {
   try {
     if (!Object.values(mod.state.memory.goals).some((goals) => goals.tasks.some((task) => isHeldBySubagent(task, () => true)))) return
-    const running = new Set(await runningTasksIn(await sessions.current.goal.tasks()))
+    const running = new Set(await runningTasksIn(await sessions.current.subagents()))
     await handBack(mod, (cmodTask) => !running.has(cmodTask))
   } catch (error) {
     mod.log(`could not hand back the tasks of subagents that no longer run, so the next load tries again: ${messageOf(error)}`)
@@ -371,23 +343,27 @@ export function addUnfiled(mod: Mod<InboxState>, unfiled: Unfiled): void {
   if (!isKnown) mod.state.session.unfiled = [...mod.state.session.unfiled, unfiled]
 }
 
-export function scoped(mod: Mod<InboxState>, scope: Scope = mod.state.session.scope): Item[] {
+export function hereIn(mod: Mod<InboxState>): Here {
   const { id, project } = sessions.current
-  const repositories = mod.state.memory.repositories
-  return mod.state.memory.items.filter((item) => isInScope(item, scope, { session: id, repository: repositories[project] ?? project }, repositories))
+  return { session: id, repository: mod.state.memory.repositories[project] ?? project }
+}
+
+export function viewed(mod: Mod<InboxState>, view: ViewId = mod.state.session.view): Item[] {
+  const { items, person, senders, repositories } = mod.state.memory
+  return inView(items, view, hereIn(mod), { person, deliveries: deliveriesIn(mod), senders, repositories })
 }
 
 export function listedIn(mod: Mod<InboxState>): Item[] {
-  return ofKind(queue(scoped(mod), mod.state.memory.person, mod.state.memory.senders, deliveriesIn(mod)), mod.state.session.kind)
+  return ofKind(viewed(mod), mod.state.session.kind)
 }
 
 export function shownIn(mod: Mod<InboxState>): Item | undefined {
   const { viewing } = mod.state.session
-  return viewing === null ? undefined : scoped(mod).find((item) => item.id === viewing)
+  return viewing === null ? undefined : mod.state.memory.items.find((item) => item.id === viewing)
 }
 
 export function widenTo(mod: Mod<InboxState>, id: string): void {
-  mod.state.session.scope = narrowestScope(scopes, mod.state.session.scope, id, (scope) => scoped(mod, scope))
+  mod.state.session.view = viewHolding(offeredViews(hereIn(mod)), mod.state.session.view, id, (view) => viewed(mod, view))
 }
 
 export async function create(mod: Mod<InboxState>, title: string, build: (id: string) => Item, check: Check): Promise<Item> {

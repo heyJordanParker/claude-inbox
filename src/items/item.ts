@@ -248,10 +248,6 @@ export function queue<Each extends Summary>(items: readonly Each[], person: Pers
   return items.filter((item) => !isArchived(item, personOf(person, item), senders, deliveries)).sort(byNewest)
 }
 
-export function archive<Each extends Summary>(items: readonly Each[], person: PersonFiles, senders: Senders, deliveries: Deliveries): Each[] {
-  return items.filter((item) => isArchived(item, personOf(person, item), senders, deliveries)).sort((a, b) => cardTime(b, personOf(person, b), deliveries).localeCompare(cardTime(a, personOf(person, a), deliveries)))
-}
-
 export function shownOf<Each extends Summary>(items: readonly Each[], person: PersonFiles, senders: Senders, deliveries: Deliveries, viewing: string | null): Each | undefined {
   const listed = queue(items, person, senders, deliveries)
   return items.find((item) => item.id === viewing) ?? listed.find((item) => !isWithAgent(item, personOf(person, item))) ?? listed[0]
@@ -274,20 +270,6 @@ export function needsAnswer(item: Summary): boolean {
 
 export function ofKind<Each extends Summary>(items: readonly Each[], kind: Kind | null): Each[] {
   return kind === null ? [...items] : items.filter((item) => item.kind === kind)
-}
-
-export type Scope = 'session' | 'project' | 'all'
-
-export const scopes: readonly Scope[] = ['session', 'project', 'all']
-
-export const scopeNames: Readonly<Record<Scope, string>> = { session: 'This session', project: 'This project', all: 'All projects' }
-
-type Place = { readonly session: string; readonly repository: string }
-
-export function isInScope(item: Summary, scope: Scope, here: Place, repositories: Readonly<Record<string, string>>): boolean {
-  if (scope === 'all') return true
-  if (scope === 'project') return (repositories[item.project] ?? item.project) === here.repository
-  return item.origin.session === here.session || item.subscribers.some((each) => each.session === here.session)
 }
 
 export type Run = (argv: readonly string[]) => Promise<{ readonly exitCode: number; readonly stdout: string }>
@@ -342,7 +324,6 @@ export const wording = {
   leftOpen: 'left open',
   removed: 'removed',
   unchanged: 'unchanged',
-  archive: 'Archive',
   agentClosed: 'agent closed',
   delivered: 'delivered',
   delivers: 'Delivers',
@@ -397,7 +378,7 @@ export function closedLine(closing: Answer | Withdrawal, now: number): string {
 export function positionLine(listed: readonly Summary[], shown: Summary, person: Person, deliveries: Deliveries, now: number): string | undefined {
   if (closingOf(shown, person) !== undefined) return undefined
   const index = listed.indexOf(shown)
-  const place = index !== -1 ? `${index + 1} of ${listed.length}` : deliveries[shown.id] === undefined ? wording.agentClosed : wording.delivered
+  const place = deliveries[shown.id] !== undefined ? wording.delivered : index !== -1 ? `${index + 1} of ${listed.length}` : wording.agentClosed
   return `${place} · ${whenLine(shown, person, now)}`
 }
 
@@ -440,15 +421,6 @@ export function closingLines(item: Summary, closing: Answer | Withdrawal, sender
   const words = closing.words === undefined ? [] : [closing.words]
   const notes = (closing.corrections ?? []).map((note) => `✎ ${note.target}: ${note.words}`)
   return [...picked, ...words, ...notes]
-}
-
-export function emptyLine(scope: Scope): string {
-  return `Nothing needs you in ${scopeNames[scope].toLowerCase()}.`
-}
-
-export function narrowestScope(offered: readonly Scope[], from: Scope, id: string, itemsIn: (scope: Scope) => readonly Summary[]): Scope {
-  const holds = (scope: Scope) => itemsIn(scope).some((item) => item.id === id)
-  return offered.find((scope) => offered.indexOf(scope) >= offered.indexOf(from) && holds(scope)) ?? from
 }
 
 export function projectName(project: string): string {

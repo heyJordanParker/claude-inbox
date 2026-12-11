@@ -1,5 +1,5 @@
-import { messageOf, Note, Prompt, sessions, type Mod, type Session } from '../node_modules/@cmodjs/core/mod.js'
-import { addUnfiled, changeGoals } from './actions.js'
+import { messageOf, Note, Prompt, SessionId, sessions, type Mod, type Session } from '../node_modules/@cmodjs/core/mod.js'
+import { addUnfiled, changeGoals, setGoal } from './actions.js'
 import { emptyGoals, nextId, type Goals, type Quote, type Task } from './goals/goal.js'
 import type { InboxState } from './state.js'
 
@@ -27,7 +27,7 @@ function wordsIn(text: string, what: string): string {
 
 export async function changeGoal(mod: Mod<InboxState>, text: string): Promise<void> {
   const words = wordsIn(text, 'A goal')
-  await sessions.current.goal.update({ text: words })
+  await setGoal(mod, words)
   const quote = viewQuote(words)
   addUnfiled(mod, { id: quote.id, source: 'view', text: words, at: quote.at })
   await tell([`Inbox: the user set this session's goal: ${JSON.stringify(words)}`, `The user's words in this goal wait to be filed. Call mcp__inbox__file with prompt ${quote.id}.`].join('\n'))
@@ -60,7 +60,7 @@ export async function correct(mod: Mod<InboxState>, target: Corrected, words: st
   const task = 'task' in target ? goals.tasks.find((each) => each.id === target.task) : undefined
   const owner = task !== undefined && 'owner' in task ? task.owner : undefined
   const named = 'requirement' in target ? `requirement ${target.requirement}, "${goals.requirements.find((each) => each.id === target.requirement)?.line ?? ''}"` : `task ${target.task}, "${task?.title ?? ''}"`
-  await tell(`Inbox: the user corrected ${named}: ${JSON.stringify(quote.words)}`, owner === undefined || owner === sessions.current.id ? sessions.current : await sessions.get(owner))
+  await tell(`Inbox: the user corrected ${named}: ${JSON.stringify(quote.words)}`, owner === undefined || owner === sessions.current.id ? sessions.current : await sessions.get(SessionId.parse(owner)))
   return goals
 }
 

@@ -1,7 +1,8 @@
 import type { Goals, Unfiled } from './goals/goal.js'
 import type { Progress } from './goals/progress.js'
 import type { Heard } from './items/heard.js'
-import type { Item, Kind, PersonFiles, Scope, Senders } from './items/item.js'
+import type { ViewId } from './items/board.js'
+import type { Item, Kind, PersonFiles, Senders } from './items/item.js'
 
 export type FileView = { readonly status: 'read'; readonly text: string; readonly isDiff: boolean } | { readonly status: 'failed'; readonly error: string }
 
@@ -18,14 +19,13 @@ export type InboxState = {
     goalTexts: Readonly<Record<string, string>>
   }
   session: {
-    scope: Scope
+    view: ViewId
     kind: Kind | null
     viewing: string | null
     selected: readonly string[]
     folds: Readonly<Record<string, boolean>>
     editing: string | null
     typed: Readonly<Record<string, string>>
-    isArchiveOpen: boolean
     file: ShownFile | null
     heard: Heard
     unfiled: readonly Unfiled[]
@@ -38,5 +38,5 @@ export type InboxState = {
 
 export const initialState: InboxState = {
   memory: { items: [], person: {}, repositories: {}, senders: {}, progress: null, goals: {}, goalTexts: {} },
-  session: { scope: 'session', kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, isArchiveOpen: false, file: null, heard: {}, unfiled: [], takenFrom: [], goalsSession: null, unfolded: [], openField: null },
+  session: { view: 'session', kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, file: null, heard: {}, unfiled: [], takenFrom: [], goalsSession: null, unfolded: [], openField: null },
 }

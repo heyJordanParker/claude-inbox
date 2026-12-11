@@ -106,19 +106,28 @@ The list holds every open item whose agent still runs. Each row shows its kind, 
 
 Each row has a checkbox, and **Select all** checks every row the tab lists. With rows checked, **Done**, `e`, closes the reports among them, and **Mark read**, `i`, marks them all read. Proposals, choices, and questions stay open, because each needs your answer. Pointing at a report's row also shows **Done** where its time was. So clearing the reports you glanced at takes the Reports tab, Select all, and `e`.
 
-Under the list, the **Archive** folds under one line with its count, and opens when you press it. It holds every item you answered or an agent withdrew, marked approved, rejected, picked, answered, done, or withdrawn. It also holds every open item that no running session follows, because its sessions closed or stopped following it, marked **agent closed**. Nothing is ever deleted. An archived item still opens, and an open one still takes your answer, which reaches its session when the session resumes. An item moves back to the list as soon as its session runs again.
+The **View** menu picks one of six views, each a label query on the cmod Board:
+
+- **Needs you**: open proposals, choices, and questions.
+- **Reports**: open reports.
+- **This session**: open items this session filed or follows.
+- **This project**: open items of this repository, every worktree included.
+- **Every project**: every open item.
+- **Archive**: every item you answered, an agent withdrew, or a report delivered, marked approved, rejected, picked, answered, done, withdrawn, or delivered. It also holds every open item no running session follows, marked **agent closed**.
+
+Nothing is ever deleted. An archived item still opens, and an open one still takes your answer, which reaches its session when the session resumes. An item moves back as soon as its session runs again.
 
 ## One row for each piece of work
 
-A report names the items its work finishes: the proposal, choice, or question it ships, and each earlier report on the same work. Those items leave your list with the report and wait in the Archive marked **delivered**, so the list shows one row for the work, the newest report. The report's row says how many items it delivers. The report lists each one under **Delivers**, and each delivered item names its report under **Delivered by**, each a press away. An answer you already gave stays the item's mark, and an item you rejected or are waiting on changes to can't be delivered, so your open decisions stay in the list.
+A report names the items its work finishes: the proposal, choice, or question it ships, and each earlier report on the same work. Those items leave your list with the report and move to the Archive marked **delivered**, so the list shows one row for the work, the newest report. The report's row says how many items it delivers. The report lists each one under **Delivers**, and each delivered item names its report under **Delivered by**, each a press away. An answer you already gave stays the item's mark, and an item you rejected or are waiting on changes to can't be delivered, so your open decisions stay in the list.
 
-The page shows this session's items: the ones it filed or follows. Each scope in the menu counts the items in its list, not its Archive. Only the session that files an item opens the page on it.
+The page opens on This session. Each view in the menu counts its items. Only the session that files an item opens the page on it.
 
 The actions follow the review and inbox tools you already use. **Approve**, **Reject**, and **Request changes** work as in a GitHub pull request review, and your notes go out with each. **Done**, `e`, closes a report, and a report has no Reject. A plain Done tells the agent nothing, since a report is final and the agent waits on nothing, and Done with a note or a comment sends the note. **Next →** opens the next item down the list, and the one you leave counts as read. After an answer the next item opens, and after the last one the list. After Request changes the item stays on the page with what you sent, so you can add more while the agent revises, and the agent's revision ends the wait on its own.
 
 ## Read and answer in the browser
 
-**Open in browser**, or `o`, opens the inbox in your browser with the same scope as the page: the list from the list, and the item from an item. The browser shows the same items, notes, read marks, folds, and actions, with the same keys, plus room for wide diagrams and long diffs. A note or answer you give in one view shows in the other, and an item an agent files appears in the open tab without a reload.
+**Open in browser**, or `o`, opens the inbox in your browser with the same view as the page: the list from the list, and the item from an item. The browser shows the same items, notes, read marks, folds, and actions, with the same keys, plus room for wide diagrams and long diffs. A note or answer you give in one view shows in the other, and an item an agent files appears in the open tab without a reload.
 
 One `inbox` program serves the browser for the whole computer, at `http://127.0.0.1:<port>`. It runs whenever you are logged in, as a service of the computer, so the browser view works with no Claude Code open. The address stays the same across restarts, so a bookmark keeps working. While Tailscale is signed in with HTTPS on, the browser view is also on your tailnet at `https://<computer>.<tailnet>.ts.net:<port>/`, so it opens from your other devices with nothing to run. Settings, under cmod, shows that address in the inbox's entry. Only your own Tailscale login gets in through the tailnet, and any other login, a tagged device, or another host name gets 403. The list carries each item's title, and the browser reads an item whole when you open it. When the program restarts on a new version, the tab shows "Reconnecting to the inbox…" until it is back.
 

@@ -1,10 +1,11 @@
 import type { Mod, View, ViewInit } from '../../node_modules/@cmodjs/core/mod.js'
 import { Box, Button, Select, Text } from '../../node_modules/@cmodjs/core/ui/elements.js'
 import { Tabs } from '../../node_modules/@cmodjs/core/ui/components.js'
-import { answer, back, clearSelected, doneSelected, filterKind, filterScope, readSelected, selectAll, selectedIn, toggleSelected, view } from '../answers.js'
-import { deliveriesIn, listedIn, personIn, scoped, senderIn, shownIn } from '../actions.js'
+import { answer, back, clearSelected, doneSelected, filterKind, filterView, readSelected, selectAll, selectedIn, toggleSelected, view } from '../answers.js'
+import { deliveriesIn, hereIn, listedIn, personIn, senderIn, shownIn, viewed } from '../actions.js'
 import { ItemView, sender } from '../components/item.js'
-import { ago, archive, cardStatusOf, cardTime, current, emptyLine, isUnread, kindName, kinds, kindTabNames, needsAnswer, nextAfter, ofKind, plural, positionLine, queue, revisionOf, scopeNames, scopes, threadLine, wording, type Item, type Kind, type Scope } from '../items/item.js'
+import { labelStatusOf, offeredViews, viewOf, type ViewId } from '../items/board.js'
+import { ago, cardStatusOf, cardTime, current, isUnread, kindName, kinds, kindTabNames, needsAnswer, nextAfter, ofKind, plural, positionLine, revisionOf, threadLine, wording, type Item, type Kind } from '../items/item.js'
 import type { InboxState } from '../state.js'
 
 const checkColumns = 4
@@ -13,15 +14,12 @@ function check(isChecked: boolean): string {
   return isChecked ? '[x]' : '[ ]'
 }
 
-function ScopeMenu({ mod }: { readonly mod: Mod<InboxState> }): JSX.Element {
-  const { person, senders } = mod.state.memory
-  const count = (scope: Scope) => queue(scoped(mod, scope), person, senders, deliveriesIn(mod)).length
-  return <Select key="scope" options={scopes.map((scope) => ({ value: scope, label: `${scopeNames[scope]} ${count(scope)}` }))} value={mod.state.session.scope} onSelect={(value) => filterScope(mod, value as Scope)} />
+function ViewMenu({ mod }: { readonly mod: Mod<InboxState> }): JSX.Element {
+  return <Select key="view" options={offeredViews(hereIn(mod)).map((each) => ({ value: each.id, label: `${each.name} ${viewed(mod, each.id).length}` }))} value={mod.state.session.view} onSelect={(value) => filterView(mod, value as ViewId)} />
 }
 
 function KindTabs({ mod }: { readonly mod: Mod<InboxState> }): JSX.Element {
-  const { person, senders } = mod.state.memory
-  const all = queue(scoped(mod), person, senders, deliveriesIn(mod))
+  const all = viewed(mod)
   const { kind } = mod.state.session
   const shown = kinds.filter((each) => each === kind || all.some((item) => item.kind === each))
   const tabs = [{ key: 'all', label: `${wording.all} ${all.length}` }, ...shown.map((each) => ({ key: each, label: `${kindTabNames[each]} ${ofKind(all, each).length}` }))]
@@ -82,7 +80,7 @@ function Header({ mod, listed, onBrowser }: { readonly mod: Mod<InboxState>; rea
       ) : (
         <Box justifyContent="space-between" columnGap={2} flexWrap="wrap">
           <Box columnGap={2} flexWrap="wrap">
-            <ScopeMenu mod={mod} />
+            <ViewMenu mod={mod} />
             <SelectAll mod={mod} listed={listed} />
           </Box>
           <BrowserButton mod={mod} id={null} onBrowser={onBrowser} />
@@ -93,9 +91,10 @@ function Header({ mod, listed, onBrowser }: { readonly mod: Mod<InboxState>; rea
   )
 }
 
-function Row({ mod, item, isArchived, now }: { readonly mod: Mod<InboxState>; readonly item: Item; readonly isArchived: boolean; readonly now: number }): JSX.Element {
+function Row({ mod, item, now }: { readonly mod: Mod<InboxState>; readonly item: Item; readonly now: number }): JSX.Element {
   const person = personIn(mod, item)
   const deliveries = deliveriesIn(mod)
+  const isArchived = labelStatusOf(item, person, deliveries, mod.state.memory.senders) !== 'open'
   const status = cardStatusOf(item, person, mod.state.memory.senders, deliveries)
   const thread = threadLine(item)
   const isNew = !isArchived && isUnread(item, person)
@@ -146,28 +145,13 @@ function Row({ mod, item, isArchived, now }: { readonly mod: Mod<InboxState>; re
   )
 }
 
-function Rows({ mod, items, isArchived }: { readonly mod: Mod<InboxState>; readonly items: readonly Item[]; readonly isArchived: boolean }): JSX.Element {
+function Rows({ mod, items }: { readonly mod: Mod<InboxState>; readonly items: readonly Item[] }): JSX.Element {
   const now = Date.now()
   return (
     <Box flexDirection="column" gap={1}>
       {items.map((item) => (
-        <Row mod={mod} item={item} isArchived={isArchived} now={now} />
+        <Row mod={mod} item={item} now={now} />
       ))}
-    </Box>
-  )
-}
-
-function Archive({ mod, items }: { readonly mod: Mod<InboxState>; readonly items: readonly Item[] }): JSX.Element | null {
-  if (items.length === 0) return null
-  const isOpen = mod.state.session.isArchiveOpen
-  return (
-    <Box flexDirection="column" gap={1}>
-      <Box key="archive-area" paddingLeft={1}>
-        <Button plain key="archive" hover={{ inverse: true }} onPress={() => void (mod.state.session.isArchiveOpen = !isOpen)}>
-          <Text dimColor>{`${isOpen ? '▾' : '▸'} ${wording.archive} ${items.length}`}</Text>
-        </Button>
-      </Box>
-      {isOpen ? <Rows mod={mod} items={items} isArchived /> : null}
     </Box>
   )
 }
@@ -176,21 +160,18 @@ function Empty({ mod }: { readonly mod: Mod<InboxState> }): JSX.Element {
   return (
     <Box flexDirection="column" alignItems="center" paddingY={1}>
       <Text bold color="success">{`✓ ${wording.inboxZero}`}</Text>
-      <Text wrap="wrap">{emptyLine(mod.state.session.scope)}</Text>
+      <Text wrap="wrap">{viewOf(mod.state.session.view).empty}</Text>
       <Text dimColor wrap="wrap">{wording.emptyHint}</Text>
     </Box>
   )
 }
 
 function ListView({ mod, onBrowser }: { readonly mod: Mod<InboxState>; readonly onBrowser: OpenInBrowser }): JSX.Element {
-  const { person, senders } = mod.state.memory
   const listed = listedIn(mod)
-  const archived = ofKind(archive(scoped(mod), person, senders, deliveriesIn(mod)), mod.state.session.kind)
   return (
     <Box flexDirection="column" gap={1}>
       <Header mod={mod} listed={listed} onBrowser={onBrowser} />
-      {listed.length === 0 ? <Empty mod={mod} /> : <Rows mod={mod} items={listed} isArchived={false} />}
-      <Archive mod={mod} items={archived} />
+      {listed.length === 0 ? <Empty mod={mod} /> : <Rows mod={mod} items={listed} />}
     </Box>
   )
 }

@@ -6,7 +6,7 @@
       "name": "inbox",
       "dependencies": {
         "@cfworker/json-schema": "4.1.1",
-        "@cmodjs/core": "^8.3.1",
+        "@cmodjs/core": "20.4.0",
         "beautiful-mermaid": "1.1.3",
       },
     },
@@ -16,7 +16,7 @@
 
     "@cfworker/json-schema": ["@cfworker/json-schema@4.1.1", "", {}, "sha512-gAmrUZSGtKc3AiBL71iNWxDsyUC5uMaKKGdvzYsBoTW/xi42JQHl7eKV2OYzCUqvc+D2RCcf7EXY2iCyFIk6og=="],
 
-    "@cmodjs/core": ["@cmodjs/core@8.3.1", "", { "dependencies": { "bun-types": "^1.4.2", "json-schema-to-ts": "^3.1.1" } }, "sha512-i1Pz4w7V5SN+ZPu/QmGlTAp1DWjNMvC/EirGjLgqL4Q0AjWFn0FikMxZRBPXDZvjLgMA8P6DJ07SgDswwhiwaA=="],
+    "@cmodjs/core": ["@cmodjs/core@20.4.0", "", { "dependencies": { "bun-types": "^1.4.2", "json-schema-to-ts": "^3.1.1" } }, "sha512-JstoDuALI+oQRrfp1r2LhYiXwuTWQ7zA4uGC5H/QyQ8OoCNi9Hg8ChzCEsPwgND3w8P1HVOlf13j6fLLscQaCw=="],
 
     "@types/node": ["@types/node@26.6.5", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-uMzsv9stDdofIZBx4UGh4Z9ZgXnGC9seRDscilBcTHAeOFk67MZg/k9bWVfO+bk4qZmG+l52hRnLwUiH2LnJTg=="],
 
