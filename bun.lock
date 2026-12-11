@@ -5,7 +5,6 @@
     "": {
       "name": "inbox",
       "dependencies": {
-        "@cfworker/json-schema": "4.1.1",
         "@cmodjs/core": "^20.8.0",
         "beautiful-mermaid": "1.1.3",
       },
@@ -13,8 +12,6 @@
   },
   "packages": {
     "@babel/runtime": ["@babel/runtime@7.29.10", "", {}, "sha512-NpugTzbKgGrNe45Ui32cN8vCFFMxVtP/9rtfwv0nP5FRDAjvYBxJcLVpYA9mr1jxP6cnIT7x9LUzuDTbWYYNRA=="],
-
-    "@cfworker/json-schema": ["@cfworker/json-schema@4.1.1", "", {}, "sha512-gAmrUZSGtKc3AiBL71iNWxDsyUC5uMaKKGdvzYsBoTW/xi42JQHl7eKV2OYzCUqvc+D2RCcf7EXY2iCyFIk6og=="],
 
     "@cmodjs/core": ["@cmodjs/core@20.8.0", "", { "dependencies": { "bun-types": "^1.4.2", "json-schema-to-ts": "^3.1.1" } }, "sha512-0b0CfRzuyqj3iDU06deAvkIPHF6IrB/AKyaj9cwxok6D1E3w645oW94SHMSmuNx3CkIKWypfCAzqTFWaWybzQw=="],
 
