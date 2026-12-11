@@ -176,35 +176,39 @@ export async function loadNoted(mod: Mod<InboxState>): Promise<void> {
     mod.log(`could not read goals/${from}.md, so the note leaves it out: ${messageOf(error)}`)
     return undefined
   }
-  const [forked] = await Promise.all([
+  const [forked, ...read] = await Promise.all([
     isFork ? storedGoals(storeOf(mod), parent).catch(unread(parent)) : undefined,
     ...[session, ...mod.state.session.takenFrom].map((each) => loadGoalsOf(mod, each).catch(unread(each))),
   ])
+  const waited = loadWaitedOn(mod, waitedOnIn(read))
   if (isFork) void copyForkedGoals(mod)
   if (forked !== undefined) {
     const known = goalsIn(mod) ?? emptyGoals(session, project)
     rememberGoals(mod, [{ ...known, requirements: withNew(known.requirements, forked.requirements), filings: withNew(known.filings, forked.filings) }])
   }
-  await loadWaitedOn(mod)
+  await waited
 }
 
-async function loadWaitedOn(mod: Mod<InboxState>): Promise<void> {
+async function loadWaitedOn(mod: Mod<InboxState>, ids: readonly string[]): Promise<void> {
   const known = new Set(mod.state.memory.items.map((item) => item.id))
-  const ids = [...new Set(Object.values(mod.state.memory.goals).flatMap((goals) => goals.tasks.flatMap((task) => (task.waitsOn === undefined || known.has(task.waitsOn) ? [] : [task.waitsOn]))))]
   const store = storeOf(mod)
-  const read = await Promise.all(ids.map(async (id) => {
-    try {
-      const item = await itemOf(store, id)
-      return { item, person: await personFileOf(store, item) }
-    } catch (error) {
-      mod.log(`could not read the item ${id} a task waits on, so the note shows the task without it: ${messageOf(error)}`)
-      return undefined
-    }
-  }))
+  const read = await Promise.all(
+    ids.filter((id) => !known.has(id)).map(async (id) => {
+      try {
+        const item = await itemOf(store, id)
+        return { item, person: await personFileOf(store, item) }
+      } catch (error) {
+        mod.log(`could not read the item ${id} a task waits on, so the note shows the task without it: ${messageOf(error)}`)
+        return undefined
+      }
+    }),
+  )
   const found = read.filter((each) => each !== undefined)
   remember(mod, found.map((each) => each.item))
   mod.state.memory.person = { ...mod.state.memory.person, ...Object.fromEntries(found.map((each) => [each.item.id, each.person])) }
 }
+
+const waitedOnIn = (goals: readonly (Goals | undefined)[]): string[] => [...new Set(goals.flatMap((each) => (each?.tasks ?? []).flatMap((task) => (task.waitsOn === undefined ? [] : [task.waitsOn]))))]
 
 async function loadProgress(mod: Mod<InboxState>, session: string): Promise<void> {
   try {

@@ -1,5 +1,5 @@
 import { documentText, heading, type Fields } from '../items/markdown.js'
-import { inWriteTurn, readFresh, reasonOf, save, type Check, type Stamps, type Store } from '../items/store.js'
+import { inWriteTurn, readFresh, readIfStored, reasonOf, save, type Check, type Stamps, type Store } from '../items/store.js'
 import type { Goals } from './goal.js'
 import { goalsMarkdown, parseGoals } from './markdown.js'
 
@@ -19,8 +19,8 @@ function goalsPath(store: Store, session: string): string {
 }
 
 export async function storedGoals(store: Store, session: string): Promise<Goals | undefined> {
-  const path = goalsPath(store, session)
-  return (await store.disk.exists(path)) ? parseGoals(session, await store.disk.read(path)) : undefined
+  const text = await readIfStored(store.disk, goalsPath(store, session))
+  return text === undefined ? undefined : parseGoals(session, text)
 }
 
 export async function readGoals(store: Store, known: Stamps = new Map(), isWanted?: (session: string) => boolean) {
