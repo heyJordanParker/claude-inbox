@@ -2,6 +2,11 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.9.1]
+
+### Fixed
+- A new session's first prompt runs with the inbox's hooks and subscriptions in place, on cmod 20.8.0.
+
 ## [0.9.0]
 
 ### Changed
