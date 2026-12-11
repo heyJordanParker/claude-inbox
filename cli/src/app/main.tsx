@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { viewingAfterAnswer, type Given } from '../../../src/items/answers.js'
 import { unfollowedWarning } from '../../../src/items/heard.js'
-import { archive, deliveriesOf, isInScope, narrowestScope, nextAfter, ofKind, personOf, positionLine, queue, revisionOf, scopes, shownOf, threadOf, threadStatusOf, unseenOf, type Item, type Kind, type Note, type Person, type PersonFiles, type Scope, type Senders, type Summary } from '../../../src/items/item.js'
+import { inView, offeredViews, viewHolding, type ViewId } from '../../../src/items/board.js'
+import { deliveriesOf, nextAfter, ofKind, personOf, positionLine, revisionOf, shownOf, threadOf, threadStatusOf, unseenOf, type Item, type Kind, type Note, type Person, type PersonFiles, type Senders, type Summary } from '../../../src/items/item.js'
 import type { Folds } from '../../../src/items/tree.js'
 import { api, follow, NoAnswer, Refused, type ChangedEvent, type Connection, type Following } from './api.js'
 import { FileView, type ShownFile } from './drawing.js'
@@ -24,7 +25,6 @@ const session = here.get('session')
 
 const project = here.get('project')
 
-const offered: readonly Scope[] = session === null ? ['all'] : scopes
 
 const build = document.querySelector<HTMLMetaElement>('meta[name="inbox-build"]')?.content
 
@@ -52,7 +52,7 @@ function App(): ReactNode {
   const [data, setData] = useState<Data | undefined>(undefined)
   const [connection, setConnection] = useState<Connection>('connected')
   const [viewing, setViewing] = useState<string | null>(viewedInPath)
-  const [scope, setScope] = useState<Scope>(offered[0] ?? 'all')
+  const [chosenView, setView] = useState<ViewId>(session === null ? 'needs-you' : 'session')
   const [kind, setKind] = useState<Kind | null>(null)
   const [selected, setSelected] = useState<readonly string[]>([])
   const [file, setFile] = useState<ShownFile | null>(null)
@@ -94,15 +94,15 @@ function App(): ReactNode {
   const person = data?.person ?? {}
   const senders = data?.senders ?? {}
   const repositories = data?.repositories ?? {}
-  const place = { session: session ?? '', repository: (project === null ? undefined : repositories[project]) ?? project ?? '' }
-  const scopedTo = (each: Scope) => (data?.items ?? []).filter((item) => isInScope(item, each, place, repositories))
-  const widest = viewing === null ? scope : narrowestScope(offered, scope, viewing, scopedTo)
-  const items = scopedTo(widest)
+  const here = { session, repository: project === null ? null : (repositories[project] ?? project) }
+  const offered = offeredViews(here)
   const deliveries = deliveriesOf(data?.items ?? [])
-  const everyListed = queue(items, person, senders, deliveries)
+  const viewedIn = (each: ViewId) => inView(data?.items ?? [], each, here, { person, deliveries, senders, repositories })
+  const shownView = viewing === null ? chosenView : viewHolding(offered, chosenView, viewing, viewedIn)
+  const everyListed = viewedIn(shownView)
   const listed = ofKind(everyListed, kind)
   const chosen = listed.filter((item) => selected.includes(item.id))
-  const shown = items.find((item) => item.id === viewing) ?? shownOf(ofKind(items, kind), person, senders, deliveries, null)
+  const shown = (data?.items ?? []).find((item) => item.id === viewing) ?? shownOf(listed, person, senders, deliveries, null)
   const next = shown === undefined ? undefined : nextAfter(listed, shown)
   const latestShown = useRef<Summary | undefined>(undefined)
   latestShown.current = shown
@@ -279,11 +279,11 @@ function App(): ReactNode {
       )}
       <div className="app__list">
         <List
-          scopes={offered}
-          scope={widest}
-          countIn={(each) => queue(scopedTo(each), person, senders, deliveries).length}
-          onScope={(each) => {
-            setScope(each)
+          views={offered}
+          view={shownView}
+          countIn={(each) => viewedIn(each).length}
+          onView={(each) => {
+            setView(each)
             setViewing(null)
             setSelected([])
           }}
@@ -295,12 +295,11 @@ function App(): ReactNode {
           }}
           selection={selection}
           listed={listed}
-          archived={ofKind(archive(items, person, senders, deliveries), kind)}
           person={person}
           senders={senders}
           deliveries={deliveries}
           shownId={shown?.id}
-          onView={(id) => view(id)}
+          onItem={(id) => view(id)}
           onDone={(item) => void actionsFor(item).answer({ kind: 'acknowledge' })}
         />
       </div>
@@ -310,7 +309,7 @@ function App(): ReactNode {
         ) : file !== null ? (
           <FileView file={file} read={api.file} onClose={() => setFile(null)} />
         ) : shown === undefined ? (
-          <Empty scope={widest} />
+          <Empty view={shownView} />
         ) : openedShown === undefined ? (
           <p className="part__aside">Reading the item…</p>
         ) : (

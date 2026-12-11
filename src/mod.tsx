@@ -3,7 +3,7 @@ import { program } from '../node_modules/@cmodjs/core/jobs/program.js'
 import { slashCommand } from '../node_modules/@cmodjs/core/jobs/slash-command.js'
 import { Box } from '../node_modules/@cmodjs/core/ui/elements.js'
 import { List, Paragraph } from '../node_modules/@cmodjs/core/ui/markdown.js'
-import { followProgress, hearGoalChanges, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo } from './actions.js'
+import { followProgress, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo } from './actions.js'
 import { isWriting, markRead, setEditing, view } from './answers.js'
 import { installGates, toastWaiting } from './gates.js'
 import { current as contentOf, type Item } from './items/item.js'
@@ -103,7 +103,6 @@ export const inbox = defineMod({
     installGates(mod, loaded)
     for (const job of inboxTools(loaded, filed)) mod.use(job)
     const web = mod.use(program({ command: ['inbox', 'serve', '--data', mod.dataFolder], isService: true, isWebApp: true }))
-    void hearGoalChanges(mod, web)
 
     mod.widgets.add(waitingWidget(open))
     mod.widgets.add(goalWidget(openGoal))

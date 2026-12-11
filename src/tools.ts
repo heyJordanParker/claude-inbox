@@ -1,6 +1,6 @@
-import { fs, messageOf, process, sessions, type Job, type Mod, type Tool } from '../node_modules/@cmodjs/core/mod.js'
+import { fs, messageOf, process, SessionId, sessions, type Job, type Mod, type Tool } from '../node_modules/@cmodjs/core/mod.js'
 import { tool } from '../node_modules/@cmodjs/core/jobs/tool.js'
-import { author, change, changeGoals, create, find, learnSessions, load, loadGoalsOf, personIn, ran, rememberProgress, senderIn, storeOf } from './actions.js'
+import { author, change, changeGoals, create, find, goalOf, learnSessions, setGoal, load, loadGoalsOf, personIn, ran, rememberProgress, senderIn, storeOf } from './actions.js'
 import { completeContent, type DeclaredContent } from './completion.js'
 import { cmodTaskOf, firstLineOf } from './gates.js'
 import { counts, emptyGoals, isClosed, isMet, nextId, shownState, type Goals, type Task } from './goals/goal.js'
@@ -319,10 +319,10 @@ async function changeTask(mod: Mod<InboxState>, input: TaskInput, update: (task:
 async function sessionSummary(mod: Mod<InboxState>, session: string) {
   const goals = (await loadGoalsOf(mod, session)) ?? emptyGoals(session, '')
   const { items, person } = mod.state.memory
-  const read = session === sessions.current.id ? Promise.resolve(sessions.current) : sessions.get(session)
+  const read = session === sessions.current.id ? Promise.resolve(sessions.current) : sessions.get(SessionId.parse(session))
   return read.then(async (shown) => ({
     session,
-    goal: await shown.goal.text(),
+    goal: goalOf(shown.metadata),
     requirements: goals.requirements.map((each) => ({ ...each, isMet: isMet(each, goals) })),
     tasks: goals.tasks.map((task) => ({ ...task, state: shownState(task, goals, items, person) })),
     ...(session === sessions.current.id ? { unfiled: mod.state.session.unfiled.length } : {}),
@@ -331,9 +331,9 @@ async function sessionSummary(mod: Mod<InboxState>, session: string) {
 
 function goalsTools(inboxTool: InboxTool): Job<Tool, InboxState>[] {
   return [
-    inboxTool('goal', "Set what this session is for, in one plain sentence as the user would say it, when the user names it or it changes. The user reads it on top of the Goal view, and you read it again after every compaction.", schemas.goal, async (input) => {
+    inboxTool('goal', "Set what this session is for, in one plain sentence as the user would say it, when the user names it or it changes. The user reads it on top of the Goal view, and you read it again after every compaction.", schemas.goal, async (input, mod) => {
       const text = input.text.trim()
-      await sessions.current.goal.update({ text })
+      await setGoal(mod, text)
       return `This session's goal is now: ${text}`
     }),
     inboxTool(

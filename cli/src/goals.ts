@@ -1,29 +1,10 @@
-import type { InterfaceMethods, Provided } from '../../node_modules/@cmodjs/core/mod.js'
-import type { Connection } from '../../node_modules/@cmodjs/core/rpc.js'
+import type { InterfaceMethods } from '../../node_modules/@cmodjs/core/mod.js'
 import type { Goals } from '../../src/goals/goal.js'
 import { readProgress, type Progress } from '../../src/goals/progress.js'
 import { readGoals } from '../../src/goals/store.js'
 import type { Stamps, Store } from '../../src/items/store.js'
 
-export type Change = { readonly session: string; readonly part: 'goals' | 'progress' | 'goal' }
-
-export type Provide = (methods: InterfaceMethods<'inbox/Goals'>) => Promise<Provided<'inbox/Goals'>>
-
-type SessionChange = { readonly session: string; readonly part: string }
-
-export function relayGoalChanges(connection: Pick<Connection, 'listen'>, provided: Provided<'inbox/Goals'>): Provided<'inbox/Goals'> {
-  const heard = connection.listen('cmod/Sessions', 'Change', (payload) => {
-    const { session, part } = payload as SessionChange
-    if (part === 'goal') provided.tell('Change', { session, part })
-  })
-  return {
-    ...provided,
-    remove() {
-      heard.remove()
-      provided.remove()
-    },
-  }
-}
+export type Change = { readonly session: string; readonly part: 'goals' | 'progress' }
 
 type GoalsReader = {
   read(): Promise<Change[]>

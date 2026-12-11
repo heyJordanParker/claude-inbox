@@ -1,14 +1,26 @@
 import { readFile, realpath } from 'node:fs/promises'
 import { join, sep } from 'node:path'
-import type { Provided } from '../../node_modules/@cmodjs/core/mod.js'
+import type { InterfaceMethods, Provided } from '../../node_modules/@cmodjs/core/mod.js'
 import { answer, dropNote, markRead, Moved, NotOffered, setNote, type Given } from '../../src/items/answers.js'
 import { isUnheard } from '../../src/items/heard.js'
-import { isUnnamed, sendersFor, summaryOf, type Item, type Person, type Senders } from '../../src/items/item.js'
+import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
+import { deliveriesOf, isUnnamed, personOf, sendersFor, summaryOf, type Item, type Person, type Senders } from '../../src/items/item.js'
 import { itemOf, itemPath, readerOf, rereadMs, type Changed, type Store } from '../../src/items/store.js'
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
 import style from '../build/style.txt' with { type: 'file' }
-import { goalsReaderOf, type Change, type Provide } from './goals.js'
+import { boardOf, type Board } from './board.js'
+import { goalsReaderOf, type Change } from './goals.js'
+import { outboxOf, type Reply } from './outbox.js'
+
+export type { Board }
+
+export type Provide = (goals: InterfaceMethods<'inbox/Goals'>, board: Board) => Promise<{
+  readonly goals: Provided<'inbox/Goals'>
+  readonly board: Provided<'cmod/Board'>
+  readonly reply: (thread: string, reply: Reply) => Promise<unknown>
+  readonly onDeviceChange: (listener: (device: string) => unknown) => void
+}>
 
 export type Options = {
   readonly store: Store
@@ -35,6 +47,8 @@ const localNames = new Set([host, 'localhost'])
 const pollMs = 500
 
 const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+
+const threadReplyRoute = /^\/api\/threads\/([^/]+)\/replies$/
 
 const itemRoute = /^\/api\/items\/([a-z0-9-]+)(?:\/(answer|notes|read|file))?$/
 
@@ -94,6 +108,14 @@ async function bodyOf(request: Request): Promise<Readonly<Record<string, unknown
   return body as Readonly<Record<string, unknown>>
 }
 
+function replyOf(body: Readonly<Record<string, unknown>>): Reply {
+  const { text, labels, id } = body
+  if (typeof text !== 'string' || text === '') throw new Refusal(400, '"text" must be the answer\'s words.')
+  if (typeof id !== 'string' || id === '') throw new Refusal(400, '"id" must be the answer\'s idempotency key.')
+  if (labels !== undefined && (typeof labels !== 'object' || labels === null || Object.values(labels).some((value) => typeof value !== 'string'))) throw new Refusal(400, '"labels" must map each key to a string.')
+  return { text, id, ...(labels === undefined ? {} : { labels: labels as Record<string, string> }) }
+}
+
 function seenOf(body: Readonly<Record<string, unknown>>): number {
   const { seen } = body
   if (typeof seen !== 'number' || !Number.isInteger(seen) || seen < 0) throw new Refusal(400, '"seen" must be the revision number the person saw.')
@@ -116,7 +138,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   const streams = new Set<ReadableStreamDefaultController<string>>()
   const reader = readerOf(store)
   const goals = goalsReaderOf(store)
-  let provided: Provided<'inbox/Goals'> | undefined
+  let provided: Awaited<ReturnType<Provide>> | undefined
   let lastChanged: string | undefined
   let senders: Senders = {}
   let learning: Promise<void> | undefined
@@ -147,11 +169,24 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     for (const [id, each] of Object.entries(changed.person)) person.set(id, each)
     for (const line of skipped) console.error(`inbox serve skipped ${line}`)
     if (changed.items.length > 0 || Object.keys(changed.person).length > 0 || changed.gone.items.length > 0 || changed.gone.person.length > 0) broadcast(changed)
+    await tellThreads([...new Set([...changed.items.map((item) => item.id), ...Object.keys(changed.person)])])
     if (isUnnamed([...items.values()], senders)) void learnSenders()
   }
 
   const tellChanges = async (changes: Promise<readonly Change[]>): Promise<void> => {
-    for (const change of await changes) provided?.tell('Change', change)
+    for (const change of await changes) provided?.goals.tell('Change', change)
+  }
+
+  const tellThreads = async (ids: readonly string[]): Promise<void> => {
+    if (provided === undefined || ids.length === 0) return
+    const all = [...items.values()]
+    const deliveries = deliveriesOf(all)
+    const known = Object.fromEntries(await Promise.all([...new Set(all.map((item) => item.project))].map(async (project) => [project, await repositoryIn(project)] as const)))
+    for (const item of ids.flatMap((id) => items.get(id) ?? [])) {
+      const thread = boardThreadOf(item, personOf(Object.fromEntries(person), item), deliveries, senders, known)
+      const message = thread.replies.at(-1) ?? thread.message
+      provided.board.tell('Event', { cursor: '', type: 'message.posted', createdAt: message.createdAt, payload: { id: message.id, thread: threadIdOf(item.id) }, message, actor: { id: message.by.actor, ...message.author } })
+    }
   }
 
   const poll = async (): Promise<void> => {
@@ -240,6 +275,9 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       return page(pathname)
     }
     if (pathname === '/api/events' && request.method === 'GET') return events(request, url, server)
+    if (pathname === '/api/outbox' && request.method === 'GET') return json(200, { pending: outbox.pending() })
+    const [, thread] = threadReplyRoute.exec(pathname) ?? []
+    if (thread !== undefined && request.method === 'POST') return json(200, await outbox.send(decodeURIComponent(thread), replyOf(await bodyOf(request))))
     const matched = itemRoute.exec(pathname)
     const [, id, action] = matched ?? []
     if (id !== undefined) return onItem(request, url, id, action)
@@ -275,17 +313,21 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     void tellChanges(goals.read())
     void learnSenders()
   }, rereadMs)
-  provide?.(goals.methods).then(
+  const outbox = await outboxOf({ path: `${store.folder}/outbox.json`, disk: store.disk, reply: (thread, given) => (provided === undefined ? Promise.reject(new Error('inbox serve is not connected to cmod serve, so it reaches no other computer.')) : provided.reply(thread, given)) })
+  const board = boardOf({ store, items: () => [...items.values()], person: () => person, senders: () => senders, repositoryIn })
+  provide?.(goals.methods, board).then(
     (given) => {
       provided = given
+      given.onDeviceChange((device) => outbox.deviceBack(device).catch((error: unknown) => console.error(`inbox serve could not resend the answers kept for ${device}:`, error)))
     },
-    (error: unknown) => console.error('inbox serve could not provide inbox/Goals, so no other mod hears a goals change:', error),
+    (error: unknown) => console.error('inbox serve could not provide inbox/Goals and cmod/Board, so no other mod hears a goals change and the Board holds no inbox thread:', error),
   )
 
   return {
     port: server.port ?? port,
     async stop() {
-      provided?.remove()
+      provided?.goals.remove()
+      provided?.board.remove()
       clearInterval(polling)
       clearInterval(rereading)
       for (const stream of streams) stream.close()

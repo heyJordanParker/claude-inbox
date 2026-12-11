@@ -1,5 +1,5 @@
 import { expect, setSystemTime, test } from 'bun:test'
-import { AbovePrompt, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
+import { AbovePrompt, SessionId, sessions, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod, type FakeSession } from '../node_modules/@cmodjs/core/testing.js'
 import type { Heard } from '../src/items/heard.js'
 import { cardStatusOf, deliveriesOf, isWithAgent, personOf, queue, senderOf, sendersOf, statusOf, unseenOf, type Author, type Content, type Item, type Person } from '../src/items/item.js'
@@ -7,6 +7,7 @@ import { format, itemMarkdown, parsePerson, personMarkdown, revisionMarkdown } f
 import { revisedSince } from '../src/items/tree.js'
 import { idOfLink, itemLinks } from '../src/links.js'
 import { inbox } from '../src/mod.js'
+import { inView, type ViewId } from '../src/items/board.js'
 
 const project = '/work'
 
@@ -191,6 +192,7 @@ test('a Files drawing starts folded, and pressing a file opens its code in a pro
   const reported = contentOf(await filed(mod, 'report', report))
   const drawing = reported?.kind === 'report' ? reported.changes[0]?.drawing : undefined
   expect(drawing?.kind === 'files' ? drawing.files[0]?.diff : undefined).toBe(matchHunk)
+  await mod.type('/inbox')
   await mod.shown.view.press(`fold:${shownId(mod)}:c0.d`)
   await mod.shown.view.press(`drawing:${shownId(mod)}:c0.dopen:src/match.ts`)
   expect(mod.state.session.file).toEqual({ project, path: 'src/match.ts', view: { status: 'read', text: matchHunk, isDiff: true } })
@@ -886,7 +888,7 @@ test('Done on a report row closes it from the list without opening it, and tells
   expect([statusOf(shipped, personIn(mod, shipped)), shownId(mod), mod.shown.prompts.length]).toEqual(['answered', undefined, prompts])
 })
 
-test('an answered item stays in the Sidebar in the Archive, folded under one line until it is opened, and opens there with its answer and no answer buttons', async () => {
+test('an answered item leaves This session for the Archive view, and opens there with its answer and no answer buttons', async () => {
   const mod = tested()
   const rejected = await filed(mod, 'propose', proposal)
   await filed(mod, 'ask_question', { title: 'Do we want courses?', why: 'It decides the schema' })
@@ -896,7 +898,7 @@ test('an answered item stays in the Sidebar in the Archive, folded under one lin
   await mod.shown.view.press('back')
 
   await expect(mod.shown.view.press(`view:${rejected.id}`)).rejects.toThrow(rejected.id)
-  await mod.shown.view.press('archive')
+  await mod.shown.view.select('view', 'archive')
   await mod.shown.view.press(`view:${rejected.id}`)
 
   expect(shownId(mod)).toBe(rejected.id)
@@ -1044,6 +1046,8 @@ const loaded = (mod: Tested, id: string): Item => {
   return item
 }
 
+const viewed = (mod: Tested, view: ViewId) => inView(mod.state.memory.items, view, { session: here.session, repository: mod.state.memory.repositories[project] ?? project }, { person: mod.state.memory.person, deliveries: deliveriesOf(mod.state.memory.items), senders: mod.state.memory.senders, repositories: mod.state.memory.repositories })
+
 const answerNumbers = (prompts: readonly string[]) => prompts.map((each) => /\(courses\), answer (\d+)/.exec(each)?.[1])
 
 test('an answer another writer stores arrives once at a subscriber, and never at a session that does not follow the item', async () => {
@@ -1057,6 +1061,36 @@ test('an answer another writer stores arrives once at a subscriber, and never at
 
   expect(mod.shown.prompts).toEqual(['Inbox: the user answered "Do we want courses?" (courses), answer 1: "Yes"\nThe user\'s words in this answer wait to be filed. Call mcp__inbox__file with prompt courses#1.'])
   expect(mod.shown.sent).toEqual([])
+})
+
+test("the person's answer to a followed item reaches this session once across loads, and the item leaves Needs you for the Archive", async () => {
+  const mod = tested({ files: stored(question([here])) })
+  const tick = ticking(mod)
+  await mod.start()
+  const before = [viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]
+
+  await written(mod, `${personFolder}/courses.md`, answered({ kind: 'answer', words: 'Yes', at: '2026-11-01T00:00:00.000Z' }))
+  await tick()
+  await tick()
+  await tick()
+
+  expect(before).toEqual([['courses'], []])
+  expect(answerNumbers(mod.shown.prompts)).toEqual(['1'])
+  expect([viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]).toEqual([[], ['courses']])
+})
+
+test('an open item leaves Needs you for the Archive once the only session that follows it ends', async () => {
+  const mod = tested({ sessions: [{ id: 'worker', title: 'schema work', isRunning: true }], files: stored(question([{ session: 'worker' }])) })
+  const tick = ticking(mod)
+  await mod.start()
+  await tick()
+  const before = [viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]
+
+  await (await sessions.get(SessionId.parse('worker')))?.end()
+  await tick()
+
+  expect(before).toEqual([['courses'], []])
+  expect([viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]).toEqual([[], ['courses']])
 })
 
 test("this session's own revision and withdrawal never come back to it, and another session's revision arrives as a note", async () => {
@@ -1297,8 +1331,7 @@ test('an answer to a revision another session replaced is refused, and the item 
   const revised = { ...fresh, revisions: [...fresh.revisions, { ...fresh.origin, at: '2026-10-22T11:00:00.000Z', content: { kind: 'question', title: 'Do we want paid courses?', why: 'It decides the schema' } as const }], updatedAt: '2026-10-22T11:00:00.000Z' }
   await mod.fakes.fs.write?.(`${revisionsFolder}/courses/1.md`, revisionMarkdown(revised, 0))
   await mod.fakes.fs.write?.(`${itemsFolder}/courses.md`, itemMarkdown(revised))
-  await mod.shown.view.select('scope', 'all')
-  await mod.shown.view.press('archive')
+  await mod.shown.view.select('view', 'archive')
   await mod.shown.view.press('view:courses')
   await mod.shown.view.input('answer:courses', 'Yes')
 
@@ -1389,10 +1422,8 @@ test('a note on an item the browser answered meanwhile is refused with a warning
 test('an item whose sessions all ended opens from the Archive, and an answer nobody is running to hear stays with the item, and the user is told', async () => {
   const mod = tested({ files: stored(question([{ session: 'ended' }])) })
   await mod.type('/inbox')
-  await mod.shown.view.select('scope', 'all')
-  expect(shownId(mod)).toBeUndefined()
   expect((await mod.shown.view.lines()).some((line) => line.includes('✓ Inbox zero'))).toBe(true)
-  await mod.shown.view.press('archive')
+  await mod.shown.view.select('view', 'archive')
   await mod.shown.view.press('view:courses')
   await mod.shown.view.input('answer:courses', 'Yes')
 
@@ -1400,20 +1431,19 @@ test('an item whose sessions all ended opens from the Archive, and an answer nob
   expect(statusAt(mod)).toBe('answered')
 })
 
-test("the inbox shows this session's items, and widens to the project with its worktrees, then to every project", async () => {
-  const another = (id: string, at: string) => ({ ...question([{ session: 'planner' }]), id, project: at })
-  const mod = tested({ files: stored(another('worktree', '/work/worktrees/design'), another('elsewhere', '/elsewhere')) })
+test("This session lists this session's items, This project adds the project's worktrees, and Every project lists every project", async () => {
+  const another = (id: string, at: string) => ({ ...question([{ session: 'worker' }]), id, project: at })
+  const mod = tested({ sessions: [{ id: 'worker', title: 'schema work', isRunning: true }], files: stored(another('worktree', '/work/worktrees/design'), another('elsewhere', '/elsewhere')) })
   await filed(mod, 'ask_question', { title: 'Do we want courses?', why: 'It decides the schema' })
   await mod.shown.view.press('back')
 
   await expect(mod.shown.view.press('view:worktree')).rejects.toThrow('view:worktree')
-  await mod.shown.view.select('scope', 'project')
-  await mod.shown.view.press('archive')
+  await mod.shown.view.select('view', 'project')
   await mod.shown.view.press('view:worktree')
   expect(shownId(mod)).toBe('worktree')
   await mod.shown.view.press('back')
   await expect(mod.shown.view.press('view:elsewhere')).rejects.toThrow('view:elsewhere')
-  await mod.shown.view.select('scope', 'all')
+  await mod.shown.view.select('view', 'every')
   await mod.shown.view.press('view:elsewhere')
   expect(shownId(mod)).toBe('elsewhere')
 })
@@ -1488,11 +1518,13 @@ test('after /clear and after /resume, memory, the page, and read still hold ever
   for (const source of ['clear', 'resume'] as const) {
     await mod.startSession({ source, id: `after-${source}` })
     const listed = await mod.callTool('read', {})
-    await mod.shown.view.select('scope', 'all')
+    await mod.shown.view.select('view', 'every')
     const lines = (await mod.shown.view.lines()).join('\n')
+    await mod.shown.view.select('view', 'archive')
+    const archived = (await mod.shown.view.lines()).join('\n')
 
     expect(mod.state.memory.items.map((each) => each.id).sort()).toEqual(open)
     expect((JSON.parse('result' in listed ? String(listed.result) : '[]') as { id: string }[]).map((each) => each.id).sort()).toEqual(open)
-    expect([lines.includes(proposal.title), lines.includes(`▸ Archive 1`)]).toEqual([true, true])
+    expect([lines.includes(proposal.title), archived.includes('Do we want courses?')]).toEqual([true, true])
   }
 })

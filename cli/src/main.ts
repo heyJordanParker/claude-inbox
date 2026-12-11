@@ -7,7 +7,7 @@ import { setProgress } from '../../src/goals/progress.js'
 import { Invalid } from '../../src/goals/store.js'
 import { repositoryOf } from '../../src/items/item.js'
 import { reasonOf, savedServer, serverPath, storeIn, type Server } from '../../src/items/store.js'
-import { cmodStore, provideGoals, sessionSenders } from './cmod.js'
+import { cmodStore, provideInterfaces, sessionSenders } from './cmod.js'
 import { disk, run } from './disk.js'
 import { serve, type Options, type Serving } from './server.js'
 
@@ -82,7 +82,7 @@ async function start(folder: string): Promise<Serving> {
     store,
     senders: sessionSenders,
     repositoryOf: (project) => repositoryOf(run, project, (line) => console.error(`inbox serve: ${line}`)),
-    ...(process.env['CMOD_MOD'] ? { provide: provideGoals } : {}),
+    ...(process.env['CMOD_MOD'] ? { provide: provideInterfaces } : {}),
   }
   const started = await serve({ ...options, port: saved?.port ?? 0 }).catch((error: unknown) => {
     if (saved === undefined || !isPortTaken(error)) throw error

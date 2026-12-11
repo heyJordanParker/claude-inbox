@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, 
 import { access, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { Dashboard, Person, Prompt, ToolCall, ToolResult, type InterfaceMethods, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
-import { testMod, type FakeProvider, type FakeSession, type TestedMod } from '../node_modules/@cmodjs/core/testing.js'
+import { Dashboard, Person, Prompt, ToolCall, ToolResult, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
+import { testMod, type FakeSession, type TestedMod } from '../node_modules/@cmodjs/core/testing.js'
 import { claudeCodeOf } from '../node_modules/@cmodjs/core/testing/claude-code.js'
 import { fakeAgent } from '../node_modules/@cmodjs/core/testing/fake-claude.js'
 import { emptyGoals, nextId, type Goals } from '../src/goals/goal.js'
@@ -215,7 +215,7 @@ test('the compaction note holds the goal, each requirement with the words the us
 
 test("Claude Code's checklist tools are refused with a pointer to the inbox tools, for the main agent and for a subagent", async () => {
   const mod = tested()
-  const task = await mod.startTask({ title: 'Explore', agentType: 'Explore' })
+  const task = await mod.startSubagent({ title: 'Explore', agentType: 'Explore' })
   await mod.add({ type: Prompt, text: 'Map the code' }, { task })
 
   const main = await mod.raise.beforeToolCall({ name: 'TaskCreate', input: { subject: 'Draw the bar' } })
@@ -227,7 +227,7 @@ test("Claude Code's checklist tools are refused with a pointer to the inbox tool
 test("a subagent's start stores its cmod task, and its stop is refused while that task is active", async () => {
   const mod = tested()
   await planned(mod, [{ title: 'Draw the bar', serves: ['r1'] }])
-  const task = await mod.startTask({ title: 'Draw it', agentType: 'general-purpose' })
+  const task = await mod.startSubagent({ title: 'Draw it', agentType: 'general-purpose' })
   await mod.add({ type: Prompt, text: 'Draw the bar' }, { task })
   const claudeCode = claudeCodeOf(mod)
 
@@ -252,9 +252,9 @@ test("start with another session's id takes a task in that session's list, which
 })
 
 const listed: readonly FakeSession[] = [
-  { id: 'test-session', title: 'claude inbox', isRunning: true, goal: 'You see progress in the Sidebar' },
-  { id: 'planner', title: 'schema planning', isRunning: true, goal: 'Courses have a schema' },
-  { id: 'ended', title: 'old migration', isRunning: false, goal: 'The migration runs' },
+  { id: 'test-session', title: 'claude inbox', isRunning: true, metadata: { inbox: { goal: 'You see progress in the Sidebar' } } },
+  { id: 'planner', title: 'schema planning', isRunning: true, metadata: { inbox: { goal: 'Courses have a schema' } } },
+  { id: 'ended', title: 'old migration', isRunning: false, metadata: { inbox: { goal: 'The migration runs' } } },
 ]
 
 test('a load parses the goals files of this session and of each running session and only the progress file of this session, and never a file of a session that does not run', async () => {
@@ -287,94 +287,15 @@ test("start with the id of a session that does not run reads that session's goal
   expect(await mod.raise.beforeTurnEnd()).toEqual({ refuse: expect.stringContaining('- t1 of session ended: Write the migration') })
 })
 
-test("a cmod/Sessions Change of one session's goal rereads that session's goal text alone, and a later listing reads no goal text again", async () => {
-  const otherDevice = { name: 'cmod/Sessions', mod: 'remote', program: 'sessions', methods: { sessions: () => [] } as unknown as InterfaceMethods<'cmod/Sessions'> } as const
-  const running = [...listed.slice(0, 2), { id: 'reviewer', title: 'schema review', isRunning: true, goal: 'The schema reads well' }]
-  const mod = withProcesses(testMod(inbox, { projectRoot: '/work', files: deliveringSince, sessions: running, providers: [otherDevice] }))
-  const tick = ticking(mod)
-  const goalReads = () =>
-    mod.calls
-      .flatMap((call) => {
-        const [asked] = call.args as readonly { readonly method?: string; readonly input?: { readonly session?: string } }[]
-        return call.call === 'cmod.call' && asked?.method === 'cmod:goal' && asked.input?.session !== 'test-session' ? [asked.input?.session] : []
-      })
-      .sort()
+test("the goal of each running session comes with the session listing, from the inbox's entry of its metadata", async () => {
+  const running = [...listed, { id: 'reviewer', title: 'schema review', isRunning: true, metadata: { inbox: { goal: 'The schema reads well' } } }]
+  const mod = withProcesses(testMod(inbox, { projectRoot: '/work', files: deliveringSince, sessions: running }))
+
   await mod.start()
   await mod.settle()
-  const first = goalReads()
 
-  await tick()
-  const listedAgain = goalReads()
-  mod.providers[0].tell('Change', { session: 'planner', part: 'goal' })
-  await mod.settle()
-
-  expect([first, listedAgain, goalReads()]).toEqual([
-    ['planner', 'reviewer'],
-    ['planner', 'reviewer'],
-    ['planner', 'planner', 'reviewer'],
-  ])
-  expect(mod.state.memory.goalTexts).toEqual({ 'test-session': 'You see progress in the Sidebar', planner: 'Courses have a schema', reviewer: 'The schema reads well' })
-})
-
-const inboxProgram = { name: 'inbox/Goals', mod: 'inbox', program: 'inbox', methods: { goals: () => ({}), sessions: () => [] } } as const
-
-async function changingGoals<const Given extends readonly FakeProvider[]>(providers: Given) {
-  const others = [
-    { id: 's1', title: 'schema planning', isRunning: true, goal: 'Courses have a schema' },
-    { id: 's2', title: 'schema review', isRunning: true, goal: 'The schema reads well' },
-  ]
-  const mod = withProcesses(testMod(inbox, { projectRoot: '/work', files: deliveringSince, sessions: [...listed.slice(0, 1), ...others], providers }))
-  const kit = mod.fakes.cmod.call
-  const goals = new Map(others.map((each) => [each.id, each.goal]))
-  mod.fakes.cmod.call = (call) => {
-    const asked = call as { readonly method?: string; readonly input?: { readonly session?: string } }
-    const text = asked.method === 'cmod:goal' ? goals.get(String(asked.input?.session)) : undefined
-    return text === undefined ? (kit?.(call) ?? Promise.reject(new Error('The test kit set no cmod.call fake.'))) : Promise.resolve({ text })
-  }
-  await mod.start()
-  await mod.settle()
-  const before = mod.state.memory.goalTexts
-  goals.set('s1', 'Courses have a schema and a price')
-  goals.set('s2', 'Every review names the schema it read')
-  return { mod, before }
-}
-
-test("an inbox/Goals Change with part 'goal' from the inbox program rereads that session's goal text alone, as no cmod/Sessions provider lists this computer", async () => {
-  const { mod, before } = await changingGoals([inboxProgram])
-
-  mod.providers[0].tell('Change', { session: 's2', part: 'goal' })
-  await mod.settle()
-
-  expect(before).toEqual({ 'test-session': 'You see progress in the Sidebar', s1: 'Courses have a schema', s2: 'The schema reads well' })
-  expect(mod.state.memory.goalTexts).toEqual({ 'test-session': 'You see progress in the Sidebar', s1: 'Courses have a schema', s2: 'Every review names the schema it read' })
-})
-
-test('after the inbox program restarts, the mod still hears the goal changes the new copy tells', async () => {
-  const { mod } = await changingGoals([inboxProgram, { ...inboxProgram, isStarted: false }])
-  const [first, restarted] = mod.providers
-
-  first.remove()
-  restarted.start()
-  await mod.settle()
-  restarted.tell('Change', { session: 's2', part: 'goal' })
-  await mod.settle()
-
-  expect(mod.state.memory.goalTexts).toEqual({ 'test-session': 'You see progress in the Sidebar', s1: 'Courses have a schema', s2: 'Every review names the schema it read' })
-})
-
-test("a session no Claude app shows never calls provider('inbox/Goals'), so a claude -p session never starts the inbox program", async () => {
-  const askedFor = async (isShown: boolean) => {
-    const mod = withProcesses(testMod(inbox, { projectRoot: '/work', files: deliveringSince, sessions: listed, providers: [inboxProgram] }))
-    mod.fakes.session.surfaces = async () => (isShown ? ['terminal'] : [])
-    await mod.start()
-    await mod.settle()
-    return mod.calls.filter(({ call, args }) => {
-      const [asked] = args as readonly { readonly method?: string; readonly input?: { readonly interface?: string } }[]
-      return call === 'cmod.call' && asked?.method === 'cmod:provider' && asked.input?.interface === 'inbox/Goals'
-    }).length
-  }
-
-  expect([await askedFor(false), await askedFor(true)]).toEqual([0, 1])
+  expect(mod.state.memory.goalTexts).toEqual(expect.objectContaining({ planner: 'Courses have a schema', reviewer: 'The schema reads well' }))
+  expect(Object.keys(mod.state.memory.goalTexts)).not.toContain('ended')
 })
 
 test('the Sessions widget lists a running session that has a goal text and no goals file', async () => {
@@ -421,7 +342,7 @@ test('a rulebook refusal of the goals file stores nothing, and the prompt still 
 test("a subagent's first prompt carries the goal, the requirements, and the open tasks", async () => {
   const mod = tested()
   await planned(mod, [{ title: 'Draw the bar', serves: ['r1'] }])
-  const task = await mod.startTask({ title: 'Draw it', agentType: 'general-purpose' })
+  const task = await mod.startSubagent({ title: 'Draw it', agentType: 'general-purpose' })
 
   const answer = await mod.raise.beforePrompt({ text: 'Draw the bar' }, { task })
 
@@ -549,7 +470,7 @@ test('the turn-end gate refuses a stop once for each set of unfiled prompts, say
 test("a subagent's stop is refused once for each set of its active tasks, and passes with no answer on the same set", async () => {
   const mod = tested()
   await planned(mod, [{ title: 'Draw the bar', serves: ['r1'] }, { title: 'Color the bar', serves: ['r1'] }])
-  const task = await mod.startTask({ title: 'Draw it', agentType: 'general-purpose' })
+  const task = await mod.startSubagent({ title: 'Draw it', agentType: 'general-purpose' })
   await mod.add({ type: Prompt, text: 'Draw the bar' }, { task })
   const claudeCode = claudeCodeOf(mod)
   const stop = (isAfterRefusal: boolean) => claudeCode.fire('SubagentStop', { agent_id: task, agent_type: 'general-purpose', stop_hook_active: isAfterRefusal, agent_transcript_path: '', last_assistant_message: 'Done.' })
@@ -954,7 +875,7 @@ test("a subagent that ends with its task active hands the task back to the main 
   const mod = tested()
   await planned(mod, [{ title: 'Draw the bar', serves: ['r1'] }])
   await mod.add({ type: ToolCall, name: 'Agent', callId: 'agent-call', input: { description: 'Draw it', prompt: 'Draw the bar' } })
-  const task = await mod.startTask({ title: 'Draw it', agentType: 'general-purpose', openedBy: 'agent-call' })
+  const task = await mod.startSubagent({ title: 'Draw it', agentType: 'general-purpose', openedBy: 'agent-call' })
   await mod.add({ type: Prompt, text: 'Draw the bar' }, { task })
   const claudeCode = claudeCodeOf(mod)
   const stop = (isAfterRefusal: boolean) => claudeCode.fire('SubagentStop', { agent_id: task, agent_type: 'general-purpose', stop_hook_active: isAfterRefusal, agent_transcript_path: '', last_assistant_message: 'Done.' })
@@ -976,7 +897,7 @@ test("a subagent's note leaves out the main agent's unfiled prompts", async () =
   const mod = tested()
   await planned(mod, [{ title: 'Draw the bar', serves: ['r1'] }])
   await said(mod, 'Make the bar green')
-  const task = await mod.startTask({ title: 'Draw it', agentType: 'general-purpose' })
+  const task = await mod.startSubagent({ title: 'Draw it', agentType: 'general-purpose' })
 
   const subagent = await mod.raise.beforePrompt({ text: 'Draw the bar' }, { task })
   const main = await mod.raise.beforeSessionStart({ source: 'compact' })
@@ -1096,7 +1017,7 @@ test('a requirement the user adds between turns prompts the agent, and a task th
 test("a load hands back to the main agent's gate an active task whose subagent no longer runs, and keeps the task of a subagent that runs", async () => {
   const mod = tested()
   const tick = ticking(mod)
-  const running = await mod.startTask({ title: 'Color it', agentType: 'general-purpose' })
+  const running = await mod.startSubagent({ title: 'Color it', agentType: 'general-purpose' })
   mod.fakes.agent.list = async () => [fakeAgent({ id: running, type: 'general-purpose', description: 'Color it', status: 'running' })]
   const goals: Goals = { ...emptyGoals('test-session', '/work'), tasks: [activeTask('t1', 'Draw the bar', 'test-session', 'agent-gone'), activeTask('t2', 'Color the bar', 'test-session', running)], updatedAt: new Date().toISOString() }
   await mod.fakes.fs.write?.(goalsFile('test-session'), goalsMarkdown(goals))
@@ -1147,7 +1068,7 @@ test('a refusal and the quote error name an unfiled prompt by its first line, cu
 test("a subagent's start that is denied before it runs, then the main agent's start of the same task, stores no cmod task", async () => {
   const mod = tested()
   await planned(mod, [{ title: 'Draw the bar', serves: ['r1'] }])
-  const task = await mod.startTask({ title: 'Draw it', agentType: 'general-purpose' })
+  const task = await mod.startSubagent({ title: 'Draw it', agentType: 'general-purpose' })
   await mod.add({ type: Prompt, text: 'Draw the bar' }, { task })
 
   await mod.raise.beforeToolCall({ name: 'mcp__inbox__start', input: { task: 't1' }, callId: 'denied-start' }, { task })
@@ -1331,8 +1252,8 @@ test("an unreadable goals file in session.takenFrom leaves this session's own re
 test("a load keeps the cmod task of a task that a running subagent's own subagent holds", async () => {
   const mod = tested()
   const tick = ticking(mod)
-  const parent = await mod.startTask({ title: 'Plan it', agentType: 'general-purpose' })
-  const nested = await mod.startTask({ title: 'Draw it', agentType: 'general-purpose', parent })
+  const parent = await mod.startSubagent({ title: 'Plan it', agentType: 'general-purpose' })
+  const nested = await mod.startSubagent({ title: 'Draw it', agentType: 'general-purpose', parent })
   const goals: Goals = { ...emptyGoals('test-session', '/work'), tasks: [activeTask('t1', 'Draw the bar', 'test-session', nested)], updatedAt: new Date().toISOString() }
   await mod.fakes.fs.write?.(goalsFile('test-session'), goalsMarkdown(goals))
 

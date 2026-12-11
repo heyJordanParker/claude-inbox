@@ -1,9 +1,10 @@
 import { homedir } from 'node:os'
 import { provide } from '../../node_modules/@cmodjs/core/mod.js'
 import { connect } from '../../node_modules/@cmodjs/core/rpc.js'
+import { person } from '../../src/items/board.js'
 import { sendersOf, type Senders } from '../../src/items/item.js'
 import { run } from './disk.js'
-import { relayGoalChanges, type Provide } from './goals.js'
+import type { Provide } from './server.js'
 
 export const cmodStore = `${process.env['XDG_DATA_HOME'] || `${homedir()}/.local/share`}/cmod`
 
@@ -15,7 +16,12 @@ export async function sessionSenders(): Promise<Senders> {
   return sendersOf(JSON.parse(stdout) as Parameters<typeof sendersOf>[0])
 }
 
-export const provideGoals: Provide = async (methods) => {
+export const provideInterfaces: Provide = async (goals, board) => {
   const connection = await connect()
-  return relayGoalChanges(connection, provide('inbox/Goals', methods))
+  return {
+    goals: provide('inbox/Goals', goals),
+    board: provide('cmod/Board', board),
+    reply: (thread, given) => connection.call('cmod/Board', 'reply', [person, thread, given]),
+    onDeviceChange: (listener) => void connection.listen('cmod/Devices', 'Change', (payload) => listener((payload as { readonly device: string }).device)),
+  }
 }

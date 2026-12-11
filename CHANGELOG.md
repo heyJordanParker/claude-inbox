@@ -2,6 +2,18 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.7.0]
+
+### Added
+- Every inbox item is a thread on the cmod Board, labeled by kind, status, project, and the sessions that follow it. `cmod board read inbox:<id>` reads one.
+- Six views replace the scopes: Needs you, Reports, This session, This project, Every project, and Archive, in the Sidebar and the browser.
+- The Archive is a view, not a fold under the list.
+- An open item whose sessions all ended moves to the Archive, labeled `status=unfollowed`.
+- An answer you give in the browser to an item on a computer that is off waits, survives a restart, and is sent once when that computer is back.
+
+### Changed
+- Runs on cmod 20.4.0. The session's goal is kept by the inbox, set from the Goal view's Edit and the goal tool.
+
 ## [0.6.0]
 
 ### Added

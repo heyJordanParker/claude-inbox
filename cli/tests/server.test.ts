@@ -7,7 +7,6 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import Markdown from 'react-markdown'
 import type { InterfaceMethods } from '../../node_modules/@cmodjs/core/mod.js'
-import type { Connection } from '../../node_modules/@cmodjs/core/rpc.js'
 import { emptyGoals } from '../../src/goals/goal.js'
 import { setProgress } from '../../src/goals/progress.js'
 import { updateGoals, type Lock } from '../../src/goals/store.js'
@@ -19,8 +18,9 @@ import plugin from '../../.claude-plugin/plugin.json'
 import { buildApp, built } from '../build.ts'
 import { disk } from '../src/disk.js'
 import type { Listed } from '../src/app/api.js'
-import { relayGoalChanges, type Change, type Provide } from '../src/goals.js'
-import type { Serving } from '../src/server.js'
+import type { Change } from '../src/goals.js'
+import type { Reply } from '../src/outbox.js'
+import type { Board, Provide, Serving } from '../src/server.js'
 
 await buildApp()
 
@@ -155,24 +155,31 @@ async function programWith(environment: Record<string, string>) {
   return { port: address.slice(address.indexOf(':') + 1), ask, isRead }
 }
 
-function goalsProvider() {
+function goalsProvider(reply: (thread: string, given: Reply) => Promise<unknown> = async () => undefined) {
+  const deviceListeners: ((device: string) => unknown)[] = []
   const told: (readonly [string, Change])[] = []
+  const boardTold: (readonly [string, unknown])[] = []
   const methods = Promise.withResolvers<InterfaceMethods<'inbox/Goals'>>()
+  const board = Promise.withResolvers<Board>()
   let heard = Promise.withResolvers<void>()
-  const provide: Provide = async (given) => {
+  const provide: Provide = async (given, boardMethods) => {
     methods.resolve(given)
+    board.resolve(boardMethods)
     const tell = (event: string, change: Change): void => {
       told.push([event, change])
       heard.resolve()
       heard = Promise.withResolvers<void>()
     }
-    return { tell, ask: async () => [], remove: () => undefined }
+    return { goals: { tell, ask: async () => [], remove: () => undefined }, board: { tell: (event: string, payload: unknown) => void boardTold.push([event, payload]), ask: async () => [], remove: () => undefined }, reply, onDeviceChange: (listener: (device: string) => unknown) => void deviceListeners.push(listener) }
+  }
+  const deviceChanged = async (device: string) => {
+    for (const listener of deviceListeners) await listener(device)
   }
   const toldUntil = async (count: number) => {
     while (told.length < count) await heard.promise
     return told
   }
-  return { provide, methods: methods.promise, toldUntil }
+  return { provide, methods: methods.promise, board: board.promise, toldUntil, boardTold, deviceChanged }
 }
 
 async function servedGoals(store: Store, served: Disk = disk) {
@@ -181,6 +188,31 @@ async function servedGoals(store: Store, served: Disk = disk) {
   cleanups.push(() => serving.stop())
   return { methods: await provider.methods, toldUntil: provider.toldUntil }
 }
+
+test("an answer to a thread held on a computer that is offline shows as pending in the outbox, and reaches the thread exactly once when cmod/Devices says that device is back", async () => {
+  const replies: { thread: string; given: Reply }[] = []
+  let isOnline = false
+  const provider = goalsProvider(async (thread, given) => {
+    if (!isOnline) throw new Error('devbox is offline, so it holds no thread 7f3a9c21-4.')
+    if (!replies.some((each) => each.given.id === given.id)) replies.push({ thread, given })
+  })
+  const serving = await serve({ store: storeIn(folder(), disk), port: 0, senders: async () => titles, repositoryOf: async (each) => `${each}/.git`, provide: provider.provide })
+  cleanups.push(() => serving.stop())
+  await provider.methods
+  const at = `http://127.0.0.1:${serving.port}`
+  const answer = { text: 'Yes', labels: { answer: 'comment' }, id: 'answer-1' }
+
+  const sent = await (await fetch(`${at}/api/threads/7f3a9c21-4/replies`, { method: 'POST', body: JSON.stringify(answer) })).json()
+  const pending = await (await fetch(`${at}/api/outbox`)).json()
+  isOnline = true
+  await provider.deviceChanged('devbox')
+  await provider.deviceChanged('devbox')
+
+  expect(sent).toEqual({ status: 'pending', device: 'devbox' })
+  expect(pending).toEqual({ pending: [{ thread: '7f3a9c21-4', device: 'devbox', reply: answer }] })
+  expect(replies).toEqual([{ thread: '7f3a9c21-4', given: answer }])
+  expect(await (await fetch(`${at}/api/outbox`)).json()).toEqual({ pending: [] })
+})
 
 test("a request through the tailnet under the computer's tailnet name answers when Tailscale names the owner's login", async () => {
   const { ask, isRead } = await programWith(tailnet)
@@ -743,7 +775,7 @@ test('a goals folder that cannot be read still lets the server start, and inbox/
   expect(await methods.sessions()).toEqual([])
 })
 
-test('an item write tells no Change, because inbox/Goals carries only goals and progress', async () => {
+test('an item write tells no inbox/Goals Change, because inbox/Goals carries only goals and progress', async () => {
   const provider = goalsProvider()
   const { store, project, call } = await started({ provide: provider.provide })
   const heard = await watched(call)
@@ -755,25 +787,72 @@ test('an item write tells no Change, because inbox/Goals carries only goals and 
   expect(await provider.toldUntil(1)).toEqual([['Change', { session: 's1', part: 'goals' }]])
 })
 
-test("a cmod/Sessions Change with part 'goal' that the program hears tells inbox/Goals Change with part 'goal', and no other part tells one", () => {
-  const listened: string[] = []
-  const told: (readonly [string, Change])[] = []
-  let hear: (payload: unknown) => void = () => undefined
-  let isListening = true
-  const connection: Pick<Connection, 'listen'> = {
-    listen: (name, event, listener) => {
-      listened.push(`${name} ${event}`)
-      hear = (payload) => void listener(payload, new AbortController().signal)
-      return { remove: () => void (isListening = false) }
-    },
-  }
-  const relayed = relayGoalChanges(connection, { tell: (event: string, change: Change) => void told.push([event, change]), ask: async () => [], remove: () => undefined })
+async function boardServed() {
+  const provider = goalsProvider()
+  const started_ = await started({ provide: provider.provide })
+  return { ...started_, board: await provider.board, boardTold: provider.boardTold }
+}
 
-  hear({ session: 's2', part: 'running' })
-  hear({ session: 's2', part: 'goal' })
-  relayed.remove()
+const needsYou = { channel: 'inbox:', label: { status: 'open', kind: 'proposal|options|question' } }
 
-  expect([listened, told, isListening]).toEqual([['cmod/Sessions Change'], [['Change', { session: 's2', part: 'goal' }]], false])
+const archived = { channel: 'inbox:', label: { status: 'answered|withdrawn|delivered' } }
+
+const titlesIn = async (board: Board, query: object) => (await board.threads(null, query)).threads.map((each) => each.message.text.match(/^# (.+)$/m)?.[1])
+
+test('board.threads with the Needs you query returns a filed proposal with its kind, status, project, and follows labels', async () => {
+  const { board, project, item } = await boardServed()
+
+  const { threads } = await board.threads(null, needsYou)
+
+  expect(threads.map((each) => [each.message.id, each.message.labels])).toEqual([[`inbox:${item.id}`, { kind: 'proposal', status: 'open', project: `${project}/.git`, [`follows.${origin.session}`]: '' }]])
+})
+
+test("the person's answer, a reply by no session, moves the thread from Needs you to the Archive", async () => {
+  const { board, item, call } = await boardServed()
+  const heard = await watched(call)
+
+  const reply = await board.reply(null, `inbox:${item.id}`, { text: '', labels: { answer: 'approve' } })
+  await heard('"approve"')
+
+  expect([reply.labels, reply.by.profile]).toEqual([{ answer: 'approve', revision: '1' }, null])
+  expect([await titlesIn(board, needsYou), await titlesIn(board, archived)]).toEqual([[], ['Exhaustive match needs no default']])
+})
+
+test("an answer a session posts is not counted: the program refuses it and the thread stays open", async () => {
+  const { board, item } = await boardServed()
+
+  const refused = await board.reply('planner', `inbox:${item.id}`, { text: '', labels: { answer: 'approve' } }).catch((error: Error) => error.message)
+
+  expect(refused).toBe(`Session planner answered inbox:${item.id}, and only the person's answer counts. Nothing was stored.`)
+  expect(await titlesIn(board, needsYou)).toEqual(['Exhaustive match needs no default'])
+})
+
+test("a post of an item that does not match its tool's schema is refused with the schema's reason, and nothing is filed", async () => {
+  const { board } = await boardServed()
+
+  const refused = await board.post('planner', 'inbox:items', { text: JSON.stringify({ project: '/work', title: 'Do we want courses?' }), labels: { kind: 'question' } }).catch((error: Error) => error.message)
+
+  expect(refused).toContain("The question does not match the ask_question tool's schema:")
+  expect(refused).toContain('"why"')
+  expect(await titlesIn(board, { channel: 'inbox:' })).toEqual(['Exhaustive match needs no default'])
+})
+
+test('a post of a shaped question files it, as the session that posted, and the Board reads it back', async () => {
+  const { board } = await boardServed()
+
+  const posted = await board.post('planner', 'inbox:items', { text: JSON.stringify({ project: '/work', title: 'Do we want courses?', why: 'It decides the schema' }), labels: { kind: 'question' } })
+  const thread = await board.thread(null, posted.id)
+
+  expect([posted.labels['kind'], posted.labels['status'], posted.labels['follows.planner'], posted.by.profile]).toEqual(['question', 'open', '', 'planner'])
+  expect(thread.message.text).toContain('# Do we want courses?')
+})
+
+test('a thread id the program does not hold is refused as not held, so cmod asks the next computer', async () => {
+  const { board } = await boardServed()
+
+  const refused = await board.thread(null, 'inbox:nothing-here').catch((error: Error) => error.constructor.name)
+
+  expect(refused).toBe('NotHeld')
 })
 
 test('inbox serve with no CMOD_MOD still answers GET / on 127.0.0.1 and provides nothing', async () => {

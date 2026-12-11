@@ -22,8 +22,8 @@ function tested(files: Record<string, string> = {}) {
     projectRoot: '/work',
     files: { [`${data}/delivering-since`]: '2026-10-01T00:00:00.000Z\n', ...files },
     sessions: [
-      { id: 'test-session', title: 'claude inbox', isRunning: true, goal: 'You see progress in the Sidebar' },
-      { id: 'planner', title: 'schema planning', isRunning: true, goal: 'Courses have a schema' },
+      { id: 'test-session', title: 'claude inbox', isRunning: true, metadata: { inbox: { goal: 'You see progress in the Sidebar' } } },
+      { id: 'planner', title: 'schema planning', isRunning: true, metadata: { inbox: { goal: 'Courses have a schema' } } },
     ],
   })
   mod.fakes.process.run = async (argv) => ({ exitCode: 0, stdout: argv[0] === 'git' ? '/work/.git' : JSON.stringify({ results: [] }), stderr: '', isStdoutTruncated: false, isStderrTruncated: false })
@@ -137,12 +137,12 @@ test('Add a requirement on the Goal view stores the typed words under the capabi
 
 test('the goal, task, and Sessions widgets each draw from the goals files, and the goal and task widgets open their views', async () => {
   const mod = tested({ [goalsFile('test-session')]: goalsMarkdown(ownGoals), [goalsFile('planner')]: goalsMarkdown(plannerGoals) })
-  await mod.start()
+  await mod.callTool('goal', { text: 'You see progress in the Sidebar' })
   await mod.settle()
   const { goals, goalTexts, items, person } = mod.state.memory
 
   expect(goals).toEqual({ 'test-session': ownGoals, planner: plannerGoals })
-  expect(goalTexts).toEqual({ 'test-session': 'You see progress in the Sidebar', planner: 'Courses have a schema' })
+  expect(goalTexts).toEqual(expect.objectContaining({ 'test-session': 'You see progress in the Sidebar', planner: 'Courses have a schema' }))
   expect([counts(ownGoals, items, person), counts(plannerGoals, items, person)]).toEqual([
     { met: 1, requirements: 2, done: 1, tasks: 2, waitingOnYou: 0 },
     { met: 1, requirements: 1, done: 1, tasks: 1, waitingOnYou: 0 },

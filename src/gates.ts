@@ -1,5 +1,5 @@
 import { Note, Person, sessions, type Mod } from '../node_modules/@cmodjs/core/mod.js'
-import { addUnfiled, goalsIn, handBack, hasSurfaces, loadAll, loadGoals, loadsFilesOf } from './actions.js'
+import { addUnfiled, goalsIn, goalTextIn, handBack, hasSurfaces, loadAll, loadGoals, loadsFilesOf } from './actions.js'
 import { isClosed, isMet, shownState, waitingOn, type Goals, type Quote, type ShownState, type Task, type Unfiled } from './goals/goal.js'
 import { current } from './items/item.js'
 import type { InboxState } from './state.js'
@@ -90,8 +90,8 @@ function taskLines({ goals, task, state }: Placed): string[] {
   return [`- ${task.id} ${state}${waiting}: ${task.title}${serves}${where}`, ...task.corrections.flatMap((correction) => [`${indent}The user's correction:`, ...quotedLines(correction.words)])]
 }
 
-export async function goalNote(mod: Mod<InboxState>, task: string | undefined): Promise<string | undefined> {
-  const goal = (await sessions.current.goal.text()).trim()
+export function goalNote(mod: Mod<InboxState>, task: string | undefined): string | undefined {
+  const goal = goalTextIn(mod)
   const goals = goalsIn(mod)
   const requirements = goals?.requirements ?? []
   const open = tasksIn(mod).filter((each) => (each.goals.session === sessions.current.id ? !isClosed(each.task) : each.task.state === 'active' && each.task.owner === sessions.current.id))
@@ -126,23 +126,20 @@ export function installGates(mod: Mod<InboxState>, loaded: Promise<void>): void 
   const noted = async (task: string | undefined, isEveryFile = false) => {
     await loaded
     await (isEveryFile ? loadAll(mod) : loadGoals(mod, false))
-    const note = await goalNote(mod, task)
+    const note = goalNote(mod, task)
     return note === undefined ? undefined : { note }
   }
-  sessions.current.goal.beforeSessionStart((start) => noted(start.task, start.task === undefined && start.source !== 'compact'))
-  sessions.current.goal.beforePrompt((prompt) => (prompt.task === undefined ? undefined : noted(prompt.task)))
-  sessions.current.goal.beforeToolCall({ name: 'mcp__inbox__start' }, (call) => {
+  sessions.current.agents.beforeSessionStart((start) => noted(start.task, start.task === undefined && start.source !== 'compact'))
+  sessions.current.agents.beforePrompt((prompt) => (prompt.task === undefined ? undefined : noted(prompt.task)))
+  sessions.current.agents.beforeToolCall({ name: 'mcp__inbox__start' }, (call) => {
     if (call.task !== undefined) links.set(startKey(call.input['session'], call.input['task']), { cmodTask: call.task, callId: call.callId })
   })
-  sessions.current.goal.onToolResult({ name: 'mcp__inbox__start' }, (result) => {
+  sessions.current.agents.onToolResult({ name: 'mcp__inbox__start' }, (result) => {
     for (const [key, link] of links) if (link.callId === result.callId) links.delete(key)
   })
-  sessions.current.goal.onTaskEnd(async (ended) => {
+  sessions.current.onSubagentEnd(async (ended) => {
     for (const [key, link] of links) if (link.cmodTask === ended.id) links.delete(key)
     await handBack(mod, (cmodTask) => cmodTask === ended.id)
-  })
-  sessions.current.goal.onGoalChange(async (goal) => {
-    mod.state.memory.goalTexts = { ...mod.state.memory.goalTexts, [sessions.current.id]: await goal.text() }
   })
   void hasSurfaces(mod).then((isShown) => {
     if (!isShown) return
@@ -151,8 +148,8 @@ export function installGates(mod: Mod<InboxState>, loaded: Promise<void>): void 
       addUnfiled(mod, { id: prompt.id, source: 'prompt', text: prompt.text, at: prompt.at })
       await sessions.current.send({ type: Note, text: `Inbox: the user's words in this prompt wait to be filed. Call mcp__inbox__file with prompt ${prompt.id}.` })
     })
-    sessions.current.goal.beforeTurnEnd((turn) => (turn.failure === undefined ? stopAnswer(mod, turn.prompt.task, turn.prompt.id) : undefined))
-    sessions.current.goal.beforeToolCall({ name: checklistTools }, () => ({ refuse: checklistRefusal }))
+    sessions.current.agents.beforeTurnEnd((turn) => (turn.failure === undefined ? stopAnswer(mod, turn.prompt.task, turn.prompt.id) : undefined))
+    sessions.current.agents.beforeToolCall({ name: checklistTools }, () => ({ refuse: checklistRefusal }))
   })
 }
 

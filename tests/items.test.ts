@@ -1,9 +1,10 @@
-import { expect, setSystemTime, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { actionsOf, answer, dropNote, markRead, Moved, NotOffered, setNote, viewingAfterAnswer } from '../src/items/answers.js'
 import { changeCounts, diagramKindOf, diffOf, drawingLabel, kindOf, statsOf, treeOf } from '../src/items/drawings.js'
 import { advanced, marksIn, unheard } from '../src/items/heard.js'
-import { ago, archive, cardStatusOf, cardTime, closingLines, closingOf, deliveriesOf, isArchived, isFollowed, isUnread, narrowestScope, personOf, positionLine, queue, repositoryOf, scopes, shownOf, statusOf, threadLine, threadOf, unseenOf, type CodeDiff, type Content, type Item, type Note, type Person, type Run, type Scope, type Senders } from '../src/items/item.js'
+import { inView, labelsOf, matches, offeredViews, queryOf, viewHolding, type ViewId } from '../src/items/board.js'
+import { ago, cardStatusOf, cardTime, closingLines, closingOf, deliveriesOf, isArchived, isFollowed, isUnread, personOf, positionLine, queue, repositoryOf, shownOf, statusOf, threadLine, threadOf, unseenOf, type CodeDiff, type Content, type Item, type Note, type Person, type PersonFiles, type Run, type Senders } from '../src/items/item.js'
 import { format, parsePerson, personMarkdown } from '../src/items/markdown.js'
 import { createItem, itemPath, personPath, readerOf, readItems, readPerson, storeIn, updateItem, type Disk } from '../src/items/store.js'
 import { foldKey, folds, isChanged, isUnchanged, opensAt, rootsOf, summaryOf, unrevised, type Revised } from '../src/items/tree.js'
@@ -77,17 +78,54 @@ test('both views stay on an item after Request changes, leave it after any other
   expect(viewingAfterAnswer({ kind: 'reject' }, 'courses', 'pricing')).toBe('pricing')
 })
 
-test('an item a view opens, open or closed, widens the scope to the narrowest one, from the current one up, that holds it', () => {
-  const here = itemOf(question, 'here')
-  const elsewhere = itemOf(question, 'elsewhere')
-  const closed = itemOf(question, 'closed')
-  const itemsIn = (scope: Scope) => (scope === 'session' ? [here] : scope === 'project' ? [here, closed] : [here, closed, elsewhere])
+const here = { session: 'planner', repository: '/work/.git' }
 
-  expect(narrowestScope(scopes, 'session', 'here', itemsIn)).toBe('session')
-  expect(narrowestScope(scopes, 'session', 'elsewhere', itemsIn)).toBe('all')
-  expect(narrowestScope(scopes, 'all', 'here', itemsIn)).toBe('all')
-  expect(narrowestScope(scopes, 'session', 'closed', itemsIn)).toBe('project')
-  expect(narrowestScope(scopes, 'session', 'missing', itemsIn)).toBe('session')
+const shelfOf = (person: PersonFiles = {}, items: readonly Item[] = []) => ({ person, deliveries: deliveriesOf(items), senders: {}, repositories: { '/work': '/work/.git' } })
+
+test('an item a view opens stays in the view that holds it, and moves to the first view that does when the current one does not', () => {
+  const asked = itemOf(question, 'asked')
+  const closed = itemOf(question, 'closed')
+  const person = { closed: { ...nobody(closed), answers: [{ kind: 'answer' as const, words: 'Yes', revision: 0, at: '2026-10-22T10:10:00.000Z' }] } }
+  const itemsIn = (view: ViewId) => inView([asked, closed], view, here, shelfOf(person))
+
+  expect(viewHolding(offeredViews(here), 'needs-you', 'asked', itemsIn)).toBe('needs-you')
+  expect(viewHolding(offeredViews(here), 'needs-you', 'closed', itemsIn)).toBe('archive')
+  expect(viewHolding(offeredViews(here), 'archive', 'closed', itemsIn)).toBe('archive')
+  expect(viewHolding(offeredViews(here), 'reports', 'missing', itemsIn)).toBe('reports')
+})
+
+test('each view is one label query: Needs you, Reports, This session, This project, Every project, and Archive', () => {
+  const asked = itemOf(question, 'asked')
+  const shipped = itemOf({ kind: 'report', title: 'Matches ship', goal: 'Enums ship', changes: [{ title: 'No default', evidence: ['Ran it'] }] }, 'shipped')
+  const elsewhere = { ...itemOf(question, 'elsewhere'), project: '/other', origin: { session: 'reviewer' }, subscribers: [{ session: 'reviewer', since: '2026-10-22T10:00:00.000Z' }] }
+  const closed = itemOf(proposal, 'closed')
+  const person = { closed: { ...nobody(closed), answers: [{ kind: 'approve' as const, revision: 0, at: '2026-10-22T10:10:00.000Z' }] } }
+  const items = [asked, shipped, elsewhere, closed]
+  const ids = (view: ViewId) => inView(items, view, here, shelfOf(person, items)).map((item) => item.id).sort()
+
+  expect(Object.fromEntries((['needs-you', 'reports', 'session', 'project', 'every', 'archive'] as const).map((view) => [view, ids(view)]))).toEqual({
+    'needs-you': ['asked', 'elsewhere'],
+    reports: ['shipped'],
+    session: ['asked', 'shipped'],
+    project: ['asked', 'shipped'],
+    every: ['asked', 'elsewhere', 'shipped'],
+    archive: ['closed'],
+  })
+  expect(labelsOf(asked, nobody(asked), {}, {}, { '/work': '/work/.git' })).toEqual({ kind: 'question', status: 'open', project: '/work/.git', 'follows.planner': '' })
+  expect(queryOf('needs-you', here)).toEqual({ channel: 'inbox:', label: { status: 'open', kind: 'proposal|options|question' } })
+})
+
+test('a label filter takes key, key=value, and key=a|b, matches a message by its own labels or its root\'s, and refuses a key that is not a key', () => {
+  const root = { kind: 'proposal', status: 'open', 'follows.s1': '' }
+
+  expect([matches(['follows.s1'], {}, root), matches(['status=open|answered'], {}, root), matches({ kind: 'report' }, {}, root), matches({ answer: 'approve' }, { answer: 'approve' }, root)]).toEqual([true, true, false, true])
+  expect(() => matches(['Kind'], root)).toThrow('The label key "Kind" is not a key')
+})
+
+test('a negated label filter, !key or key!=a|b, holds for a thread that lacks the label or each of those values', () => {
+  const root = { kind: 'proposal', status: 'answered' }
+
+  expect([matches(['!answer'], {}, root), matches(['!kind'], {}, root), matches(['status!=open'], {}, root), matches(['status!=open|answered'], {}, root), matches(['project!=/work'], {}, root)]).toEqual([true, false, true, false, true])
 })
 
 test('every closed item is in the Archive newest first, marked with what closed it, and opens with its answer', () => {
@@ -100,7 +138,7 @@ test('every closed item is in the Archive newest first, marked with what closed 
     return closing === undefined ? [] : closingLines(item, closing, { planner: { title: 'schema planning' } })
   }
 
-  const archived = archive([rejected, withdrawn, open], person, {}, {})
+  const archived = inView([rejected, withdrawn, open], 'archive', here, shelfOf(person))
 
   expect(archived.map((item) => [item.id, cardStatusOf(item, personOf(person, item), {}, {})?.word])).toEqual([
     ['withdrawn', 'withdrawn'],
@@ -116,22 +154,20 @@ const stopped: Senders = { planner: { title: 'schema planning', isRunning: false
 
 const running: Senders = { planner: { title: 'schema planning', isRunning: true } }
 
-test('an open item whose sessions all stopped is in the Archive, marked agent closed, and still opens with its answer buttons', () => {
+test('an open item whose sessions all stopped leaves the queue, marked agent closed, and still opens with its answer buttons', () => {
   const item = itemOf(question, 'courses')
 
   expect(queue([item], {}, stopped, {})).toEqual([])
-  expect(archive([item], {}, stopped, {})).toEqual([item])
   expect(cardStatusOf(item, nobody(item), stopped, {})).toEqual({ word: 'agent closed', tone: 'archived' })
   expect(positionLine([], item, nobody(item), {}, Date.parse('2026-10-22T10:05:00.000Z'))).toBe('agent closed · 5m ago')
   expect(rows(item, nobody(item)).map(([id]) => id)).toContain('answer')
 })
 
-test('an open item is in the list while any of its sessions runs, so it comes back from the Archive when its session resumes', () => {
+test('an open item is in the queue while any of its sessions runs, so it comes back when its session resumes', () => {
   const item = itemOf(question, 'courses')
   const followed = { ...item, subscribers: [...item.subscribers, { session: 'reviewer', since: '2026-10-22T10:01:00.000Z' }] }
 
   expect(queue([item], {}, running, {})).toEqual([item])
-  expect(archive([item], {}, running, {})).toEqual([])
   expect([cardStatusOf(item, nobody(item), running, {}), isUnread(item, nobody(item))]).toEqual([undefined, true])
   expect(queue([followed], {}, { ...stopped, reviewer: { title: 'review', isRunning: true } }, {})).toEqual([followed])
 })
@@ -141,7 +177,6 @@ test('an open item stays in the list while the inbox does not know whether its s
 
   expect(queue([item], {}, {}, {})).toEqual([item])
   expect(queue([item], {}, { planner: { title: 'schema planning' } }, {})).toEqual([item])
-  expect(archive([item], {}, {}, {})).toEqual([])
 })
 
 test('an item with requested changes is in the list, not the Archive, marked changes requested', () => {
@@ -149,7 +184,7 @@ test('an item with requested changes is in the list, not the Archive, marked cha
   const person = { match: { ...nobody(item), lastRead: 0, answers: [{ kind: 'correct' as const, revision: 0, at: '2026-10-22T10:10:00.000Z', corrections: [note('p0', 'Say who writes the default')] }] } }
 
   expect(queue([item], person, running, {})).toEqual([item])
-  expect(archive([item], person, running, {})).toEqual([])
+  expect(inView([item], 'archive', here, shelfOf(person))).toEqual([])
   expect(cardStatusOf(item, personOf(person, item), running, {})).toEqual({ word: 'changes requested', tone: 'requested' })
 })
 
@@ -175,7 +210,7 @@ test('a report takes each item it delivers out of the list into the Archive, mar
   const deliveries = deliveriesOf(items)
 
   expect(queue(items, {}, running, deliveries).map((item) => item.id)).toEqual(['second'])
-  expect(archive(items, {}, running, deliveries).map((item) => [item.id, cardStatusOf(item, nobody(item), running, deliveries)?.word])).toEqual([
+  expect(inView(items, 'archive', here, shelfOf({}, items)).map((item) => [item.id, cardStatusOf(item, nobody(item), running, deliveries)?.word])).toEqual([
     ['first', 'delivered'],
     ['match', 'delivered'],
   ])

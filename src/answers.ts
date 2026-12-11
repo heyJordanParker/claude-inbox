@@ -2,7 +2,8 @@ import { messageOf, type Mod } from '../node_modules/@cmodjs/core/mod.js'
 import { find, listedIn, rememberPerson, shownIn, storeOf, widenTo } from './actions.js'
 import * as core from './items/answers.js'
 import { isUnheard, unfollowedWarning } from './items/heard.js'
-import { nextAfter, revisionOf, type Item, type Kind, type Note, type Person, type Scope } from './items/item.js'
+import type { ViewId } from './items/board.js'
+import { nextAfter, revisionOf, type Item, type Kind, type Note, type Person } from './items/item.js'
 import type { InboxState } from './state.js'
 
 const sending = new Set<string>()
@@ -77,8 +78,8 @@ export function filterKind(mod: Mod<InboxState>, kind: Kind | null): void {
   mod.state.session.selected = []
 }
 
-export function filterScope(mod: Mod<InboxState>, scope: Scope): void {
-  mod.state.session.scope = scope
+export function filterView(mod: Mod<InboxState>, view: ViewId): void {
+  mod.state.session.view = view
   mod.state.session.selected = []
 }
 
