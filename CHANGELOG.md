@@ -2,6 +2,14 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.8.0]
+
+### Changed
+- The browser inbox is a chat view, copied from Vercel Board's inspector. Rooms on the left: your Inbox with its unread count, Needs you, Reports, and Archive, then one channel per project, and Cmd+K jumps to any of them.
+- Your Inbox room lists each item with who sent it, its project, its first line, and its latest reply. Keep unread, Snooze, Remove, and Next each have a key, and selected rows still take Done and Mark read.
+- Each item is a thread: the item is the first message with its kind, status, project, and session chips, revisions and answers are replies, and Approve, Reject, Answer, Comment, and Done sit below it. Label filters live in the URL.
+- An answer waiting for a computer that is off shows in its thread as pending, with when you wrote it.
+
 ## [0.7.0]
 
 ### Added

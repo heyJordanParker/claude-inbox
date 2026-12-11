@@ -1,4 +1,4 @@
-import { defineMod, device, fs, http, messageOf, process, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View } from '../node_modules/@cmodjs/core/mod.js'
+import { board, defineMod, device, fs, http, messageOf, process, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View } from '../node_modules/@cmodjs/core/mod.js'
 import { program } from '../node_modules/@cmodjs/core/jobs/program.js'
 import { slashCommand } from '../node_modules/@cmodjs/core/jobs/slash-command.js'
 import { Box } from '../node_modules/@cmodjs/core/ui/elements.js'
@@ -6,6 +6,7 @@ import { List, Paragraph } from '../node_modules/@cmodjs/core/ui/markdown.js'
 import { followProgress, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo } from './actions.js'
 import { isWriting, markRead, setEditing, view } from './answers.js'
 import { installGates, toastWaiting } from './gates.js'
+import { channel } from './items/board.js'
 import { current as contentOf, type Item } from './items/item.js'
 import { rereadMs, savedServer, serverPath, type Server } from './items/store.js'
 import { LinkedBlock } from './links.js'
@@ -96,6 +97,7 @@ export const inbox = defineMod({
       .then(() => load(mod))
       .then(() => toastWaiting(mod, linked, true))
     fs.onChange({ path: store.changed }, reload)
+    board.onEvent({ message: { channel } }, reload)
     void followProgress(mod)
     mod.every(rereadMs, () => Promise.all([reload(), learnSessions(mod)]))
     sessions.current.onSessionStart(() => Promise.all([loadAll(mod).then(() => toastWaiting(mod, linked, true)), learnSessions(mod)]))
