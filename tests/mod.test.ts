@@ -1452,9 +1452,10 @@ test('an item whose sessions all ended opens from the Archive, and an answer nob
   expect(statusAt(mod)).toBe('answered')
 })
 
-test("This session lists this session's items, This project adds the project's worktrees, and Every project lists every project", async () => {
+test("This session lists this session's items, This project adds the project's worktrees from the repositories the inbox program saved, and Every project lists every project", async () => {
   const another = (id: string, at: string) => ({ ...question([{ session: 'worker' }]), id, project: at })
-  const mod = tested({ sessions: [{ id: 'worker', title: 'schema work', isRunning: true }], files: stored(another('worktree', '/work/worktrees/design'), another('elsewhere', '/elsewhere')) })
+  const repositories = { [`${itemsFolder.slice(0, -'/items'.length)}/repositories.json`]: JSON.stringify({ '/work/worktrees/design': '/work/.git', '/elsewhere': '/elsewhere' }) }
+  const mod = tested({ sessions: [{ id: 'worker', title: 'schema work', isRunning: true }], files: { ...repositories, ...stored(another('worktree', '/work/worktrees/design'), another('elsewhere', '/elsewhere')) } })
   await filed(mod, 'ask_question', { title: 'Do we want courses?', why: 'It decides the schema' })
   await mod.shown.view.press('back')
 
@@ -1467,6 +1468,22 @@ test("This session lists this session's items, This project adds the project's w
   await mod.shown.view.select('view', 'every')
   await mod.shown.view.press('view:elsewhere')
   expect(shownId(mod)).toBe('elsewhere')
+})
+
+test('a session start runs git once, for its own project, and reads every item project from the repositories the inbox program saved', async () => {
+  const another = (id: string, at: string) => ({ ...question([{ session: 'worker' }]), id, project: at })
+  const repositories = { [`${itemsFolder.slice(0, -'/items'.length)}/repositories.json`]: JSON.stringify({ '/work/worktrees/design': '/work/.git', '/elsewhere': '/elsewhere' }) }
+  const mod = tested({ files: { ...repositories, ...stored(another('worktree', '/work/worktrees/design'), another('elsewhere', '/elsewhere')) } })
+  const ran: string[][] = []
+  const run = mod.fakes.process.run
+  mod.fakes.process.run = (argv, options) => {
+    ran.push([...argv])
+    return run!(argv, options)
+  }
+  await mod.type('/inbox')
+
+  expect(ran.filter((argv) => argv[0] === 'git')).toEqual([['git', '-C', project, 'rev-parse', '--path-format=absolute', '--git-common-dir']])
+  expect(mod.state.memory.repositories).toEqual({ '/work/worktrees/design': '/work/.git', '/elsewhere': '/elsewhere', [project]: '/work/.git' })
 })
 
 test('a long title gives an id cut between words, and a repeated title a numbered one', async () => {

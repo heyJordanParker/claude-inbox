@@ -44,6 +44,20 @@ export async function savedServer(store: Store): Promise<Server | undefined> {
   return typeof port === 'number' && Number.isInteger(port) && port > 0 && port < 65_536 ? { port } : undefined
 }
 
+export function repositoriesPath(store: Store): string {
+  return `${store.folder}/repositories.json`
+}
+
+export async function savedRepositories(store: Store): Promise<Record<string, string>> {
+  const text = await readIfStored(store.disk, repositoriesPath(store))
+  try {
+    const saved: unknown = JSON.parse(text ?? '{}')
+    return typeof saved === 'object' && saved !== null ? Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {}
+  } catch {
+    return {}
+  }
+}
+
 export async function deliveryStart(store: Store): Promise<string> {
   if (await store.disk.exists(store.deliveringSince)) return (await store.disk.read(store.deliveringSince)).trim()
   const now = new Date().toISOString()

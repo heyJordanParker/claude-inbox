@@ -5,7 +5,7 @@ import { readGoals, storedGoals, updateGoals, type Lock } from './goals/store.js
 import { advanced, marksIn, unheard, type Told } from './items/heard.js'
 import { inView, offeredViews, viewHolding, type Here, type ViewId } from './items/board.js'
 import { deliveriesOf, isUnnamed, ofKind, personOf, repositoryOf, senderOf, sendersFor, sendersOf, type Author, type Deliveries, type Item, type Person, type Sender, type Summary } from './items/item.js'
-import { createItem, deliveryStart, itemOf, personFileOf, readerOf, storeIn, updateItem, type Check, type Reader, type Reread, type Stamps, type Store } from './items/store.js'
+import { createItem, deliveryStart, itemOf, personFileOf, readerOf, savedRepositories, storeIn, updateItem, type Check, type Reader, type Reread, type Stamps, type Store } from './items/store.js'
 import type { InboxState } from './state.js'
 
 export function author(): Author {
@@ -42,12 +42,12 @@ export function senderIn(mod: Mod<InboxState>, item: Item, author: Author): Send
   return senderOf(author, item.project, mod.state.memory.senders)
 }
 
-async function learnRepositories(mod: Mod<InboxState>, projects: readonly string[]): Promise<void> {
-  const known = mod.state.memory.repositories
-  const fresh = [...new Set(projects)].filter((project) => known[project] === undefined)
-  if (fresh.length === 0) return
-  const learned = await Promise.all(fresh.map(async (project) => [project, await repositoryOf(process.run, project, (line) => mod.log(line))] as const))
-  mod.state.memory.repositories = { ...mod.state.memory.repositories, ...Object.fromEntries(learned) }
+async function learnRepositories(mod: Mod<InboxState>): Promise<void> {
+  mod.state.memory.repositories = { ...mod.state.memory.repositories, ...(await savedRepositories(storeOf(mod))) }
+  const { project } = sessions.current
+  if (mod.state.memory.repositories[project] !== undefined) return
+  const repository = await repositoryOf(process.run, project, (line) => mod.log(line))
+  mod.state.memory.repositories = { ...mod.state.memory.repositories, [project]: repository }
 }
 
 export function goalOf(metadata: Readonly<Record<string, JsonValue>>): string {
@@ -115,7 +115,7 @@ async function remembered(mod: Mod<InboxState>, fresh: Reread): Promise<void> {
   remember(mod, fresh.items)
   mod.state.memory.items = mod.state.memory.items.filter((item) => !fresh.gone.items.includes(item.id))
   mod.state.memory.person = Object.fromEntries(Object.entries({ ...mod.state.memory.person, ...fresh.person }).filter(([id]) => !fresh.gone.person.includes(id)))
-  await learnRepositories(mod, [sessions.current.project, ...fresh.items.map((item) => item.project)])
+  await learnRepositories(mod)
   if (isUnnamed(mod.state.memory.items, mod.state.memory.senders)) void learnSessions(mod)
   for (const line of fresh.skipped) mod.log(`skipped ${line}`)
   void deliver(mod)

@@ -5,7 +5,7 @@ import { answer, dropNote, markRead, markUnread, Moved, NotOffered, remove, setN
 import { isUnheard } from '../../src/items/heard.js'
 import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
 import { deliveriesOf, isUnnamed, personOf, sendersFor, summaryOf, type Item, type Person, type Senders } from '../../src/items/item.js'
-import { itemOf, itemPath, readerOf, rereadMs, type Changed, type Store } from '../../src/items/store.js'
+import { itemOf, itemPath, readerOf, repositoriesPath, rereadMs, type Changed, type Store } from '../../src/items/store.js'
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
 import style from '../build/style.txt' with { type: 'file' }
@@ -176,7 +176,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     for (const [id, each] of Object.entries(changed.person)) person.set(id, each)
     for (const line of skipped) console.error(`inbox serve skipped ${line}`)
     if (changed.items.length > 0 || Object.keys(changed.person).length > 0 || changed.gone.items.length > 0 || changed.gone.person.length > 0) broadcast(changed)
-    await tellThreads([...new Set([...changed.items.map((item) => item.id), ...Object.keys(changed.person)])])
+    await Promise.all([tellThreads([...new Set([...changed.items.map((item) => item.id), ...Object.keys(changed.person)])]), saveRepositories()])
     if (isUnnamed([...items.values()], senders)) void learnSenders()
   }
 
@@ -209,6 +209,15 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     const learned = repositoryOf(project)
     repositories.set(project, learned)
     return learned
+  }
+
+  let savedText = ''
+  const saveRepositories = async (): Promise<void> => {
+    const projects = [...new Set([...items.values()].map((item) => item.project))].sort()
+    const text = `${JSON.stringify(Object.fromEntries(await Promise.all(projects.map(async (project) => [project, await repositoryIn(project)] as const))))}\n`
+    if (text === savedText) return
+    await store.disk.write(repositoriesPath(store), text)
+    savedText = text
   }
 
   const found = async (id: string): Promise<Item> => {

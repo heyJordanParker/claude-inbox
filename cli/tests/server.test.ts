@@ -13,7 +13,7 @@ import { updateGoals, type Lock } from '../../src/goals/store.js'
 import { setNote } from '../../src/items/answers.js'
 import type { Content, Item, Person, PersonFiles, Senders } from '../../src/items/item.js'
 import { format, parsePerson } from '../../src/items/markdown.js'
-import { createItem, itemPath, personPath, storeIn, updateItem, type Changed, type Disk, type Store } from '../../src/items/store.js'
+import { createItem, itemPath, personPath, repositoriesPath, storeIn, updateItem, type Changed, type Disk, type Store } from '../../src/items/store.js'
 import plugin from '../../.claude-plugin/plugin.json'
 import { buildApp, built } from '../build.ts'
 import { disk } from '../src/disk.js'
@@ -301,6 +301,12 @@ test('one guarded handler serves the built shell at / and /items/:id, its script
   ])
   expect(bodies.slice(0, 4)).toEqual([readFileSync(join(built, 'shell.txt'), 'utf8'), readFileSync(join(built, 'shell.txt'), 'utf8'), readFileSync(join(built, 'script.txt'), 'utf8'), readFileSync(join(built, 'style.txt'), 'utf8')])
   expect(bodies[0]).toContain('<script type="module" src="/app.js"></script>')
+})
+
+test('the server saves the repository of each item project, so a session start reads them with no git run', async () => {
+  const { project, store } = await started()
+
+  expect(JSON.parse(readFileSync(repositoriesPath(store), 'utf8'))).toEqual({ [project]: `${project}/.git` })
 })
 
 test("the stream's first frame lists every item, every person file, the repository of each project and of the asked one, and the build its shell names", async () => {
