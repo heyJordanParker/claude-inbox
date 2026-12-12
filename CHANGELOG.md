@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.9.8] - 2026-12-12
+
+### Fixed
+
+- A session no longer stalls Claude Code's hooks worker every 30 seconds. The inbox rewrote its whole list of items, answers, repositories, and sessions on each reread even when nothing changed, and each rewrite redrew every inbox widget. A long stall during a reply's end made Claude Code restart the hooks worker, which dropped every mod's drawing. It now writes only what changed, and computes each list of items once per change.
+
 ## [0.9.7] - 2026-12-12
 
 ### Fixed
