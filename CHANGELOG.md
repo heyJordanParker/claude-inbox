@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.4] - 2026-12-12
+
+### Fixed
+
+- Clicking an item's link in a reply opens the item in the Sidebar again.
+
 ## [0.10.3] - 2026-12-12
 
 ### Fixed

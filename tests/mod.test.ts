@@ -6,6 +6,7 @@ import type { Heard } from '../src/items/heard.js'
 import { cardStatusOf, deliveriesOf, isWithAgent, personOf, queue, senderOf, sendersOf, statusOf, unseenOf, type Author, type Content, type Item, type Person } from '../src/items/item.js'
 import { format, itemMarkdown, parsePerson, personMarkdown, revisionMarkdown } from '../src/items/markdown.js'
 import { revisedSince } from '../src/items/tree.js'
+import { itemLinks } from '../src/links.js'
 import { inbox } from '../src/mod.js'
 import { inView, type ViewId } from '../src/items/board.js'
 
@@ -1585,4 +1586,10 @@ test('after /clear and after /resume, memory, the page, and read still hold ever
     expect((JSON.parse('result' in listed ? String(listed.result) : '[]') as { id: string }[]).map((each) => each.id).sort()).toEqual(open)
     expect([lines.includes(proposal.title), archived.includes('Do we want courses?')]).toEqual([true, true])
   }
+})
+
+test('a link to an item in a reply names that item, so a click opens it in the Sidebar, and other links are left alone', () => {
+  const reply = 'Read [the proposal](http://127.0.0.1:4800/items/do-we-want-courses%3F) and [the docs](https://example.com/items/x).'
+
+  expect(itemLinks(reply)).toEqual([{ href: 'http://127.0.0.1:4800/items/do-we-want-courses%3F', id: 'do-we-want-courses?' }])
 })
