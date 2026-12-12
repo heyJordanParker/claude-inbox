@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.9.7] - 2026-12-12
+
+### Fixed
+
+- A report delivers a proposal, choice, or question only once the user answered it. Before, a report could close one the user never answered, and it left the list as delivered.
+
 ## [0.9.6]
 
 ### Fixed

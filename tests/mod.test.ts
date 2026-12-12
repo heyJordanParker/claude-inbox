@@ -1274,8 +1274,11 @@ test('read lists what is open with each link, and gives one item with every answ
 
 test("a report that delivers a proposal and an earlier report is the one row in the list, the two leave read's open list, and the agent hears what left", async () => {
   const mod = tested()
+  const tick = ticking(mod)
   const proposed = await filed(mod, 'propose', proposal)
   const first = await filed(mod, 'report', report)
+  await written(mod, `${personFolder}/${proposed.id}.md`, answered({ kind: 'approve', at: '2026-11-01T00:00:00.000Z' }))
+  await tick()
   const answer = await mod.callTool('report', { ...report, title: 'The inbox ships, round two', delivers: [proposed.id, first.id] })
   const second = loaded(mod, 'the-inbox-ships-round-two')
   const open = await mod.callTool('read', {})
@@ -1286,10 +1289,10 @@ test("a report that delivers a proposal and an earlier report is the one row in 
   expect(await fileText(mod, `${itemsFolder}/${second.id}.md`)).toContain(`\ndelivers: ["${proposed.id}","${first.id}"]\n`)
   expect(listed(mod).map((each) => each.id)).toEqual([second.id])
   expect((JSON.parse('result' in open ? String(open.result) : '[]') as { id: string; delivers?: string[] }[]).map(({ id, delivers }) => [id, delivers])).toEqual([[second.id, [proposed.id, first.id]]])
-  expect(JSON.parse('result' in one ? String(one.result) : '{}')).toEqual(expect.objectContaining({ status: 'open', deliveredBy: second.id }))
+  expect(JSON.parse('result' in one ? String(one.result) : '{}')).toEqual(expect.objectContaining({ status: 'answered', deliveredBy: second.id }))
 })
 
-test('a report cannot deliver an item the person rejected, one waiting on requested changes, or an id the inbox does not hold, and nothing is filed', async () => {
+test('a report cannot deliver an item the person rejected, one waiting on requested changes, one the person never answered, or an id the inbox does not hold, and nothing is filed', async () => {
   const mod = tested()
   const tick = ticking(mod)
   const rejected = await filed(mod, 'propose', proposal)
@@ -1301,13 +1304,18 @@ test('a report cannot deliver an item the person rejected, one waiting on reques
 
   expect(await refusal(mod, 'report', { ...report, delivers: [rejected.id] })).toContain(`The user rejected ${rejected.id}, so this report cannot deliver it.`)
   expect(await refusal(mod, 'report', { ...report, delivers: [waiting.id] })).toContain(`The user is waiting on your changes to ${waiting.id}, so this report cannot deliver it.`)
+  const unanswered = await filed(mod, 'ask_question', { title: 'Do we want lessons?', why: 'It decides the schema' })
+  expect(await refusal(mod, 'report', { ...report, delivers: [unanswered.id] })).toContain(`The user has not answered ${unanswered.id} yet, so this report cannot deliver it.`)
   expect(await refusal(mod, 'report', { ...report, delivers: ['gone'] })).toContain('The inbox has nothing with the id gone.')
-  expect(mod.state.memory.items).toHaveLength(count)
+  expect(mod.state.memory.items).toHaveLength(count + 1)
 })
 
 test('a delivered item names its report, and the report lists what it delivers, each one press away in the Sidebar', async () => {
   const mod = tested()
+  const tick = ticking(mod)
   const proposed = await filed(mod, 'propose', proposal)
+  await written(mod, `${personFolder}/${proposed.id}.md`, answered({ kind: 'approve', at: '2026-11-01T00:00:00.000Z' }))
+  await tick()
   const shipped = await filed(mod, 'report', { ...report, delivers: [proposed.id] })
 
   const reportLines = (await mod.shown.view.lines()).join('\n')
@@ -1318,7 +1326,7 @@ test('a delivered item names its report, and the report lists what it delivers, 
   expect(reportLines).toContain('Proposal · Exhaustive match needs no default')
   expect(reportLines).not.toContain('Exhaustive match needs no default · delivered')
   expect(shownId(mod)).toBe(proposed.id)
-  expect(proposalLines).toContain('delivered · ')
+  expect(proposalLines).toContain('approved · ')
   expect(proposalLines).toContain('Delivered by')
   expect(proposalLines).toContain('Report · The inbox ships')
   await mod.shown.view.press(`thread:${proposed.id}:${shipped.id}`)
