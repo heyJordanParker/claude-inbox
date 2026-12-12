@@ -1272,6 +1272,24 @@ test('read lists what is open with each link, and gives one item with every answ
   expect(read.answers.map(({ kind, words, revision }) => ({ kind, words, revision }))).toEqual([{ kind: 'answer', words: 'Yes', revision: 2 }])
 })
 
+test('a reread that finds nothing new writes no inbox state, so the hooks worker redraws nothing every 30 seconds', async () => {
+  const mod = tested({ files: stored(question([{ session: 'planner' }])) })
+  const tick = ticking(mod)
+  await mod.start()
+  await tick()
+  const { items, person, repositories, senders, goals, goalTexts } = mod.state.memory
+
+  await tick()
+  await tick()
+
+  expect(mod.state.memory.items).toBe(items)
+  expect(mod.state.memory.person).toBe(person)
+  expect(mod.state.memory.repositories).toBe(repositories)
+  expect(mod.state.memory.senders).toBe(senders)
+  expect(mod.state.memory.goals).toBe(goals)
+  expect(mod.state.memory.goalTexts).toBe(goalTexts)
+})
+
 test("a report that delivers a proposal and an earlier report is the one row in the list, the two leave read's open list, and the agent hears what left", async () => {
   const mod = tested()
   const tick = ticking(mod)
