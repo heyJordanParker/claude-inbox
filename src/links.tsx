@@ -16,5 +16,5 @@ export function LinkedBlock({ props, onOpen }: { readonly props: StyleProps<type
   if (links.length === 0) return <props.Default />
   const text = links.reduce((source, { href, id }) => source.replaceAll(`](${href})`, `](${scheme}${encodeURIComponent(id)})`), props.source)
   const pressable = links.map(({ id }) => `${scheme}${encodeURIComponent(id)}`)
-  return <Markdown text={text} pressableLinks={pressable} onLinkPress={({ href }) => onOpen(decodeURIComponent(href.slice(scheme.length)))} />
+  return <Markdown key="item-links" text={text} pressableLinks={pressable} onLinkPress={({ href }) => onOpen(decodeURIComponent(href.slice(scheme.length)))} />
 }

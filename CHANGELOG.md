@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.6] - 2026-12-12
+
+### Fixed
+
+- An item link in a reply draws and opens the item in the Sidebar. In 0.10.5 Claude Code refused the link's block and drew it plain.
+
 ## [0.10.5] - 2026-12-12
 
 ### Fixed
