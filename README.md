@@ -15,7 +15,7 @@ An agent's proposal in a reply gets buried under the next tool call, and by the 
 
 Agents never write a proposal's format. Each tool's input is the format. A Solution is a list of ideas, each one or two sentences with the drawing that shows it right under it, so you read each claim next to its evidence. The inbox refuses a Solution that is only prose.
 
-An agent declares what each drawing shows: the files, the signatures, the lines, the stored data, a diagram, or an example. The inbox reads the code with [tracer](https://github.com/heyJordanParker/tracer) and then:
+An agent declares what each drawing shows: the files, the signatures, the lines, the stored data, a diagram, or an example. The inbox reads the code itself, with nothing else to install, and then:
 
 - refuses a file, signature, or line the code does not hold, with the reason, before you ever see it
 - draws every public declaration of each changed file, changed or not
@@ -192,7 +192,7 @@ Claude sees each as `mcp__inbox__<tool>`. A project adds its own checks as ordin
 
 ## Install
 
-The inbox is a [Claude Mod Manager](https://claudemodmanager.com) mod. It needs `trace` on the machine. A computer on inbox 0.2.0 or older updates through 0.3.0 first, which moves its items to Markdown files.
+The inbox is a [Claude Mod Manager](https://claudemodmanager.com) mod. A computer on inbox 0.2.0 or older updates through 0.3.0 first, which moves its items to Markdown files.
 
 ```bash
 cmod install heyJordanParker/claude-inbox

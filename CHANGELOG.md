@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.3] - 2026-12-12
+
+### Fixed
+
+- A drawing of a file's signatures works with no tracer installed. The inbox reads each file's declarations itself, in any language.
+
 ## [0.10.2] - 2026-12-12
 
 ### Changed

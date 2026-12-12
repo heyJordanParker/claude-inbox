@@ -15,27 +15,21 @@ const itemsFolder = '/test/home/.local/share/cmod/data/inbox/items'
 
 const deliveringSince = '/test/home/.local/share/cmod/data/inbox/delivering-since'
 
+const matchLines = ['export function check(expr: Expr): Type {', '  return infer(expr)', '}', 'export type Case = { readonly name: string }', 'export function lower(expr: Expr): Node {', '  return emit(expr)', '}']
+
 const files = {
-  '/work/src/match.ts': ['export function check(expr: Expr): Type {', '  return infer(expr)', '}', '', 'export function lower(expr: Expr): Node {', '  return emit(expr)', '}'].join('\n'),
+  '/work/src/match.ts': matchLines.join('\n'),
 }
 
 const committedCheck = 'export function check(expr: Expr, strict: boolean): Type { … }'
 
-const traced = () => ({
-  results: [
-    { name: 'check', kind: 'function', header: 'export function check(expr: Expr): Type { … }', line: 1 },
-    { name: 'Case', kind: 'type', header: 'export type Case = { … }', line: 4 },
-    { name: 'name', kind: 'property', header: 'readonly name: string', line: 4 },
-    { name: 'lower', kind: 'function', header: 'export function lower(expr: Expr): Node { … }', line: 5 },
-  ],
-})
-
-const committed = () => ({ results: [{ name: 'check', kind: 'function', header: committedCheck, line: 1 }, ...traced().results.slice(1)] })
+const committedMatch = ['export function check(expr: Expr, strict: boolean): Type {', ...matchLines.slice(1)].join('\n')
 
 const repositories: Readonly<Record<string, string>> = { '/work': '/work/.git', '/work/worktrees/design': '/work/.git', '/elsewhere': '/elsewhere/.git' }
 
 const gitOutput = (argv: readonly string[]) => {
   if (argv.includes('rev-parse')) return repositories[argv[2] ?? ''] ?? ''
+  if (argv.includes('show')) return committedMatch
   return argv.includes('ls-tree') && argv.at(-1) === 'src/never.ts' ? '' : matchDiff
 }
 
@@ -76,7 +70,7 @@ function tested(options: { readonly sessions?: readonly FakeSession[]; readonly 
     sessions: [{ id: 'test-session', title: 'php#', isRunning: true }, { id: 'planner', title: 'schema planning' }, ...(options.sessions ?? [])],
     state: options.heard === undefined ? {} : { session: { heard: options.heard } },
   })
-  mod.fakes.process.run = async (argv) => ({ exitCode: 0, stdout: argv[0] === 'git' ? gitOutput(argv) : JSON.stringify(argv.includes('--revision') ? committed() : traced()), stderr: '', isStdoutTruncated: false, isStderrTruncated: false })
+  mod.fakes.process.run = async (argv) => ({ exitCode: 0, stdout: argv[0] === 'git' ? gitOutput(argv) : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false })
   mod.fakes.process.spawn = () => serving('127.0.0.1:4800')
   return mod
 }
@@ -176,7 +170,7 @@ test('the inbox completes each drawing from the code: the file API around a chan
   const [, api, diff] = ideas.map((idea) => idea.drawing)
 
   expect(api?.kind === 'api' ? api.declarations.map((declaration) => declaration.name) : []).toEqual(['check', 'Case', 'lower'])
-  expect(diff?.kind === 'diff' ? { startLine: diff.startLine, after: diff.after } : undefined).toEqual({ startLine: 2, after: ['}', '', 'export function lower(expr: Expr): Node {'] })
+  expect(diff?.kind === 'diff' ? { startLine: diff.startLine, after: diff.after } : undefined).toEqual({ startLine: 2, after: ['}', 'export type Case = { readonly name: string }', 'export function lower(expr: Expr): Node {'] })
 })
 
 test('a Files drawing starts folded, and pressing a file opens its code in a proposal and the diff the work made in a report', async () => {
