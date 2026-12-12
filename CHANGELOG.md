@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.2] - 2026-12-12
+
+### Changed
+
+- The inbox builds on @cmodjs/core 20.10.0 and needs cmod 20.10.0.
+
 ## [0.10.1] - 2026-12-12
 
 ### Fixed
