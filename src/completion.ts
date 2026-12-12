@@ -1,4 +1,5 @@
 import { fs, messageOf, process } from '../node_modules/@cmodjs/core/mod.js'
+import { declarationsOf } from './declarations.js'
 import { drawnDiagram } from './items/drawings.js'
 import type { Change, Content, Declaration, Drawing, Idea, Problem, Shipped, Solution } from './items/item.js'
 
@@ -28,8 +29,6 @@ export type DeclaredContent =
   | Extract<Content, { kind: 'question' }>
 
 const contextLines = 3
-
-const memberKinds: ReadonlySet<string> = new Set(['property', 'field'])
 
 export async function completeContent(content: DeclaredContent, project: string): Promise<Content> {
   const refusals: string[] = []
@@ -115,18 +114,10 @@ async function inOrder<Each, Done>(list: readonly Each[], complete: (each: Each)
 function codeReader(project: string) {
   const path = (file: string) => `${project}/${file}`
   const git = async (args: readonly string[]): Promise<string> => (await process.run(['git', '-C', project, ...args])).stdout
-  const trace = async (args: readonly string[]): Promise<unknown> => {
-    const { exitCode, stdout, stderr } = await process.run(['trace', '-C', project, ...args, '--json'])
-    if (exitCode !== 0) throw new Error(`trace ${args.join(' ')} failed: ${stderr.trim() || stdout.trim()}`)
-    return JSON.parse(stdout)
-  }
   return {
     exists: (file: string) => fs.exists(path(file)),
     text: (file: string) => fs.read(path(file)),
-    async declarations(file: string, revision?: string): Promise<Declaration[]> {
-      const answer = (await trace(['api', file, ...(revision === undefined ? [] : ['--revision', revision])])) as { results?: readonly { name: string; kind: string; header: string; line: number }[] }
-      return (answer.results ?? []).filter(({ kind }) => !memberKinds.has(kind)).map(({ name, header, line }) => ({ name, header, line }))
-    },
+    declarations: async (file: string, revision?: string): Promise<Declaration[]> => declarationsOf(revision === undefined ? await fs.read(path(file)) : await git(['show', `${revision}:${file}`])),
     isCommitted: async (file: string) => (await git(['ls-tree', 'HEAD', '--', file])).trim() !== '',
     async diff(file: string, change: Change): Promise<string> {
       const tracked = await git(['diff', 'HEAD', '--', file])
