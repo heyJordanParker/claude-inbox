@@ -2,6 +2,7 @@ import { board, defineMod, device, fs, http, messageOf, process, providers, sess
 import { program } from '../node_modules/@cmodjs/core/jobs/program.js'
 import { slashCommand } from '../node_modules/@cmodjs/core/jobs/slash-command.js'
 import { Box } from '../node_modules/@cmodjs/core/ui/elements.js'
+import { List, Paragraph } from '../node_modules/@cmodjs/core/ui/markdown.js'
 import { followProgress, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo, itemsIn } from './actions.js'
 import { isWriting, markRead, setEditing, view } from './answers.js'
 import { afterNote, installGates, toastWaiting } from './gates.js'
@@ -9,6 +10,7 @@ import { channel } from './items/board.js'
 import { current as contentOf, type Item } from './items/item.js'
 import { rereadMs, savedServer, serverPath, type Server } from './items/store.js'
 import { closeField } from './fields.js'
+import { LinkedBlock } from './links.js'
 import { fileView, showFile } from './views/file.js'
 import { inboxView } from './views/inbox.js'
 import { tasksView } from './views/tasks.js'
@@ -117,6 +119,8 @@ export const inbox = defineMod({
     mod.hotkeys.toggle.onPress(() => toggle(mod))
     mod.hotkeys.tasks.onPress(() => toggleView(mod, tasks, openTasks))
     mod.use(slashCommand({ name: 'inbox', description: 'Show or hide the inbox: the proposals, options, questions, and reports agents bring you', immediate: true, reply: (_, current) => toggle(current) }))
+    mod.styles.add({ kind: Paragraph, render: (current, props) => <LinkedBlock props={props} onOpen={(id) => linked(current, id)} /> })
+    mod.styles.add({ kind: List, render: (current, props) => <LinkedBlock props={props} onOpen={(id) => linked(current, id)} /> })
     mod.styles.add({ kind: ToolCall, render: (_, props) => <UnlessProgress {...props} /> })
     mod.styles.add({ kind: ToolResult, render: (_, props) => <UnlessProgress {...props} /> })
     mod.styles.add({ kind: ToolGroup, render: (_, { calls, Default }) => (calls.some((call) => call.tool === progressTool) ? <Default isExpanded /> : <Default />) })
