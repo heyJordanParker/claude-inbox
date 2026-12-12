@@ -1,7 +1,7 @@
 import type { Mod, View } from '../../node_modules/@cmodjs/core/mod.js'
 import { Box, Button, Input, Markdown, Text } from '../../node_modules/@cmodjs/core/ui/elements.js'
 import { Tooltip } from '../../node_modules/@cmodjs/core/ui/components.js'
-import { deliveriesIn, personIn, senderIn } from '../actions.js'
+import { deliveriesIn, personIn, senderIn, itemsIn } from '../actions.js'
 import { answer, answerInputKey, dropNote, follow, noteInputKey, setEditing, setNote, setTyped, view } from '../answers.js'
 import { actionsOf, type Action } from '../items/answers.js'
 import { kindOf } from '../items/drawings.js'
@@ -432,7 +432,7 @@ function ThreadLink({ mod, from, to }: { readonly mod: Mod<InboxState>; readonly
 }
 
 function Thread({ mod, item }: { readonly mod: Mod<InboxState>; readonly item: Item }): JSX.Element | null {
-  const { deliveredBy, delivers } = threadOf(item, mod.state.memory.items, deliveriesIn(mod))
+  const { deliveredBy, delivers } = threadOf(item, itemsIn(mod), deliveriesIn(mod))
   if (deliveredBy === undefined && delivers.length === 0) return null
   return (
     <Box flexDirection="column" gap={partSpace}>

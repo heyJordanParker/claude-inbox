@@ -1,5 +1,5 @@
-import type { Goals, Unfiled } from './goals/goal.js'
-import type { Progress } from './goals/progress.js'
+import type { BoardClaim, BoardMessage } from '../node_modules/@cmodjs/core/mod.js'
+import type { Progress } from './progress.js'
 import type { Heard } from './items/heard.js'
 import type { ViewId } from './items/board.js'
 import type { Item, Kind, PersonFiles, Senders } from './items/item.js'
@@ -8,15 +8,18 @@ export type FileView = { readonly status: 'read'; readonly text: string; readonl
 
 export type ShownFile = { readonly project: string; readonly path: string; readonly view: FileView }
 
+export type InboxCount = { readonly listed: number; readonly unread: number }
+
 export type InboxState = {
   memory: {
-    items: readonly Item[]
+    itemsRevision: number
     person: PersonFiles
     repositories: Readonly<Record<string, string>>
     senders: Senders
     progress: Progress | null
-    goals: Readonly<Record<string, Goals>>
+    tasks: Readonly<Record<string, readonly BoardMessage[]>>
     goalTexts: Readonly<Record<string, string>>
+    inboxCount: InboxCount
   }
   session: {
     view: ViewId
@@ -28,15 +31,13 @@ export type InboxState = {
     typed: Readonly<Record<string, string>>
     file: ShownFile | null
     heard: Heard
-    unfiled: readonly Unfiled[]
-    takenFrom: readonly string[]
-    goalsSession: string | null
+    claims: Readonly<Record<string, BoardClaim>>
     unfolded: readonly string[]
     openField: string | null
   }
 }
 
 export const initialState: InboxState = {
-  memory: { items: [], person: {}, repositories: {}, senders: {}, progress: null, goals: {}, goalTexts: {} },
-  session: { view: 'session', kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, file: null, heard: {}, unfiled: [], takenFrom: [], goalsSession: null, unfolded: [], openField: null },
+  memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, tasks: {}, goalTexts: {}, inboxCount: { listed: 0, unread: 0 } },
+  session: { view: 'session', kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, file: null, heard: {}, claims: {}, unfolded: [], openField: null },
 }

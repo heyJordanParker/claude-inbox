@@ -11,11 +11,8 @@
       "toggle": {
         "title": "Show or hide the inbox"
       },
-      "goal": {
-        "title": "Show or hide the session's goal and your requirements"
-      },
       "tasks": {
-        "title": "Show or hide the session's tasks and progress"
+        "title": "Show or hide the session's goal, tasks, and progress"
       }
     }
   },

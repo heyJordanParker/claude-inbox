@@ -1,6 +1,6 @@
 import type { Mod } from '../../node_modules/@cmodjs/core/mod.js'
 import { Box, Button, Text } from '../../node_modules/@cmodjs/core/ui/elements.js'
-import { isUnfolded, toggleUnfolded } from '../requirements.js'
+import { isUnfolded, toggleUnfolded } from '../fields.js'
 import type { InboxState } from '../state.js'
 
 export function Fold({ mod, foldKey, label }: { readonly mod: Mod<InboxState>; readonly foldKey: string; readonly label: string }): JSX.Element {

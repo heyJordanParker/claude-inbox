@@ -2,6 +2,22 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.0] - 2026-12-12
+
+### Changed
+
+- Each session's tasks are cmod Board tasks. Another session can take a planned task, and every mod reads them through `cmod/Board`. The Tasks view shows the goal on top with **Edit goal**, and the Goal view and its hotkey are gone.
+- Requirements, the `file` tool, and the turn-end refusal for unfiled prompts are gone. An answer no longer asks the agent to file your words.
+- A link to an item in an agent's reply opens the item's file. It no longer opens the item in the Sidebar, because restyling every reply paragraph froze Claude Code's hooks worker.
+
+### Removed
+
+- The `inbox/Goals` interface. A mod reads tasks through `cmod/Board`.
+
+### Fixed
+
+- Claude Code no longer restarts its hooks worker, and drops every mod's drawing, at the end of a long reply or while a session sits idle. The inbox held its 267 items in cmod state, which copied them on every write, and it recounted every item each time Claude Code drew the inbox count, many times a second. It now keeps the items outside that state and counts them once per change.
+
 ## [0.9.8] - 2026-12-12
 
 ### Fixed

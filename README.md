@@ -29,7 +29,7 @@ Each item is `~/.local/share/cmod/data/inbox/items/<id>.md`, which any editor op
 
 ## What you see
 
-An item opens in the Sidebar as soon as an agent files it. The agent's reply links to it, and clicking the link opens it again. `/inbox` or the count above the prompt opens the Inbox page, and `/inbox` hides it again. The inbox binds no key. Its "Show or hide the inbox" hotkey starts unbound, and you pick its key in Settings, under inbox, Hotkeys, or with `cmod hotkeys set inbox toggle <combo>`.
+An item opens in the Sidebar as soon as an agent files it. The agent's reply links to its file. `/inbox` or the count above the prompt opens the Inbox page, and `/inbox` hides it again. The inbox binds no key. Its "Show or hide the inbox" hotkey starts unbound, and you pick its key in Settings, under inbox, Hotkeys, or with `cmod hotkeys set inbox toggle <combo>`.
 
 The Inbox page opens on the list, one row per item, newest first, as a mail inbox does:
 
@@ -135,43 +135,26 @@ Your items and answers stay in `~/.local/share/cmod/data/inbox/`, the same files
 
 ## Each session's goal and tasks show beside it
 
-The **Goal** view shows the session's goal, with **Edit**, and your requirements grouped by Capability. Each requirement is the agent's one line with ✓ once every task that serves it is done, and your exact words folded under ▸. Unfolding them shows **Correct…**, which sends the agent your correction and keeps it as a new quote. **Add a requirement** files one in your words. **Save and tell Claude** sets the goal and tells the agent, as a note while it works and as a prompt while it waits.
+The **Tasks** view shows the session's goal, with **Edit goal**, then its tasks with a bar for those done, then the agent's progress. **Save and tell** sets the goal and tells the agent. A task waiting on you has **Open**, which opens the item it waits on. A done task's evidence unfolds. Pressing a task's title unfolds **Correct…**, which sends your correction to the session working on it. Each task is a cmod Board task in the `tasks` channel, so another session can take a planned one, and any mod reads them through `cmod/Board`.
 
 ```text
-Goal · claude inbox                                 [ Edit ]
-You see each agent's progress in the Sidebar, not the chat
-1 of 2 requirements met · 1 waits on you
-
-Progress view
-  ✓ Progress shows beside the session
-    ▸ "this isn't at all effective & should work inside…"
-  ○ Agents script it from primitives and presets
-    ▸ "Agents script it from primitives and presets"
-
-[ Add a requirement ]
-
-1 prompt of yours is not filed yet
-```
-
-The **Tasks** view shows the session's tasks with a bar for those done, then the agent's progress. A task waiting on you has **Open**, which opens the item it waits on. A done task's evidence unfolds, with **Reopen**, which plans it again. Pressing a task's title unfolds **Correct…**, which sends the agent your correction and keeps it under the task, and the agent reads it again after every compaction.
-
-```text
-Tasks · claude inbox                       1 of 5 done · 38m
+Tasks · claude inbox                             1 of 5 done
+You see each agent's progress in the Sidebar  [ Edit goal ]
 ████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
 
-Active   Move the browser view to cmod 8.0               12m
+Active   Move the browser view to cmod 8.0
 Waiting  Draw the Tasks view                        [ Open ]
          on you: Approve the Tasks view?
 Waiting  Hide the progress tool's chat row
          after: Move the browser view to cmod 8.0
-Done     Store requirements with your quotes    ▸ ✓ evidence
+Done     Store the tasks on the Board          ▸ ✓ evidence
 Planned  Write the README section
 
 Progress
   Tests ██████████████████████████████░░░░░░░░░░░ 121 of 164
 ```
 
-Three widgets show the gist without a view, and you place each in Settings, under cmod, Widgets: the goal with requirements met below the prompt, the active task with its time under the spinner, and every running session's goal on the Dashboard. Pressing the goal or the task opens its view. The "Show or hide the session's goal and your requirements" and "Show or hide the session's tasks and progress" hotkeys start unbound, and you pick their keys in Settings, under inbox, Hotkeys, or with `cmod hotkeys set inbox goal <combo>` and `cmod hotkeys set inbox tasks <combo>`.
+Three widgets show the gist without a view, and you place each in Settings, under cmod, Widgets: the goal with tasks done below the prompt, the active task under the spinner, and every running session's goal on the Dashboard. Pressing the goal or the task opens the Tasks view. The "Show or hide the session's goal, tasks, and progress" hotkey starts unbound, and you pick its key in Settings, under inbox, Hotkeys, or with `cmod hotkeys set inbox tasks <combo>`.
 
 ## Progress stays out of the chat
 
@@ -183,7 +166,7 @@ A long command, such as a test run, updates the progress while it runs, with no 
 inbox progress '[{ "kind": "bar", "label": "Tests", "done": 121, "total": 164 }]'
 ```
 
-It sets the progress of the session in `CLAUDE_CODE_SESSION_ID`, which Claude Code sets in every Bash command, or of the one `--session` names, and takes the blocks on stdin too. Each session's progress is `progress/<session>.json` in the data folder. That session's Tasks view rereads it as soon as it changes, and other mods hear it through `inbox/Goals`.
+It sets the progress of the session in `CLAUDE_CODE_SESSION_ID`, which Claude Code sets in every Bash command, or of the one `--session` names, and takes the blocks on stdin too. Each session's progress is `progress/<session>.json` in the data folder. That session's Tasks view rereads it as soon as it changes.
 
 ## What agents call
 
@@ -196,10 +179,9 @@ It sets the progress of the session in `CLAUDE_CODE_SESSION_ID`, which Claude Co
 | `revise` | Replaces an item with a new revision, from any session, and subscribes that session |
 | `withdraw` | Takes an item out of the inbox |
 | `subscribe`, `unsubscribe` | Starts or stops hearing an item's changes in this session |
-| `read` | Lists the open items, or reads one with every answer. With `session`, reads that session's goal, your requirements in your exact words, and its tasks |
-| `goal` | Sets what this session is for, in one plain sentence, on top of the Goal view |
-| `file` | Files your prompt or worded answer into requirements, in your exact words, and the turn cannot end until each is filed |
-| `plan` | Adds tasks to this session's list, each naming the requirements it serves, or a template's list |
+| `read` | Lists the open items, or reads one with every answer. With `session`, reads that session's goal and its tasks |
+| `goal` | Sets what this session is for, in one plain sentence, on top of the Tasks view |
+| `plan` | Adds tasks to this session's list, each after the task it follows, or a template's list |
 | `start` | Takes a planned task, in this session's list or another session's, and the turn cannot end while it is active |
 | `finish` | Marks an active task done, with the evidence that shows it works |
 | `wait` | Makes a task wait on your answer to an open inbox item, or after another task in the same list |
@@ -207,28 +189,6 @@ It sets the progress of the session in `CLAUDE_CODE_SESSION_ID`, which Claude Co
 | `progress` | Replaces this session's progress, with no row in the chat |
 
 Claude sees each as `mcp__inbox__<tool>`. A project adds its own checks as ordinary `PreToolUse` hooks with the matcher `mcp__inbox__.*`. A hook that exits with code 2 refuses the call, and its stderr reaches the agent.
-
-## Other mods read your agents' goals
-
-Another mod reads each session's requirements, tasks, and progress through the `inbox/Goals` interface, so it never parses the inbox's files. The `inbox` program provides it for the whole computer while it runs as a service:
-
-```ts
-import { providers } from '../node_modules/@cmodjs/core/mod.js'
-
-const [inbox] = await providers('inbox/Goals')
-inbox?.onChange(async ({ session }) => {
-  const { goals } = await inbox.goals(session)
-  mod.log(`${session}: ${goals?.tasks.filter((task) => task.state === 'done').length ?? 0} tasks done`)
-})
-```
-
-The interface has two methods and one event:
-
-- `goals(session)` answers the session's requirements and tasks as `goals`, and its progress blocks as `progress`, each absent when the session has none
-- `sessions()` answers the id of every session with a goals or progress file
-- `Change { session, part }` comes after each write, with `part` set to `goals` or `progress`, once `goals(session)` answers the new file, and with `part` set to `goal` when a session on this computer changes its goal, whose text `goals(session)` does not hold, so a mod reads it from cmod
-
-A mod that lists `inbox` in the `dependencies` of its `.claude-plugin/plugin.json` gets these types from the inbox's `types/index.d.ts`. A mod that does not list it copies the `'inbox/Goals'` entry of that file into its own `types/index.d.ts`. The service is a new provider each time it restarts on a new version, so a mod that keeps listening asks `providers('inbox/Goals')` again on each `Change` that `cmod/Providers` tells.
 
 ## Install
 
