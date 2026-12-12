@@ -1,6 +1,6 @@
 import { Progress } from '../../node_modules/@cmodjs/core/ui/components.js'
 import { Box, Text, type TextProps } from '../../node_modules/@cmodjs/core/ui/elements.js'
-import type { Block } from '../goals/progress.js'
+import type { Block } from '../progress.js'
 
 type Table = Extract<Block, { readonly kind: 'table' }>
 

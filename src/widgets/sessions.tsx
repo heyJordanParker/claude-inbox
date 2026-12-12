@@ -1,8 +1,9 @@
 import { Dashboard, type Mod, type WidgetInit } from '../../node_modules/@cmodjs/core/mod.js'
 import { Box, Text, type TextProps } from '../../node_modules/@cmodjs/core/ui/elements.js'
-import { countsIn, goalTextIn } from '../actions.js'
+import { goalTextIn } from '../actions.js'
 import { senderOf } from '../items/item.js'
 import type { InboxState } from '../state.js'
+import { countsOf, tasksIn } from '../tasks.js'
 
 const widestTitle = 16
 
@@ -13,20 +14,17 @@ const gap = 2
 type Row = { readonly session: string; readonly title: string; readonly goal: string; readonly met: string; readonly status: string; readonly look: TextProps }
 
 function rowsOf(mod: Mod<InboxState>): Row[] {
-  const { goals, senders, goalTexts } = mod.state.memory
-  return [...new Set([...Object.keys(goalTexts), ...Object.keys(goals)])]
-    .filter((session) => senders[session]?.isRunning === true && (goalTextIn(mod, session) !== '' || goals[session] !== undefined))
-    .sort((a, b) => (goals[b]?.updatedAt ?? '').localeCompare(goals[a]?.updatedAt ?? ''))
+  const { senders, goalTexts } = mod.state.memory
+  return Object.keys(goalTexts)
+    .filter((session) => senders[session]?.isRunning === true && goalTextIn(mod, session) !== '')
     .map((session) => {
-      const filed = goals[session]
-      const { met, requirements, waitingOnYou } = countsIn(mod, session)
-      const isDone = requirements > 0 && met === requirements
+      const { done, tasks, waitingOnYou } = countsOf(tasksIn(mod, session))
       return {
         session,
-        title: senderOf({ session }, filed?.project ?? '', senders).title,
+        title: senderOf({ session }, '', senders).title,
         goal: goalTextIn(mod, session),
-        met: filed === undefined ? '' : `${met} of ${requirements}`,
-        status: filed === undefined ? '' : waitingOnYou > 0 ? `${waitingOnYou} waits on you` : isDone ? 'done' : '',
+        met: tasks === 0 ? '' : `${done} of ${tasks}`,
+        status: waitingOnYou > 0 ? `${waitingOnYou} waits on you` : tasks > 0 && done === tasks ? 'done' : '',
         look: waitingOnYou > 0 ? { color: 'claude' } : { color: 'success' },
       }
     })

@@ -14,5 +14,5 @@
     "jsx": "react-jsx",
     "types": ["bun"]
   },
-  "include": ["src", "tests", "build.ts", "../types"]
+  "include": ["src", "tests", "build.ts", "../.claude-plugin/types/claude-code"]
 }

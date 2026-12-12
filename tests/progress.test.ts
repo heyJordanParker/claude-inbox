@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineMod, ToolCall, ToolGroup, ToolResult, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod } from '../node_modules/@cmodjs/core/testing.js'
-import type { Block } from '../src/goals/progress.js'
+import type { Block } from '../src/progress.js'
 import { rereadMs } from '../src/items/store.js'
 import { inbox } from '../src/mod.js'
 

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { itemsIn } from '../src/actions.js'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -198,7 +199,7 @@ test('a filing whose Markdown rulebook refuses is not stored, and the agent gets
   const answer = await mod.callTool('ask_question', question)
 
   expect(answer).toEqual({ deny: `The ask_question tool failed: ${refused}` })
-  expect(mod.state.memory.items).toEqual([])
+  expect(itemsIn(mod)).toEqual([])
   expect(await mod.fakes.fs.exists?.(`${itemsFolder}/do-we-want-courses.md`)).toBe(false)
   expect(mod.calls.filter(({ call, args }) => call === 'process.run' && (args[0] as readonly string[])[0] === 'rulebook').map(({ args }) => [args[0], (args[1] as { readonly cwd?: string }).cwd])).toEqual([[['rulebook', 'check', '--stdin-file-path=@inbox/do-we-want-courses.md'], '/test/plugins/inbox']])
   expect(checked[0]).toContain('# Do we want courses?\n\nIt decides the schema — and the billing.\n')
@@ -216,7 +217,7 @@ test('a filing is stored when the rulebook command fails, and the answer says th
     'rulebook did not check this item, because rulebook check --stdin-file-path=@inbox/do-we-want-courses.md exited 2: rulebook: rulebook.config.ts could not load.',
     'rulebook did not check this item, because rulebook check --stdin-file-path=@inbox/do-we-want-courses.md did not run: rulebook: command not found',
   ])
-  for (const mod of [exited, missing]) expect(mod.state.memory.items.map((item: Item) => item.id)).toEqual(['do-we-want-courses'])
+  for (const mod of [exited, missing]) expect(itemsIn(mod).map((item: Item) => item.id)).toEqual(['do-we-want-courses'])
   expect(await exited.fakes.fs.exists?.(`${itemsFolder}/do-we-want-courses.md`)).toBe(true)
 })
 
@@ -227,7 +228,7 @@ test('a filing rulebook only warns about is stored, and the agent gets the warni
   const answer = await mod.callTool('ask_question', question)
 
   expect('result' in answer ? String(answer.result) : answer).toEndWith(`and shows it to the user. This session is subscribed, so the answer arrives here as a prompt. Give the user this link in your reply, which opens it in their Sidebar: [Do we want courses?](file://${itemsFolder}/do-we-want-courses.md)\n\n${warned}`)
-  expect(mod.state.memory.items.map((item: Item) => item.id)).toEqual(['do-we-want-courses'])
+  expect(itemsIn(mod).map((item: Item) => item.id)).toEqual(['do-we-want-courses'])
 })
 
 test('an agent files an idea that holds a fenced bash block with a # install line, and it reads back equal', async () => {
@@ -237,7 +238,7 @@ test('an agent files an idea that holds a fenced bash block with a # install lin
   const { kind: _, ...input } = filed
 
   const answered = await mod.callTool('propose', input)
-  const [item] = mod.state.memory.items
+  const [item] = itemsIn(mod)
 
   expect('result' in answered).toBe(true)
   expect(item === undefined ? undefined : parseItem(item.id, String(await mod.fakes.fs.read?.(`${itemsFolder}/${item.id}.md`)), [])).toEqual(item)

@@ -1,6 +1,6 @@
 import { readFile, realpath } from 'node:fs/promises'
 import { join, sep } from 'node:path'
-import type { InterfaceMethods, Provided } from '../../node_modules/@cmodjs/core/mod.js'
+import type { Provided } from '../../node_modules/@cmodjs/core/mod.js'
 import { answer, dropNote, markRead, markUnread, Moved, NotOffered, remove, setNote, snooze, type Given } from '../../src/items/answers.js'
 import { isUnheard } from '../../src/items/heard.js'
 import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
@@ -10,13 +10,11 @@ import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
 import style from '../build/style.txt' with { type: 'file' }
 import { boardOf, type Board } from './board.js'
-import { goalsReaderOf, type Change } from './goals.js'
 import { outboxOf, type Reply } from './outbox.js'
 
 export type { Board }
 
-export type Provide = (goals: InterfaceMethods<'inbox/Goals'>, board: Board) => Promise<{
-  readonly goals: Provided<'inbox/Goals'>
+export type Provide = (board: Board) => Promise<{
   readonly board: Provided<'cmod/Board'>
   readonly reply: (thread: string, reply: Reply) => Promise<unknown>
   readonly onDeviceChange: (listener: (device: string) => unknown) => void
@@ -144,7 +142,6 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   const repositories = new Map<string, Promise<string>>()
   const streams = new Set<ReadableStreamDefaultController<string>>()
   const reader = readerOf(store)
-  const goals = goalsReaderOf(store)
   let provided: Awaited<ReturnType<Provide>> | undefined
   let lastChanged: string | undefined
   let senders: Senders = {}
@@ -180,10 +177,6 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     if (isUnnamed([...items.values()], senders)) void learnSenders()
   }
 
-  const tellChanges = async (changes: Promise<readonly Change[]>): Promise<void> => {
-    for (const change of await changes) provided?.goals.tell('Change', change)
-  }
-
   const tellThreads = async (ids: readonly string[]): Promise<void> => {
     if (provided === undefined || ids.length === 0) return
     const all = [...items.values()]
@@ -198,8 +191,8 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
 
   const poll = async (): Promise<void> => {
     const text = (await store.disk.exists(store.changed)) ? await store.disk.read(store.changed) : ''
-    if (text === lastChanged) return tellChanges(goals.readProgress())
-    await Promise.all([reread(), tellChanges(goals.read())])
+    if (text === lastChanged) return
+    await reread()
     lastChanged = text
   }
 
@@ -336,23 +329,21 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   }, pollMs)
   const rereading = setInterval(() => {
     reread().catch((error: unknown) => console.error('inbox serve could not reread the store:', error))
-    void tellChanges(goals.read())
     void learnSenders()
   }, rereadMs)
   const outbox = await outboxOf({ path: `${store.folder}/outbox.json`, disk: store.disk, reply: (thread, given) => (provided === undefined ? Promise.reject(new Error('inbox serve is not connected to cmod serve, so it reaches no other computer.')) : provided.reply(thread, given)) })
   const board = boardOf({ store, items: () => [...items.values()], person: () => person, senders: () => senders, repositoryIn })
-  provide?.(goals.methods, board).then(
+  provide?.(board).then(
     (given) => {
       provided = given
       given.onDeviceChange((device) => outbox.deviceBack(device).catch((error: unknown) => console.error(`inbox serve could not resend the answers kept for ${device}:`, error)))
     },
-    (error: unknown) => console.error('inbox serve could not provide inbox/Goals and cmod/Board, so no other mod hears a goals change and the Board holds no inbox thread:', error),
+    (error: unknown) => console.error('inbox serve could not provide cmod/Board, so the Board holds no inbox thread:', error),
   )
 
   return {
     port: server.port ?? port,
     async stop() {
-      provided?.goals.remove()
       provided?.board.remove()
       clearInterval(polling)
       clearInterval(rereading)

@@ -16,10 +16,9 @@ export async function sessionSenders(): Promise<Senders> {
   return sendersOf(JSON.parse(stdout) as Parameters<typeof sendersOf>[0])
 }
 
-export const provideInterfaces: Provide = async (goals, board) => {
+export const provideInterfaces: Provide = async (board) => {
   const connection = await connect()
   return {
-    goals: provide('inbox/Goals', goals),
     board: provide('cmod/Board', board),
     reply: (thread, given) => connection.call('cmod/Board', 'reply', [person, thread, given]),
     onDeviceChange: (listener) => void connection.listen('cmod/Devices', 'Change', (payload) => listener((payload as { readonly device: string }).device)),

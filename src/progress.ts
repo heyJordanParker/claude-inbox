@@ -1,7 +1,13 @@
-import { Validator } from '../vendor/json-schema/index.js'
-import { isObject } from '../items/markdown.js'
-import { readFresh, type Stamps, type Store } from '../items/store.js'
-import { Invalid, validateSession } from './store.js'
+import { Validator } from './vendor/json-schema/index.js'
+import { isObject } from './items/markdown.js'
+import { readFresh, type Stamps, type Store } from './items/store.js'
+
+export class Invalid extends Error {}
+
+export function validateSession(session: string): string {
+  if (!/^[\w-]+$/.test(session)) throw new Invalid(`${JSON.stringify(session)} is not a session id, which holds only letters, digits, - and _.`)
+  return session
+}
 
 export type Block =
   | { readonly kind: 'bar'; readonly label: string; readonly done: number; readonly total: number }

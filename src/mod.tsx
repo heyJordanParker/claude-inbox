@@ -1,21 +1,20 @@
-import { board, defineMod, device, fs, http, messageOf, process, providers, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View } from '../node_modules/@cmodjs/core/mod.js'
+import { board, defineMod, device, fs, http, messageOf, process, providers, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View, type WidgetInit } from '../node_modules/@cmodjs/core/mod.js'
 import { program } from '../node_modules/@cmodjs/core/jobs/program.js'
 import { slashCommand } from '../node_modules/@cmodjs/core/jobs/slash-command.js'
 import { Box } from '../node_modules/@cmodjs/core/ui/elements.js'
-import { List, Paragraph } from '../node_modules/@cmodjs/core/ui/markdown.js'
-import { followProgress, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo } from './actions.js'
+import { followProgress, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo, itemsIn } from './actions.js'
 import { isWriting, markRead, setEditing, view } from './answers.js'
 import { afterNote, installGates, toastWaiting } from './gates.js'
 import { channel } from './items/board.js'
 import { current as contentOf, type Item } from './items/item.js'
 import { rereadMs, savedServer, serverPath, type Server } from './items/store.js'
-import { LinkedBlock } from './links.js'
-import { closeField } from './requirements.js'
+import { closeField } from './fields.js'
 import { fileView, showFile } from './views/file.js'
-import { goalView } from './views/goal.js'
 import { inboxView } from './views/inbox.js'
 import { tasksView } from './views/tasks.js'
 import { initialState, type InboxState } from './state.js'
+import { loadTasks, renewClaims, renewMs, taskChannel } from './tasks.js'
+import { timed } from './timed.js'
 import { inboxTools } from './tools.js'
 import { goalWidget } from './widgets/goal.js'
 import { sessionsWidget } from './widgets/sessions.js'
@@ -37,8 +36,7 @@ export const inbox = defineMod({
   state: initialState,
   hotkeys: {
     toggle: { title: 'Show or hide the inbox' },
-    goal: { title: "Show or hide the session's goal and your requirements" },
-    tasks: { title: "Show or hide the session's tasks and progress" },
+    tasks: { title: "Show or hide the session's goal, tasks, and progress" },
   },
 
   setup(mod) {
@@ -75,18 +73,16 @@ export const inbox = defineMod({
       await Promise.all([page.close(), ...(left === undefined ? [] : [markRead(current, left)])])
     }
     const filed = (current: Mod<InboxState>, id: string) => {
-      const item = current.state.memory.items.find((each) => each.id === id)
+      const item = itemsIn(current).find((each) => each.id === id)
       if (!isWriting(current) || item === undefined) return void show(current, id, false)
       current.toast.info(`"${titleOf(item)}" is in the inbox`, { action: { label: 'Open', onClick: () => show(current, id, true) } })
     }
     const linked = (current: Mod<InboxState>, id: string) => {
-      const item = current.state.memory.items.find((each) => each.id === id)
+      const item = itemsIn(current).find((each) => each.id === id)
       if (item === undefined) return current.toast.warning(`The inbox has no item ${id}`)
       return show(current, id, true)
     }
-    const goal = mod.views.add(goalView((key): Promise<void> => goal.focus(key)))
     const tasks = mod.views.add(tasksView(linked, (key): Promise<void> => tasks.focus(key)))
-    const openGoal = () => goal.open({ focus: true })
     const openTasks = () => tasks.open({ focus: true })
     const toggleView = async (current: Mod<InboxState>, shown: View, open: () => Promise<void>): Promise<void> => {
       if (!shown.isShown) return open()
@@ -94,33 +90,33 @@ export const inbox = defineMod({
       await shown.close()
     }
 
-    const reload = () => load(mod).then(() => toastWaiting(mod, linked))
+    const watched = (init: WidgetInit<InboxState>): WidgetInit<InboxState> => ({ ...init, render: timed(mod, `the ${init.title} widget`, init.render) })
+    const reload = timed(mod, 'reload', () => load(mod).then(() => toastWaiting(mod, linked)))
     const loaded = startDelivery(mod)
       .then(() => load(mod))
       .then(() => toastWaiting(mod, linked, true))
     fs.onChange({ path: store.changed }, reload)
     board.onEvent({ message: { channel } }, reload)
+    board.onEvent({ message: { channel: taskChannel } }, timed(mod, 'loadTasks', () => loadTasks(mod)))
+    mod.every(renewMs, timed(mod, 'renewClaims', () => renewClaims(mod)))
     void followProgress(mod)
     mod.every(rereadMs, reload)
     void providers('cmod/Sessions').then((each) => {
-      for (const watch of each) watch.onChange((change) => (sessionParts.has(change.part) ? learnSessions(mod) : undefined))
+      for (const watch of each) watch.onChange(timed(mod, 'learnSessions', (change: { readonly part: string }) => (sessionParts.has(change.part) ? learnSessions(mod) : undefined)))
     })
-    sessions.current.onSessionStart(() => Promise.all([afterNote(mod).then(() => loadAll(mod)).then(() => toastWaiting(mod, linked, true)), learnSessions(mod)]))
+    sessions.current.onSessionStart(timed(mod, 'onSessionStart', () => Promise.all([afterNote(mod).then(() => loadAll(mod)).then(() => toastWaiting(mod, linked, true)), learnSessions(mod)])))
     void learnSessions(mod)
     installGates(mod)
     for (const job of inboxTools(loaded, filed)) mod.use(job)
     const web = mod.use(program({ command: ['inbox', 'serve', '--data', mod.dataFolder], isService: true, isWebApp: true }))
 
-    mod.widgets.add(waitingWidget(open))
-    mod.widgets.add(goalWidget(openGoal))
-    mod.widgets.add(taskWidget(openTasks))
-    mod.widgets.add(sessionsWidget)
+    mod.widgets.add(watched(waitingWidget(open)))
+    mod.widgets.add(watched(goalWidget(openTasks)))
+    mod.widgets.add(watched(taskWidget(openTasks)))
+    mod.widgets.add(watched(sessionsWidget))
     mod.hotkeys.toggle.onPress(() => toggle(mod))
-    mod.hotkeys.goal.onPress(() => toggleView(mod, goal, openGoal))
     mod.hotkeys.tasks.onPress(() => toggleView(mod, tasks, openTasks))
     mod.use(slashCommand({ name: 'inbox', description: 'Show or hide the inbox: the proposals, options, questions, and reports agents bring you', immediate: true, reply: (_, current) => toggle(current) }))
-    mod.styles.add({ kind: Paragraph, render: (current, props) => <LinkedBlock props={props} items={store.items} onOpen={(id) => linked(current, id)} /> })
-    mod.styles.add({ kind: List, render: (current, props) => <LinkedBlock props={props} items={store.items} onOpen={(id) => linked(current, id)} /> })
     mod.styles.add({ kind: ToolCall, render: (_, props) => <UnlessProgress {...props} /> })
     mod.styles.add({ kind: ToolResult, render: (_, props) => <UnlessProgress {...props} /> })
     mod.styles.add({ kind: ToolGroup, render: (_, { calls, Default }) => (calls.some((call) => call.tool === progressTool) ? <Default isExpanded /> : <Default />) })

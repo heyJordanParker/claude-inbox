@@ -1,4 +1,5 @@
 import { afterEach, expect, jest, setSystemTime, test } from 'bun:test'
+import type { BoardThreadsQuery } from '../../node_modules/@cmodjs/core/mod.js'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { rename } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -7,9 +8,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import Markdown from 'react-markdown'
 import type { InterfaceMethods } from '../../node_modules/@cmodjs/core/mod.js'
-import { emptyGoals } from '../../src/goals/goal.js'
-import { setProgress } from '../../src/goals/progress.js'
-import { updateGoals, type Lock } from '../../src/goals/store.js'
+import { setProgress } from '../../src/progress.js'
 import { setNote } from '../../src/items/answers.js'
 import type { Content, Item, Person, PersonFiles, Senders } from '../../src/items/item.js'
 import { format, parsePerson } from '../../src/items/markdown.js'
@@ -18,7 +17,6 @@ import plugin from '../../.claude-plugin/plugin.json'
 import { buildApp, built } from '../build.ts'
 import { disk } from '../src/disk.js'
 import type { Listed } from '../src/app/api.js'
-import type { Change } from '../src/goals.js'
 import type { Reply } from '../src/outbox.js'
 import type { Board, Provide, Serving } from '../src/server.js'
 
@@ -155,50 +153,30 @@ async function programWith(environment: Record<string, string>) {
   return { port: address.slice(address.indexOf(':') + 1), ask, isRead }
 }
 
-function goalsProvider(reply: (thread: string, given: Reply) => Promise<unknown> = async () => undefined) {
+function boardProvider(reply: (thread: string, given: Reply) => Promise<unknown> = async () => undefined) {
   const deviceListeners: ((device: string) => unknown)[] = []
-  const told: (readonly [string, Change])[] = []
   const boardTold: (readonly [string, unknown])[] = []
-  const methods = Promise.withResolvers<InterfaceMethods<'inbox/Goals'>>()
   const board = Promise.withResolvers<Board>()
-  let heard = Promise.withResolvers<void>()
-  const provide: Provide = async (given, boardMethods) => {
-    methods.resolve(given)
+  const provide: Provide = async (boardMethods) => {
     board.resolve(boardMethods)
-    const tell = (event: string, change: Change): void => {
-      told.push([event, change])
-      heard.resolve()
-      heard = Promise.withResolvers<void>()
-    }
-    return { goals: { tell, ask: async () => [], remove: () => undefined }, board: { tell: (event: string, payload: unknown) => void boardTold.push([event, payload]), ask: async () => [], remove: () => undefined }, reply, onDeviceChange: (listener: (device: string) => unknown) => void deviceListeners.push(listener) }
+    return { board: { tell: (event: string, payload: unknown) => void boardTold.push([event, payload]), ask: async () => [], remove: () => undefined }, reply, onDeviceChange: (listener: (device: string) => unknown) => void deviceListeners.push(listener) }
   }
   const deviceChanged = async (device: string) => {
     for (const listener of deviceListeners) await listener(device)
   }
-  const toldUntil = async (count: number) => {
-    while (told.length < count) await heard.promise
-    return told
-  }
-  return { provide, methods: methods.promise, board: board.promise, toldUntil, boardTold, deviceChanged }
-}
-
-async function servedGoals(store: Store, served: Disk = disk) {
-  const provider = goalsProvider()
-  const serving = await serve({ store: storeIn(store.folder, served), port: 0, senders: async () => titles, repositoryOf: async (each) => `${each}/.git`, provide: provider.provide })
-  cleanups.push(() => serving.stop())
-  return { methods: await provider.methods, toldUntil: provider.toldUntil }
+  return { provide, board: board.promise, boardTold, deviceChanged }
 }
 
 test("an answer to a thread held on a computer that is offline shows as pending in the outbox, and reaches the thread exactly once when cmod/Devices says that device is back", async () => {
   const replies: { thread: string; given: Reply }[] = []
   let isOnline = false
-  const provider = goalsProvider(async (thread, given) => {
+  const provider = boardProvider(async (thread, given) => {
     if (!isOnline) throw new Error('devbox is offline, so it holds no thread 7f3a9c21-4.')
     if (!replies.some((each) => each.given.id === given.id)) replies.push({ thread, given })
   })
   const serving = await serve({ store: storeIn(folder(), disk), port: 0, senders: async () => titles, repositoryOf: async (each) => `${each}/.git`, provide: provider.provide })
   cleanups.push(() => serving.stop())
-  await provider.methods
+  await provider.board
   const at = `http://127.0.0.1:${serving.port}`
   const answer = { text: 'Yes', labels: { answer: 'comment' }, id: 'answer-1' }
 
@@ -720,83 +698,8 @@ test('inbox serve that cannot start ends its output with one line naming why, wh
   expect(stderr.trim().split('\n').at(-1)).toMatch(/^inbox serve could not start: EISDIR/)
 })
 
-const unlocked: Lock = { makeFolder: async () => undefined, take: async () => true, heldSince: async () => undefined, tokens: async () => [], remove: async () => true, wait: async () => undefined }
-
-test("inbox/Goals answers goals('s1') with the goals file and the progress written for s1, and sessions() lists s1", async () => {
-  const store = storeIn(folder(), disk)
-  const goals = await updateGoals(store, unlocked, 's1', () => ({ ...emptyGoals('s1', '/work'), requirements: [{ id: 'r1', capability: 'The person reads every goal', line: 'Show the goals', quotes: [] }] }), [])
-  const progress = await setProgress(store, rename, 's1', [{ kind: 'note', text: 'Tests run' }])
-
-  const { methods } = await servedGoals(store)
-
-  expect([await methods.goals('s1'), await methods.sessions()]).toEqual([{ goals, progress }, ['s1']])
-})
-
-test("a goals write tells Change with part 'goals' once goals() reads the new file, and a progress write tells part 'progress'", async () => {
-  const store = storeIn(folder(), disk)
-  const { methods, toldUntil } = await servedGoals(store)
-
-  const goals = await updateGoals(store, unlocked, 's1', () => emptyGoals('s1', '/work'), [])
-  const toldGoals = [...(await toldUntil(1))]
-  const read = await methods.goals('s1')
-  await setProgress(store, rename, 's1', [{ kind: 'note', text: 'Tests run' }])
-
-  expect(toldGoals).toEqual([['Change', { session: 's1', part: 'goals' }]])
-  expect(read.goals).toEqual(goals)
-  expect(await toldUntil(2)).toEqual([
-    ['Change', { session: 's1', part: 'goals' }],
-    ['Change', { session: 's1', part: 'progress' }],
-  ])
-})
-
-test("a progress write leaves no changed mark, and the next poll still tells Change with part 'progress'", async () => {
-  const store = storeIn(folder(), disk)
-  const { methods, toldUntil } = await servedGoals(store)
-
-  const progress = await setProgress(store, rename, 's1', [{ kind: 'note', text: 'Tests run' }])
-
-  expect(await toldUntil(1)).toEqual([['Change', { session: 's1', part: 'progress' }]])
-  expect([(await methods.goals('s1')).progress, statSync(store.changed, { throwIfNoEntry: false })]).toEqual([progress, undefined])
-})
-
-test('two sessions’ goals files written before one poll tell a Change for each, though changed names only the last', async () => {
-  const store = storeIn(folder(), disk)
-  let gate: Promise<void> = Promise.resolve()
-  const held: Disk = { ...disk, read: async (path) => (path === store.changed ? gate.then(() => disk.read(path)) : disk.read(path)) }
-  const { toldUntil } = await servedGoals(store, held)
-  const opened = Promise.withResolvers<void>()
-  gate = opened.promise
-
-  await updateGoals(store, unlocked, 's1', () => emptyGoals('s1', '/work'), [])
-  await updateGoals(store, unlocked, 's2', () => emptyGoals('s2', '/work'), [])
-  opened.resolve()
-
-  expect((await toldUntil(2)).map(([event, change]) => `${event} ${change.session} ${change.part}`).sort()).toEqual(['Change s1 goals', 'Change s2 goals'])
-})
-
-test('a goals folder that cannot be read still lets the server start, and inbox/Goals lists no session from it', async () => {
-  const data = folder()
-  writeFileSync(join(data, 'goals'), 'a file where the goals folder belongs')
-
-  const { methods } = await servedGoals(storeIn(data, disk))
-
-  expect(await methods.sessions()).toEqual([])
-})
-
-test('an item write tells no inbox/Goals Change, because inbox/Goals carries only goals and progress', async () => {
-  const provider = goalsProvider()
-  const { store, project, call } = await started({ provide: provider.provide })
-  const heard = await watched(call)
-
-  await createItem(store, 'Do we want courses?', (id) => itemOf({ kind: 'question', title: 'Do we want courses?', why: 'It decides the schema' }, project, id))
-  await heard('Do we want courses?')
-  await updateGoals(store, unlocked, 's1', () => emptyGoals('s1', '/work'), [])
-
-  expect(await provider.toldUntil(1)).toEqual([['Change', { session: 's1', part: 'goals' }]])
-})
-
 async function boardServed() {
-  const provider = goalsProvider()
+  const provider = boardProvider()
   const started_ = await started({ provide: provider.provide })
   return { ...started_, board: await provider.board, boardTold: provider.boardTold }
 }
@@ -805,7 +708,7 @@ const needsYou = { channel: 'inbox:', label: { status: 'open', kind: 'proposal|o
 
 const archived = { channel: 'inbox:', label: { status: 'answered|withdrawn|delivered' } }
 
-const titlesIn = async (board: Board, query: object) => (await board.threads(null, query)).threads.map((each) => each.message.text.match(/^# (.+)$/m)?.[1])
+const titlesIn = async (board: Board, query: BoardThreadsQuery) => (await board.threads(null, query)).threads.map((each) => each.message.text.match(/^# (.+)$/m)?.[1])
 
 test('board.threads with the Needs you query returns a filed proposal with its kind, status, project, and follows labels', async () => {
   const { board, project, item } = await boardServed()
@@ -871,7 +774,7 @@ test('inbox serve with no CMOD_MOD still answers GET / on 127.0.0.1 and provides
   await child.exited
 
   expect([address.startsWith('127.0.0.1:'), shell.status, await shell.text()]).toEqual([true, 200, readFileSync(join(built, 'shell.txt'), 'utf8')])
-  expect(await new Response(child.stderr).text()).not.toContain('inbox/Goals')
+  expect(await new Response(child.stderr).text()).not.toContain('cmod/Board')
 })
 
 test('the browser draws raw HTML in an idea as text, since react-markdown with no plugins does, so a filed <script>, onerror, or onclick never runs', () => {

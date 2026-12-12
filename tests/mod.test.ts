@@ -1,11 +1,11 @@
 import { expect, setSystemTime, test } from 'bun:test'
+import { itemsIn } from '../src/actions.js'
 import { AbovePrompt, SessionId, sessions, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod, type FakeSession } from '../node_modules/@cmodjs/core/testing.js'
 import type { Heard } from '../src/items/heard.js'
 import { cardStatusOf, deliveriesOf, isWithAgent, personOf, queue, senderOf, sendersOf, statusOf, unseenOf, type Author, type Content, type Item, type Person } from '../src/items/item.js'
 import { format, itemMarkdown, parsePerson, personMarkdown, revisionMarkdown } from '../src/items/markdown.js'
 import { revisedSince } from '../src/items/tree.js'
-import { idOfLink, itemLinks } from '../src/links.js'
 import { inbox } from '../src/mod.js'
 import { inView, type ViewId } from '../src/items/board.js'
 
@@ -83,21 +83,21 @@ function tested(options: { readonly sessions?: readonly FakeSession[]; readonly 
 
 type Tested = ReturnType<typeof tested>
 
-const shownId = (mod: Tested) => mod.state.memory.items.find((item) => item.id === mod.state.session.viewing)?.id
+const shownId = (mod: Tested) => itemsIn(mod).find((item) => item.id === mod.state.session.viewing)?.id
 
-const listed = (mod: Tested) => queue(mod.state.memory.items, mod.state.memory.person, mod.state.memory.senders, deliveriesOf(mod.state.memory.items))
+const listed = (mod: Tested) => queue(itemsIn(mod), mod.state.memory.person, mod.state.memory.senders, deliveriesOf(itemsIn(mod)))
 
 const personIn = (mod: Tested, item: Item): Person => personOf(mod.state.memory.person, item)
 
 const senderIn = (mod: Tested, item: Item, author: Author) => senderOf(author, item.project, mod.state.memory.senders)
 
 const personAt = (mod: Tested, index = 0): Person | undefined => {
-  const item = mod.state.memory.items[index]
+  const item = itemsIn(mod)[index]
   return item === undefined ? undefined : personIn(mod, item)
 }
 
 const statusAt = (mod: Tested, index = 0) => {
-  const item = mod.state.memory.items[index]
+  const item = itemsIn(mod)[index]
   return item === undefined ? undefined : statusOf(item, personIn(mod, item))
 }
 
@@ -141,7 +141,7 @@ const report = {
 async function filed(mod: Tested, tool: string, input: Record<string, unknown>): Promise<Item> {
   const answer = await mod.callTool(tool, input)
   if (!('result' in answer)) throw new Error(`The ${tool} call was denied: ${JSON.stringify(answer)}`)
-  const item = mod.state.memory.items.at(-1)
+  const item = itemsIn(mod).at(-1)
   if (item === undefined) throw new Error('Nothing was filed.')
   return item
 }
@@ -162,7 +162,7 @@ const contentOf = (item: Item | undefined): Content | undefined => item?.revisio
 test('a filed item opens on the page, and the agent gets its link', async () => {
   const mod = tested()
   const answer = await mod.callTool('propose', proposal)
-  const item = mod.state.memory.items[0]
+  const item = itemsIn(mod)[0]
 
   expect(mod.shown.view.id).toBe('inbox')
   expect(shownId(mod)).toBe(item?.id)
@@ -249,7 +249,7 @@ test('a drawing the code contradicts is refused for each reason, and nothing is 
   expect(denied).toContain('src/missing.ts')
   expect(denied).toContain('compile')
   expect(denied).toContain('old lines')
-  expect(mod.state.memory.items).toEqual([])
+  expect(itemsIn(mod)).toEqual([])
 })
 
 test('the format refuses a Solution with no ideas, a choice with one option, a long goal, and a report change without short evidence', async () => {
@@ -418,7 +418,7 @@ test('notes on several parts go out together as requested changes, each named by
   expect(sent).toContain('Solution 1: No default: "Name the precedent"')
   expect(sent).toContain('Problem 1: A full match still demands a default: "Say who writes the default"')
   expect(sent).toContain('Solution 1: No default › Diff: src/match.ts:2: "Keep the old name"')
-  const fresh = mod.state.memory.items[0]
+  const fresh = itemsIn(mod)[0]
   expect(fresh !== undefined && isWithAgent(fresh, personIn(mod, fresh))).toBe(true)
   expect(shownId(mod)).toBe(item.id)
 })
@@ -473,7 +473,7 @@ test('a comment written in the footer is a note on the whole item, pressing it e
   await mod.shown.view.press('approve')
   await tick()
 
-  expect(mod.shown.prompts.at(-1)).toBe([`Inbox: the user approved the proposal "Exhaustive match needs no default" (${item.id}), answer 1, with these notes:`, '- the whole item: "Ship it behind a flag first"', 'Apply them as you go.', `The user's words in this answer wait to be filed. Call mcp__inbox__file with prompt ${item.id}#1.`].join('\n'))
+  expect(mod.shown.prompts.at(-1)).toBe([`Inbox: the user approved the proposal "Exhaustive match needs no default" (${item.id}), answer 1, with these notes:`, '- the whole item: "Ship it behind a flag first"', 'Apply them as you go.'].join('\n'))
 })
 
 test('typed answer text goes when the page moves to another item or the answer is sent, and stays while a comment opens', async () => {
@@ -575,7 +575,7 @@ test('a revise that says exactly what the item already says is refused, and the 
   const deny = await refusal(mod, 'revise', { id: item.id, proposal })
 
   expect(deny).toBe(`The revise tool failed: ${item.id} already says exactly this as revision 1. Change what it says before you revise it.`)
-  expect(mod.state.memory.items[0]?.revisions).toHaveLength(1)
+  expect(itemsIn(mod)[0]?.revisions).toHaveLength(1)
 })
 
 test('a revise or withdraw on an item the browser answered before this session loaded the answer is refused, and the item file stays as it was', async () => {
@@ -599,7 +599,7 @@ test('a revision ends the wait on the agent', async () => {
   await mod.shown.view.press('request')
   await mod.callTool('revise', { id: item.id, proposal: { ...proposal, goal: 'Enums ship with no boilerplate' } })
 
-  const fresh = mod.state.memory.items[0]
+  const fresh = itemsIn(mod)[0]
   expect(fresh !== undefined && isWithAgent(fresh, personIn(mod, fresh))).toBe(false)
   expect(fresh !== undefined && unseenOf(fresh, personIn(mod, fresh))).toBe('changed')
 })
@@ -646,7 +646,7 @@ test('picking an option and answering a question each tell the agent which, a pl
   await mod.shown.view.input(`words:${commented.id}:`, 'Release it too')
   await mod.shown.view.press('done')
   await tick()
-  expect(mod.shown.prompts.at(-1)).toBe([`Inbox: the user marked the report "The inbox ships again" (${commented.id}), answer 1 done, with these notes:`, '- the whole item: "Release it too"', 'Apply them as you go.', `The user's words in this answer wait to be filed. Call mcp__inbox__file with prompt ${commented.id}#1.`].join('\n'))
+  expect(mod.shown.prompts.at(-1)).toBe([`Inbox: the user marked the report "The inbox ships again" (${commented.id}), answer 1 done, with these notes:`, '- the whole item: "Release it too"', 'Apply them as you go.'].join('\n'))
 })
 
 test('Next → marks the item read and opens the next one down the list, newest first, and it shows only while another item waits', async () => {
@@ -697,7 +697,7 @@ test('rejecting tells the agent what was rejected, with the notes when there are
   await note(mod, options, 'problem', 'Neither handles generics')
   await mod.shown.view.press('reject')
   await tick()
-  expect(mod.shown.prompts.at(-1)).toBe([`Inbox: the user rejected every option in "Pick how a match handles a missing case" (${options.id}), answer 1, with these notes:`, '- Problem: Defaults: "Neither handles generics"', 'Apply them as you go.', resubmit, `The user's words in this answer wait to be filed. Call mcp__inbox__file with prompt ${options.id}#1.`].join('\n'))
+  expect(mod.shown.prompts.at(-1)).toBe([`Inbox: the user rejected every option in "Pick how a match handles a missing case" (${options.id}), answer 1, with these notes:`, '- Problem: Defaults: "Neither handles generics"', 'Apply them as you go.', resubmit].join('\n'))
 
   const asked = await filed(mod, 'ask_question', { title: 'Do we want courses?', why: 'It decides the schema' })
   await mod.shown.view.press('reject')
@@ -726,8 +726,8 @@ test('an agent revises a rejected proposal, choice, and question, and each revis
   const rejected = [proposed, picking, asked].map(({ id }) => id)
   const statuses = () =>
     rejected.map((id) => {
-      const item = mod.state.memory.items.find((each) => each.id === id)
-      return item === undefined ? 'gone' : [statusOf(item, personIn(mod, item)), cardStatusOf(item, personIn(mod, item), mod.state.memory.senders, deliveriesOf(mod.state.memory.items))?.word, unseenOf(item, personIn(mod, item))]
+      const item = itemsIn(mod).find((each) => each.id === id)
+      return item === undefined ? 'gone' : [statusOf(item, personIn(mod, item)), cardStatusOf(item, personIn(mod, item), mod.state.memory.senders, deliveriesOf(itemsIn(mod)))?.word, unseenOf(item, personIn(mod, item))]
     })
   expect(statuses()).toEqual([
     ['answered', 'rejected', undefined],
@@ -786,7 +786,7 @@ test('an item is new until the page moves past it, an agent filing another never
   const first = await filed(mod, 'ask_question', { title: 'First question', why: 'It unlocks the first slice' })
   const second = await filed(mod, 'ask_question', { title: 'Second question', why: 'It unlocks the second slice' })
   const unseen = (id: string) => {
-    const item = mod.state.memory.items.find((each) => each.id === id)
+    const item = itemsIn(mod).find((each) => each.id === id)
     return item === undefined ? 'gone' : unseenOf(item, personIn(mod, item))
   }
   expect([unseen(first.id), unseen(second.id)]).toEqual(['new', 'new'])
@@ -1041,12 +1041,12 @@ async function writtenItem(mod: Tested, item: Item): Promise<void> {
 }
 
 const loaded = (mod: Tested, id: string): Item => {
-  const item = mod.state.memory.items.find((each) => each.id === id)
+  const item = itemsIn(mod).find((each) => each.id === id)
   if (item === undefined) throw new Error(`${id} is not loaded.`)
   return item
 }
 
-const viewed = (mod: Tested, view: ViewId) => inView(mod.state.memory.items, view, { session: here.session, repository: mod.state.memory.repositories[project] ?? project }, { person: mod.state.memory.person, deliveries: deliveriesOf(mod.state.memory.items), senders: mod.state.memory.senders, repositories: mod.state.memory.repositories })
+const viewed = (mod: Tested, view: ViewId) => inView(itemsIn(mod), view, { session: here.session, repository: mod.state.memory.repositories[project] ?? project }, { person: mod.state.memory.person, deliveries: deliveriesOf(itemsIn(mod)), senders: mod.state.memory.senders, repositories: mod.state.memory.repositories })
 
 const answerNumbers = (prompts: readonly string[]) => prompts.map((each) => /\(courses\), answer (\d+)/.exec(each)?.[1])
 
@@ -1059,7 +1059,7 @@ test('an answer another writer stores arrives once at a subscriber, and never at
   await tick()
   await tick()
 
-  expect(mod.shown.prompts).toEqual(['Inbox: the user answered "Do we want courses?" (courses), answer 1: "Yes"\nThe user\'s words in this answer wait to be filed. Call mcp__inbox__file with prompt courses#1.'])
+  expect(mod.shown.prompts).toEqual(['Inbox: the user answered "Do we want courses?" (courses), answer 1: "Yes"'])
   expect(mod.shown.sent).toEqual([])
 })
 
@@ -1239,14 +1239,14 @@ test('an item whose files were deleted drops out of memory and out of read', asy
   const listed = await mod.callTool('read', {})
 
   expect((JSON.parse('result' in listed ? String(listed.result) : '[]') as { id: string }[]).map((each) => each.id)).toEqual(['courses'])
-  expect(mod.state.memory.items.map((each) => each.id)).toEqual(['courses'])
+  expect(itemsIn(mod).map((each) => each.id)).toEqual(['courses'])
   expect(Object.keys(mod.state.memory.person)).toEqual(['courses'])
 })
 
 test('subscribe and unsubscribe change who hears an item, and revising subscribes the reviser', async () => {
   const mod = tested({ files: { ...stored(question([{ session: 'planner' }])) } })
   await mod.start()
-  const hearing = () => mod.state.memory.items[0]?.subscribers.map((each) => each.session)
+  const hearing = () => itemsIn(mod)[0]?.subscribers.map((each) => each.session)
 
   await mod.callTool('subscribe', { id: 'courses' })
   expect(hearing()).toEqual(['planner', 'test-session'])
@@ -1277,16 +1277,17 @@ test('a reread that finds nothing new writes no inbox state, so the hooks worker
   const tick = ticking(mod)
   await mod.start()
   await tick()
-  const { items, person, repositories, senders, goals, goalTexts } = mod.state.memory
+  const items = itemsIn(mod)
+  const { person, repositories, senders, tasks, goalTexts } = mod.state.memory
 
   await tick()
   await tick()
 
-  expect(mod.state.memory.items).toBe(items)
+  expect(itemsIn(mod)).toBe(items)
   expect(mod.state.memory.person).toBe(person)
   expect(mod.state.memory.repositories).toBe(repositories)
   expect(mod.state.memory.senders).toBe(senders)
-  expect(mod.state.memory.goals).toBe(goals)
+  expect(mod.state.memory.tasks).toBe(tasks)
   expect(mod.state.memory.goalTexts).toBe(goalTexts)
 })
 
@@ -1318,14 +1319,14 @@ test('a report cannot deliver an item the person rejected, one waiting on reques
   await written(mod, `${personFolder}/${rejected.id}.md`, answered({ kind: 'reject', at: '2026-11-01T00:00:00.000Z' }))
   await written(mod, `${personFolder}/${waiting.id}.md`, answered(requested('Say which courses', '2026-11-01T00:00:00.000Z')))
   await tick()
-  const count = mod.state.memory.items.length
+  const count = itemsIn(mod).length
 
   expect(await refusal(mod, 'report', { ...report, delivers: [rejected.id] })).toContain(`The user rejected ${rejected.id}, so this report cannot deliver it.`)
   expect(await refusal(mod, 'report', { ...report, delivers: [waiting.id] })).toContain(`The user is waiting on your changes to ${waiting.id}, so this report cannot deliver it.`)
   const unanswered = await filed(mod, 'ask_question', { title: 'Do we want lessons?', why: 'It decides the schema' })
   expect(await refusal(mod, 'report', { ...report, delivers: [unanswered.id] })).toContain(`The user has not answered ${unanswered.id} yet, so this report cannot deliver it.`)
   expect(await refusal(mod, 'report', { ...report, delivers: ['gone'] })).toContain('The inbox has nothing with the id gone.')
-  expect(mod.state.memory.items).toHaveLength(count + 1)
+  expect(itemsIn(mod)).toHaveLength(count + 1)
 })
 
 test('a delivered item names its report, and the report lists what it delivers, each one press away in the Sidebar', async () => {
@@ -1351,13 +1352,6 @@ test('a delivered item names its report, and the report lists what it delivers, 
   expect(shownId(mod)).toBe(shipped.id)
 })
 
-test('a link to an item in a reply names that item, and other links are left alone', () => {
-  const reply = `Read [the proposal](file://${itemsFolder}/courses.md) and [the docs](https://example.com).`
-
-  expect(itemLinks(reply, itemsFolder)).toEqual([`file://${itemsFolder}/courses.md`])
-  expect(idOfLink(`file://${itemsFolder}/courses.md`, itemsFolder)).toBe('courses')
-})
-
 test('an item another session wrote loads when the inbox starts, and an item file that does not read as an item is skipped, so read still answers', async () => {
   const mod = tested({
     files: {
@@ -1369,7 +1363,7 @@ test('an item another session wrote loads when the inbox starts, and an item fil
   await mod.type('/inbox')
   const listed = await mod.callTool('read', {})
 
-  expect(mod.state.memory.items.map((each) => each.id)).toEqual(['courses'])
+  expect(itemsIn(mod).map((each) => each.id)).toEqual(['courses'])
   expect(mod.shown.debug.filter((line) => line.includes('skipped items/')).map((line) => line.slice(line.indexOf('skipped')))).toEqual([
     'skipped items/half-written.md, which does not read as an inbox item: items/half-written.md has no front matter between two --- lines.',
     "skipped items/no-revisions.md, which does not read as an inbox item: items/no-revisions.md's front matter has no valid by: undefined",
@@ -1593,7 +1587,7 @@ test('after /clear and after /resume, memory, the page, and read still hold ever
     await mod.shown.view.select('view', 'archive')
     const archived = (await mod.shown.view.lines()).join('\n')
 
-    expect(mod.state.memory.items.map((each) => each.id).sort()).toEqual(open)
+    expect(itemsIn(mod).map((each) => each.id).sort()).toEqual(open)
     expect((JSON.parse('result' in listed ? String(listed.result) : '[]') as { id: string }[]).map((each) => each.id).sort()).toEqual(open)
     expect([lines.includes(proposal.title), archived.includes('Do we want courses?')]).toEqual([true, true])
   }
