@@ -211,6 +211,7 @@ function deliverable(mod: Mod<InboxState>, ids: readonly string[]): Item[] {
     const person = personIn(mod, item)
     if (closingOf(item, person)?.kind === 'reject') throw new Error(`The user rejected ${id}, so this report cannot deliver it. Revise ${id} if the work answers the rejection, or leave it out of delivers.`)
     if (isWithAgent(item, person)) throw new Error(`The user is waiting on your changes to ${id}, so this report cannot deliver it. Revise ${id} with the changes, or leave it out of delivers.`)
+    if (item.kind !== 'report' && closingOf(item, person) === undefined) throw new Error(`The user has not answered ${id} yet, so this report cannot deliver it. Leave it out of delivers, and the user's answer reaches you.`)
     return item
   })
 }
