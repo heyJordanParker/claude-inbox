@@ -221,13 +221,14 @@ test('a filing is stored when the rulebook command fails, and the answer says th
   expect(await exited.fakes.fs.exists?.(`${itemsFolder}/do-we-want-courses.md`)).toBe(true)
 })
 
-test('a filing rulebook only warns about is stored, and the agent gets the warning word for word', async () => {
+test('a filing rulebook only warns about is stored, and the agent gets the warning word for word and a link to the item in the browser inbox', async () => {
   const warned = 'Question checked with 1 warning.\n\n  5  warning  global/plain-words  "leverage" has a plain word: use.\n     > It decides the schema and the billing.'
   const mod = tested(async () => run({ stdout: `${warned}\n` }))
+  await mod.fakes.fs.write?.(`${itemsFolder}/../server.json`, '{ "port": 4800 }\n')
 
   const answer = await mod.callTool('ask_question', question)
 
-  expect('result' in answer ? String(answer.result) : answer).toEndWith(`and shows it to the user. This session is subscribed, so the answer arrives here as a prompt. Give the user this link in your reply, which opens it in their Sidebar: [Do we want courses?](file://${itemsFolder}/do-we-want-courses.md)\n\n${warned}`)
+  expect('result' in answer ? String(answer.result) : answer).toEndWith(`and shows it to the user. This session is subscribed, so the answer arrives here as a prompt. Give the user this link in your reply, which opens it in their browser inbox: [Do we want courses?](http://127.0.0.1:4800/items/do-we-want-courses)\n\n${warned}`)
   expect(itemsIn(mod).map((item: Item) => item.id)).toEqual(['do-we-want-courses'])
 })
 

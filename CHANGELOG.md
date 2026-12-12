@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.1] - 2026-12-12
+
+### Fixed
+
+- Clicking an item's link in an agent's reply opens the item in the browser inbox again, instead of its Markdown file. The link goes to the inbox server, so no reply style runs in Claude Code's hooks worker.
+
 ## [0.10.0] - 2026-12-12
 
 ### Changed

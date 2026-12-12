@@ -6,7 +6,7 @@ import { setProgress, type Rename } from './progress.js'
 import { parseTemplate, templatePaths, type TemplateTask } from './templates.js'
 import { byNewest, closingOf, current, deliveriesOf, isRunning, isUnnamed, isWithAgent, kinds, revisionNumber, revisionOf, statusOf, type Deliveries, type Item, type Kind } from './items/item.js'
 import { format } from './items/markdown.js'
-import { itemPath, type Check } from './items/store.js'
+import { itemPath, savedServer, type Check } from './items/store.js'
 import { schemas } from './schemas.js'
 import type { InboxState } from './state.js'
 import { changed, countsOf, dropClaim, fieldsOf, holderOf, keepClaim, leaseSeconds, loadTasks, stateOf, taskChannel, taskIn, tasksIn, waitsOnOf } from './tasks.js'
@@ -19,12 +19,18 @@ type InboxTool = <Schema extends object>(name: string, description: string, sche
 
 const untyped = (schema: object) => schema as { readonly type: 'object' }
 
-function linkOf(mod: Mod<InboxState>, item: Item): string {
-  return `[${current(item).title}](file://${itemPath(storeOf(mod), item.id)})`
+async function inboxUrl(mod: Mod<InboxState>): Promise<string | undefined> {
+  const server = await savedServer(storeOf(mod))
+  return server === undefined ? undefined : `http://127.0.0.1:${server.port}`
 }
 
-function linkLine(mod: Mod<InboxState>, item: Item): string {
-  return `Give the user this link in your reply, which opens it in their Sidebar: ${linkOf(mod, item)}`
+function linkOf(mod: Mod<InboxState>, base: string | undefined, item: Item): string {
+  const target = base === undefined ? `file://${itemPath(storeOf(mod), item.id)}` : `${base}/items/${encodeURIComponent(item.id)}`
+  return `[${current(item).title}](${target})`
+}
+
+async function linkLine(mod: Mod<InboxState>, item: Item): Promise<string> {
+  return `Give the user this link in your reply, which opens it in their browser inbox: ${linkOf(mod, await inboxUrl(mod), item)}`
 }
 
 const rulebookMs = 20_000
@@ -90,7 +96,7 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
     )
     shown(mod, item.id)
     const finished = delivered.length === 0 ? '' : ` It delivers ${delivered.map((each) => each.id).join(', ')}, which leave the user's list with it.`
-    return withTold(`The inbox holds the ${item.kind} "${declared.title}" as ${item.id}, and shows it to the user.${finished} This session is subscribed, so the answer arrives here as a prompt. ${linkLine(mod, item)}`, told)
+    return withTold(`The inbox holds the ${item.kind} "${declared.title}" as ${item.id}, and shows it to the user.${finished} This session is subscribed, so the answer arrives here as a prompt. ${await linkLine(mod, item)}`, told)
   }
 
   return [
@@ -144,7 +150,7 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
           rulebookCheck(mod, told),
         )
         shown(mod, revised.id)
-        return withTold(`Revised ${revised.id} to revision ${revisionNumber(revisionOf(revised))}, and the inbox shows it to the user. ${linkLine(mod, revised)}`, told)
+        return withTold(`Revised ${revised.id} to revision ${revisionNumber(revisionOf(revised))}, and the inbox shows it to the user. ${await linkLine(mod, revised)}`, told)
       },
     ),
     inboxTool('withdraw', 'Take an item out of the inbox because it no longer needs an answer.', schemas.withdraw, async (input, mod) => {
@@ -179,15 +185,16 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
         return sessionSummary(mod, shown)
       }
       const deliveries = deliveriesOf(itemsIn(mod))
+      const base = await inboxUrl(mod)
       if (id === undefined)
         return itemsIn(mod)
           .filter((item) => statusOf(item, personIn(mod, item)) === 'open' && deliveries[item.id] === undefined)
           .sort(byNewest)
-          .map((item) => summaryOf(mod, item, deliveries))
+          .map((item) => summaryOf(mod, base, item, deliveries))
       const item = find(mod, id)
       const closings = [...personIn(mod, item).answers, ...(item.withdrawal === undefined ? [] : [item.withdrawal])].sort((a, b) => a.at.localeCompare(b.at))
       const answers = closings.map((closing) => ({ ...numbered(closing), ...('corrections' in closing && closing.corrections !== undefined ? { corrections: closing.corrections.map(numbered) } : {}) }))
-      return { ...summaryOf(mod, item, deliveries), revision: revisionNumber(revisionOf(item)), content: current(item), answers }
+      return { ...summaryOf(mod, base, item, deliveries), revision: revisionNumber(revisionOf(item)), content: current(item), answers }
     }),
     ...goalsTools(inboxTool),
     inboxTool(
@@ -219,7 +226,7 @@ function numbered<Each extends { readonly revision: number }>(each: Each): Each 
   return { ...each, revision: revisionNumber(each.revision) }
 }
 
-function summaryOf(mod: Mod<InboxState>, item: Item, deliveries: Deliveries) {
+function summaryOf(mod: Mod<InboxState>, base: string | undefined, item: Item, deliveries: Deliveries) {
   const deliveredBy = deliveries[item.id]?.id
   return {
     id: item.id,
@@ -231,7 +238,7 @@ function summaryOf(mod: Mod<InboxState>, item: Item, deliveries: Deliveries) {
     project: item.project,
     origin: senderIn(mod, item, item.origin).title,
     subscribers: item.subscribers.map((each) => senderIn(mod, item, each).title),
-    link: linkOf(mod, item),
+    link: linkOf(mod, base, item),
   }
 }
 
