@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.7] - 2026-12-12
+
+### Fixed
+
+- A reply with two item links draws. In 0.10.6 Claude Code refused the whole reply.
+
 ## [0.10.6] - 2026-12-12
 
 ### Fixed
