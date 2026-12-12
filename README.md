@@ -29,7 +29,7 @@ Each item is `~/.local/share/cmod/data/inbox/items/<id>.md`, which any editor op
 
 ## What you see
 
-An item opens in the Sidebar as soon as an agent files it. The agent's reply links to its file. `/inbox` or the count above the prompt opens the Inbox page, and `/inbox` hides it again. The inbox binds no key. Its "Show or hide the inbox" hotkey starts unbound, and you pick its key in Settings, under inbox, Hotkeys, or with `cmod hotkeys set inbox toggle <combo>`.
+An item opens in the Sidebar as soon as an agent files it. The agent's reply links to it, and clicking the link opens it in the browser inbox. `/inbox` or the count above the prompt opens the Inbox page, and `/inbox` hides it again. The inbox binds no key. Its "Show or hide the inbox" hotkey starts unbound, and you pick its key in Settings, under inbox, Hotkeys, or with `cmod hotkeys set inbox toggle <combo>`.
 
 The Inbox page opens on the list, one row per item, newest first, as a mail inbox does:
 
