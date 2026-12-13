@@ -1,4 +1,4 @@
-import { board, defineMod, device, fs, http, messageOf, process, providers, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View, type WidgetInit, type BoardMessage } from '../node_modules/@cmodjs/core/mod.js'
+import { board, defineMod, device, fs, http, messageOf, process, providers, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View, type WidgetInit, type BoardEvent } from '../node_modules/@cmodjs/core/mod.js'
 import { program } from '../node_modules/@cmodjs/core/jobs/program.js'
 import { slashCommand } from '../node_modules/@cmodjs/core/jobs/slash-command.js'
 import { Box } from '../node_modules/@cmodjs/core/ui/elements.js'
@@ -99,7 +99,7 @@ export const inbox = defineMod({
       .then(() => toastWaiting(mod, linked, true))
     fs.onChange({ path: store.changed }, reload)
     board.onEvent({ message: { channel } }, reload)
-    board.onEvent({ message: { channel: taskChannel } }, timed(mod, 'heard a task', (event: { readonly message?: BoardMessage }) => heard(mod, event.message)))
+    board.onEvent({ message: { channel: taskChannel } }, timed(mod, 'heard a task', (event: BoardEvent) => heard(mod, event)))
     mod.every(renewMs, timed(mod, 'renewClaims', () => renewClaims(mod)))
     void followProgress(mod)
     mod.every(rereadMs, reload)

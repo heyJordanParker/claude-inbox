@@ -9,7 +9,7 @@ import { format } from './items/markdown.js'
 import { itemPath, savedServer, type Check } from './items/store.js'
 import { schemas } from './schemas.js'
 import type { InboxState } from './state.js'
-import { changed, countsOf, dropClaim, fieldsOf, holderOf, keepClaim, leaseSeconds, knownTasks, loadTasks, stateOf, taskChannel, taskIn, tasksIn, waitsOnOf } from './tasks.js'
+import { changed, countsOf, dropClaim, fieldsOf, holderOf, keepClaim, leaseSeconds, knownTasks, stateOf, taskChannel, taskIn, tasksIn, waitsOnOf } from './tasks.js'
 
 type Input = Record<string, unknown>
 
@@ -343,7 +343,6 @@ function goalsTools(inboxTool: InboxTool): Job<Tool, InboxState>[] {
       await checkWords(mod, told, input.evidence)
       changed(mod, await board.tasks.complete(claim, input.evidence.join('\n')))
       dropClaim(mod, task.id)
-      if (tasksIn(mod).some((each) => fieldsOf(each).needs.includes(task.id))) await loadTasks(mod)
       return withTold(`Finished ${task.id}: ${task.text}. ${standing(mod)}`, told)
     }),
     inboxTool('wait', "Make a task wait on an open inbox item while you need the user's answer. A task that waits on you lets your turn end, and is planned again once the user answers, so take it again with start. Wait on the item you filed to ask, never in the chat.", schemas.wait, async (input, mod) => {

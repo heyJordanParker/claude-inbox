@@ -20,8 +20,13 @@ export function fakeBoard(now: () => number = Date.now) {
     if (message.task.state !== 'claimed' || message.task.epoch !== proof.epoch) throw new Error(`#${message.id} isn't claimed by you`)
   }
   const claimOf = (message: BoardMessage & { task: Task }) => ({ task: view(message), epoch: message.task.epoch, token: `token-${message.task.epoch}`, until: message.task.claim?.until ?? '' })
+  const woken: (BoardMessage & { task: Task })[] = []
   const wakeDependents = () => {
-    for (const each of messages.values()) if (each.task.state === 'waiting') each.task.state = settled(each.task)
+    for (const each of messages.values())
+      if (each.task.state === 'waiting' && settled(each.task) === 'ready') {
+        each.task.state = 'ready'
+        woken.push(each)
+      }
   }
   const methods: Partial<InterfaceMethods<'cmod/Board'>> = {
     tasksCreate: (as, target, input) => {
@@ -101,8 +106,8 @@ export function fakeBoard(now: () => number = Date.now) {
         const answer = await method(...args)
         const id = typeof args[1] === 'string' && messages.has(args[1]) ? args[1] : `t${next}`
         const message = messages.get(id)
-        if (message !== undefined) message.revision += 1
-        if (message !== undefined) await emit({ cursor: String(next), type: `task.${name}`, createdAt: new Date(now()).toISOString(), payload: {}, message: view(message), actor: { id: 'person', kind: 'person', handle: 'person', name: 'person', avatar: null } })
+        if (message !== undefined) await emit({ cursor: String(next), type: name === 'label' ? 'message.labeled' : `task.${name}`, createdAt: new Date(now()).toISOString(), payload: {}, message: view(message), actor: { id: 'person', kind: 'person', handle: 'person', name: 'person', avatar: null } })
+        if (name === 'tasksComplete') for (const each of woken.splice(0)) await emit({ cursor: String(next), type: 'task.ready', createdAt: new Date(now()).toISOString(), payload: {}, message: view(each), actor: { id: 'person', kind: 'person', handle: 'person', name: 'person', avatar: null } })
         return answer
       },
     })

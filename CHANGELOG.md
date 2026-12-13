@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.10] - 2026-12-13
+
+### Fixed
+
+- Finishing a task no longer lists every task again. The next task shows as planned from the Board's own event.
+
 ## [0.10.9] - 2026-12-13
 
 ### Fixed
