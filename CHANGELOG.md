@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.17] - 2026-12-14
+
+### Fixed
+
+- An item filed in a worktree stays in its repository's project after you delete the worktree, and the browser inbox no longer runs git in folders that are gone each time it starts.
+
 ## [0.10.16] - 2026-12-14
 
 ### Fixed
