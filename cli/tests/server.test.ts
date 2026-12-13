@@ -821,3 +821,45 @@ test('the inbox room keeps an item unread, snoozes it, and removes it in the per
   expect([unread.lastRead, snoozed.snoozedUntil, woken.snoozedUntil, typeof removed.removedAt]).toEqual([-1, '2026-12-12T09:00:00.000Z', undefined, 'string'])
   expect(personFile(store, item.id)).toEqual(removed)
 })
+
+async function startedOn(saved: Readonly<Record<string, string>>, projects: readonly string[], answers: Readonly<Record<string, string>>) {
+  const store = storeIn(join(folder(), 'data'), disk)
+  for (const [index, project] of projects.entries()) await createItem(store, `${proposal.title} ${index}`, (id) => itemOf(proposal, project, id))
+  writeFileSync(repositoriesPath(store), `${JSON.stringify(saved)}\n`)
+  const asked: string[] = []
+  const serving = await serve({ store, port: 0, senders: async () => titles, repositoryOf: async (each) => (asked.push(each), answers[each] ?? each) })
+  cleanups.push(() => serving.stop())
+  const [, listed] = await firstFrame(await fetch(`http://127.0.0.1:${serving.port}/api/events`))
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  return { asked, listed, written: JSON.parse(readFileSync(repositoriesPath(store), 'utf8')) as Record<string, string> }
+}
+
+test('a project whose folder is gone keeps the repository saved before, and inbox serve runs no git for it', async () => {
+  const gone = join(folder(), 'worktrees', 'deleted')
+
+  const { asked, listed, written } = await startedOn({ [gone]: '/repo/.git' }, [gone], {})
+
+  expect(asked).toEqual([])
+  expect(listed.repositories[gone]).toBe('/repo/.git')
+  expect(written[gone]).toBe('/repo/.git')
+})
+
+test('a gone folder that git never named saves no answer and runs no git, and an error saved before is dropped', async () => {
+  const gone = join(folder(), 'scratch')
+  const neverNamed = join(folder(), 'clone')
+
+  const { asked, listed, written } = await startedOn({ [gone]: gone }, [gone, neverNamed], {})
+
+  expect(asked).toEqual([])
+  expect([listed.repositories[gone], listed.repositories[neverNamed]]).toEqual([gone, neverNamed])
+  expect(written).toEqual({})
+})
+
+test('an existing folder is asked again at start, and its new answer replaces the saved one', async () => {
+  const live = folder()
+
+  const { asked, written } = await startedOn({ [live]: '/old/.git' }, [live], { [live]: '/new/.git' })
+
+  expect(asked).toEqual([live])
+  expect(written[live]).toBe('/new/.git')
+})
