@@ -20,6 +20,7 @@ export function fakeBoard(now: () => number = Date.now) {
     if (message.task.state !== 'claimed' || message.task.epoch !== proof.epoch) throw new Error(`#${message.id} isn't claimed by you`)
   }
   const claimOf = (message: BoardMessage & { task: Task }) => ({ task: view(message), epoch: message.task.epoch, token: `token-${message.task.epoch}`, until: message.task.claim?.until ?? '' })
+  const listed = { count: 0 }
   const woken: (BoardMessage & { task: Task })[] = []
   const wakeDependents = () => {
     for (const each of messages.values())
@@ -40,6 +41,7 @@ export function fakeBoard(now: () => number = Date.now) {
       return { task: view(message) }
     },
     tasksList: (_as, query) => {
+      listed.count += 1
       const wanted = (query?.label ?? {}) as Record<string, string>
       const tasks = [...messages.values()].filter((each) => (query?.channel === undefined || each.channel === query.channel) && Object.entries(wanted).every(([key, value]) => each.labels[key] === value))
       return { tasks: tasks.map(view), cursor: null }
@@ -113,5 +115,5 @@ export function fakeBoard(now: () => number = Date.now) {
     })
   }
   const connect = (to: (event: BoardEvent) => unknown) => void (emit = to)
-  return { methods, messages, connect, provider: { name: 'cmod/Board' as const, mod: 'cmod', program: 'cmod', methods } }
+  return { methods, messages, connect, listed, provider: { name: 'cmod/Board' as const, mod: 'cmod', program: 'cmod', methods } }
 }

@@ -323,15 +323,10 @@ test('finishing a task plans the task that waits after it, from the Board event 
   const mod = tested()
   await called(mod, 'plan', { tasks: [{ title: 'Draw the bar' }, { title: 'Color the bar', after: 'Draw the bar' }] })
   await called(mod, 'start', { task: 't1' })
-  const list = mod.board.methods.tasksList
-  let lists = 0
-  mod.board.methods.tasksList = (...args) => {
-    lists += 1
-    return list!(...args)
-  }
+  const lists = mod.board.listed.count
   await called(mod, 'finish', { task: 't1', evidence: ['drew it'] })
   await mod.settle()
 
   expect((await read(mod)).tasks.map((task) => task.state)).toEqual(['done', 'planned'])
-  expect(lists).toBe(0)
+  expect(mod.board.listed.count).toBe(lists)
 })
