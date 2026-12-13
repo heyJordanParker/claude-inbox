@@ -294,13 +294,14 @@ test("the stream's first frame lists every item, every person file, the reposito
   await setNote(store, item, '', 0, 'Looks right', { base: 0, from: 'browser' })
   await heard('Looks right')
 
-  const [name, listed] = await firstFrame(await call('/api/events?project=/elsewhere'))
+  const elsewhere = folder()
+  const [name, listed] = await firstFrame(await call(`/api/events?project=${elsewhere}`))
   const shell = await (await call('/')).text()
 
   expect(name).toBe('listed')
   expect(listed.items.map((each) => each.id)).toEqual([item.id])
   expect(listed.person[item.id]?.notes.map((note) => note.words)).toEqual(['Looks right'])
-  expect(listed.repositories).toEqual({ [project]: `${project}/.git`, '/elsewhere': '/elsewhere/.git' })
+  expect(listed.repositories).toEqual({ [project]: `${project}/.git`, [elsewhere]: `${elsewhere}/.git` })
   expect(listed.build).toMatch(/^[0-9a-f]{64}$/)
   expect(shell).toContain(`<meta name="inbox-build" content="${listed.build}" />`)
 })

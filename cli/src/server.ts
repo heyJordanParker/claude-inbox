@@ -6,7 +6,7 @@ import { answer, dropNote, markRead, markUnread, Moved, NotOffered, remove, setN
 import { isUnheard } from '../../src/items/heard.js'
 import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
 import { deliveriesOf, isUnnamed, personOf, sendersFor, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
-import { itemOf, itemPath, readerOf, repositoriesPath, type Changed, type Store } from '../../src/items/store.js'
+import { itemOf, itemPath, readerOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
 import style from '../build/style.txt' with { type: 'file' }
@@ -203,18 +203,24 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     lastChanged = text
   }
 
+  const saved = await savedRepositories(store)
+
   const repositoryIn = (project: string): Promise<string> => {
     const known = repositories.get(project)
     if (known !== undefined) return known
-    const learned = repositoryOf(project)
+    const learned = store.disk.exists(project).then((isThere) => (isThere ? repositoryOf(project) : (saved[project] ?? project)))
     repositories.set(project, learned)
     return learned
   }
 
+  const isAnswer = async (project: string, repository: string): Promise<boolean> => repository !== project || (await store.disk.exists(project))
+
   let savedText = ''
   const saveRepositories = async (): Promise<void> => {
     const projects = [...new Set([...items.values()].map((item) => item.project))].sort()
-    const text = `${JSON.stringify(Object.fromEntries(await Promise.all(projects.map(async (project) => [project, await repositoryIn(project)] as const))))}\n`
+    const answered = await Promise.all(projects.map(async (project) => [project, await repositoryIn(project)] as const))
+    const kept = await Promise.all(answered.map(async ([project, repository]) => ((await isAnswer(project, repository)) ? [[project, repository] as const] : [])))
+    const text = `${JSON.stringify(Object.fromEntries(kept.flat()))}\n`
     if (text === savedText) return
     await store.disk.write(repositoriesPath(store), text)
     savedText = text
