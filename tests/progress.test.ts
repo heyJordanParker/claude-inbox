@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { defineMod, ToolCall, ToolGroup, ToolResult, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod } from '../node_modules/@cmodjs/core/testing.js'
 import type { Block } from '../src/progress.js'
-import { rereadMs } from '../src/items/store.js'
 import { inbox } from '../src/mod.js'
 
 const dataFolder = '/test/home/.local/share/cmod/data/inbox'
@@ -40,7 +39,7 @@ function tested(files: Readonly<Record<string, string>> = {}) {
   }
   mod.fakes.process.spawn = serving
   mod.fakes.clock.every = (ms, tick) => {
-    if (ms !== rereadMs) fileTicks.push(tick)
+    fileTicks.push(tick)
     return { cancel: () => undefined }
   }
   const fileTicked = async (times: number) => {

@@ -30,10 +30,12 @@ function setItems(mod: Mod<InboxState>, items: readonly Item[]): void {
 export function remember(mod: Mod<InboxState>, items: readonly Item[]): void {
   if (items.length === 0) return
   const newest = new Map(itemsIn(mod).map((item) => [item.id, item]))
-  for (const item of items) {
+  const fresh = items.filter((item) => {
     const known = newest.get(item.id)
-    if (known === undefined || known.updatedAt <= item.updatedAt) newest.set(item.id, item)
-  }
+    return known === undefined || (known.updatedAt <= item.updatedAt && JSON.stringify(known) !== JSON.stringify(item))
+  })
+  if (fresh.length === 0) return
+  for (const item of fresh) newest.set(item.id, item)
   setItems(mod, [...newest.values()])
   count(mod)
 }
@@ -143,7 +145,9 @@ function readerIn(mod: Mod<InboxState>): Reader {
 async function remembered(mod: Mod<InboxState>, fresh: Reread): Promise<void> {
   remember(mod, fresh.items)
   if (fresh.gone.items.length > 0) setItems(mod, itemsIn(mod).filter((item) => !fresh.gone.items.includes(item.id)))
-  if (Object.keys(fresh.person).length > 0 || fresh.gone.person.length > 0) mod.state.memory.person = Object.fromEntries(Object.entries({ ...mod.state.memory.person, ...fresh.person }).filter(([id]) => !fresh.gone.person.includes(id)))
+  const known = mod.state.memory.person
+  const changedPerson = Object.entries(fresh.person).filter(([id, each]) => JSON.stringify(known[id]) !== JSON.stringify(each))
+  if (changedPerson.length > 0 || fresh.gone.person.length > 0) mod.state.memory.person = Object.fromEntries(Object.entries({ ...mod.state.memory.person, ...fresh.person }).filter(([id]) => !fresh.gone.person.includes(id)))
   count(mod)
   await learnRepositories(mod)
   if (isUnnamed(itemsIn(mod), mod.state.memory.senders)) void learnSessions(mod)
