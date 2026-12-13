@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.11] - 2026-12-13
+
+### Fixed
+
+- An idle Claude Code session no longer redraws every row of the conversation when the inbox's state changes, so it uses less of the computer while it waits.
+
 ## [0.10.10] - 2026-12-13
 
 ### Fixed
