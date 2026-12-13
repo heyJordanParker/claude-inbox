@@ -98,69 +98,15 @@ export function sender({ title, color: named }: Sender): JSX.Element {
   )
 }
 
-const listLine = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
-
-type Segment = { readonly isList: boolean; readonly lines: string[]; readonly isSpaced: boolean }
-
-function segmentsOf(text: string): Segment[] {
-  if (text.includes('```')) return [{ isList: false, lines: [text], isSpaced: false }]
-  const segments: Segment[] = []
-  let isAfterBlank = false
-  for (const line of text.split('\n')) {
-    if (line.trim() === '') {
-      isAfterBlank = true
-      continue
-    }
-    const last = segments.at(-1)
-    const isList = listLine.test(line) || (last?.isList === true && !isAfterBlank && /^\s/.test(line))
-    if (last !== undefined && last.isList === isList && !isAfterBlank) last.lines.push(line)
-    else segments.push({ isList, lines: [line], isSpaced: isAfterBlank && last !== undefined })
-    isAfterBlank = false
-  }
-  return segments
-}
-
-type ListItem = { readonly depth: number; readonly marker: string; readonly text: string }
-
-function listItems(lines: readonly string[]): ListItem[] {
-  const items: { depth: number; marker: string; lines: string[] }[] = []
-  const indents: number[] = []
-  for (const line of lines) {
-    const match = listLine.exec(line)
-    if (match === null) {
-      items.at(-1)?.lines.push(line.trim())
-      continue
-    }
-    const [, space = '', marker = '', text = ''] = match
-    while (indents.length > 0 && (indents.at(-1) ?? 0) > space.length) indents.pop()
-    if (indents.at(-1) !== space.length) indents.push(space.length)
-    items.push({ depth: indents.length - 1, marker: /\d/.test(marker) ? marker : '•', lines: [text] })
-  }
-  return items.map(({ depth, marker, lines: words }) => ({ depth, marker, text: words.join('\n') }))
-}
-
 function Prose({ text, partKey }: { readonly text: string; readonly partKey: string }): JSX.Element {
-  return (
-    <Box flexDirection="column">
-      {segmentsOf(text.trim()).map((segment, n) => (
-        <Box key={`segment:${partKey}:${n}`} flexDirection="column" marginTop={segment.isSpaced ? 1 : 0}>
-          {segment.isList ? (
-            listItems(segment.lines).map((each, m) => (
-              <Box key={`item:${partKey}:${n}:${m}`} paddingLeft={each.depth * 2} columnGap={1}>
-                <Text>{each.marker}</Text>
-                <Box flexDirection="column" flexShrink={1}>
-                  <Markdown key={`text:${partKey}:${n}:${m}`} text={each.text} />
-                </Box>
-              </Box>
-            ))
-          ) : (
-            <Markdown key={`text:${partKey}:${n}`} text={segment.lines.join('\n')} />
-          )}
-        </Box>
-      ))}
-    </Box>
-  )
+  return <Markdown key={`text:${partKey}`} text={text.trim()} />
 }
+
+const quoted = (text: string) => text.split('\n').map((line) => (line === '' ? '>' : `> ${line}`)).join('\n')
+
+const callout = (kind: 'NOTE' | 'WARNING', title: string, body: string) => quoted(`[!${kind}] ${title}\n${body}`)
+
+const folded = (summary: string, body: string) => `<details><summary>${summary}</summary>\n\n${body.trim()}\n\n</details>`
 
 function Badge({ unseen }: { readonly unseen: Unseen | 'changed inside' }): JSX.Element {
   return chip(unseen, 'unseen')
@@ -168,34 +114,29 @@ function Badge({ unseen }: { readonly unseen: Unseen | 'changed inside' }): JSX.
 
 function Mark({ shared, path }: { readonly shared: Shared; readonly path: string }): JSX.Element | null {
   const unseen = unseenAt(shared, path)
-  return unseen === undefined ? null : <Badge unseen={unseen} />
+  return unseen === undefined || (unseen === 'changed' && shared.revised.was.has(path)) ? null : <Badge unseen={unseen} />
 }
 
-function RemovedPart({ part, space }: { readonly part: Part; readonly space: number }): JSX.Element {
+function RemovedPart({ part, path, shared, space }: { readonly part: Part; readonly path: string; readonly shared: Shared; readonly space: number }): JSX.Element {
   return (
     <Box flexDirection="column" marginTop={space} paddingRight={noteRoom}>
-      <Box columnGap={1} flexWrap="wrap">
-        {part.kind === 'idea' ? null : chip(part.kind, 'folded')}
-        {chip(wording.removed, 'unseen')}
-      </Box>
-      <Text dimColor strikethrough wrap="wrap">
-        {part.words}
-      </Text>
+      <Markdown key={`removed:${keyOf(shared.item, path)}`} text={callout('WARNING', wording.removedSince, part.words)} />
     </Box>
   )
 }
 
-function removedSpaced(space: number): (part: Part) => JSX.Element {
-  return (part) => <RemovedPart part={part} space={space} />
+function fenced(language: string, code: string): string {
+  const fence = '`'.repeat(Math.max(3, ...[...code.matchAll(/`+/g)].map(([run]) => run.length + 1)))
+  return `${fence}${language}\n${code}\n${fence}`
+}
+
+function removedSpaced(shared: Shared, space: number): (part: Part, path: string) => JSX.Element {
+  return (part, path) => <RemovedPart part={part} path={path} shared={shared} space={space} />
 }
 
 function Was({ shared, path }: { readonly shared: Shared; readonly path: string }): JSX.Element | null {
   const was = shared.revised.was.get(path)
-  return was === undefined ? null : (
-    <Text dimColor strikethrough wrap="wrap">
-      {was}
-    </Text>
-  )
+  return was === undefined ? null : <Markdown key={`was:${keyOf(shared.item, path)}`} text={callout('NOTE', wording.changedSince, folded(wording.saidBefore, was))} />
 }
 
 type HeadingProps = {
@@ -250,6 +191,16 @@ function DrawingPart({ drawing, path, shared }: { readonly drawing: Drawing; rea
   const { item } = shared
   const key = keyOf(item, path)
   const keyPrefix = `drawing:${key}`
+  if (drawing.kind === 'example') {
+    return (
+      <Box flexDirection="column" key={`panel:${key}`} paddingRight={noteRoom}>
+        <Mark shared={shared} path={path} />
+        <Prose text={fenced(drawing.language, drawing.code)} partKey={key} />
+        <Note shared={shared} path={path} />
+        <NoteReveal shared={shared} noteKey={key} />
+      </Box>
+    )
+  }
   const isFile = drawing.kind === 'files'
   const isOpen = isUnfolded(shared, path, isFile)
   return (
@@ -277,24 +228,11 @@ function DrawingPart({ drawing, path, shared }: { readonly drawing: Drawing; rea
 function Evidence({ node, shared }: { readonly node: Node; readonly shared: Shared }): JSX.Element | null {
   const checks = evidenceOf(node)
   if (checks.length === 0) return null
-  const { item } = shared
-  const path = evidencePath(node.path)
-  const key = keyOf(item, path)
-  const isOpen = isUnfolded(shared, path)
+  const key = keyOf(shared.item, evidencePath(node.path))
   return (
     <Box key={`evidence:${key}`} flexDirection="column" paddingRight={noteRoom}>
-      <Box columnGap={1} flexWrap="wrap">
-        <Button plain key={`fold:${key}`} hover={{ inverse: true }} onPress={() => toggleFold(shared, path)}>
-          {chip(wording.evidence, isOpen ? 'label' : 'folded')}
-        </Button>
-        <Text dimColor>{plural(checks.length, 'check')}</Text>
-      </Box>
-      {isOpen ? (
-        <Box flexDirection="column" marginTop={1}>
-          <Prose text={checks.map((check) => `- ${check.trim()}`).join('\n')} partKey={key} />
-        </Box>
-      ) : null}
-      <Note shared={shared} path={path} />
+      <Prose text={folded(wording.evidence, checks.map((check) => `- ${check.trim()}`).join('\n'))} partKey={key} />
+      <Note shared={shared} path={evidencePath(node.path)} />
       <NoteReveal shared={shared} noteKey={key} />
     </Box>
   )
@@ -323,7 +261,7 @@ function Ideas({ ideas, parent, shared }: { readonly ideas: readonly Idea[]; rea
         shared,
         (index) => ideaPath(parent, index),
         ideas.map((idea, index) => <IdeaView idea={idea} path={ideaPath(parent, index)} shared={shared} />),
-        removedSpaced(0),
+        removedSpaced(shared, 0),
       )}
     </Box>
   )
@@ -346,9 +284,9 @@ function NodeView({ node, shared }: { readonly node: Node; readonly shared: Shar
             {node.type === 'change' && node.change.drawing !== undefined ? <DrawingPart drawing={node.change.drawing} path={drawingPath(node.path)} shared={shared} /> : null}
             <Evidence node={node} shared={shared} />
           </Box>
-          {withRemoved(shared, () => `${node.path}.s`, [], removedSpaced(partSpace))}
+          {withRemoved(shared, () => `${node.path}.s`, [], removedSpaced(shared, partSpace))}
           {children.filter((child) => child.type === 'solution').map(view)}
-          {withRemoved(shared, (index) => `${node.path}.p${index}`, children.filter((child) => child.type === 'problem').map(view), removedSpaced(partSpace))}
+          {withRemoved(shared, (index) => `${node.path}.p${index}`, children.filter((child) => child.type === 'problem').map(view), removedSpaced(shared, partSpace))}
         </Box>
       ) : null}
     </Box>
@@ -585,7 +523,7 @@ export function ItemView({ mod, item, place, columns, onFile, focus, next }: { r
             shared,
             (index) => `${part}${index}`,
             nodes.map((node) => <NodeView node={node} shared={shared} />),
-            removedSpaced(partSpace),
+            removedSpaced(shared, partSpace),
           ),
         )}
       </Box>

@@ -1016,16 +1016,60 @@ test('a diagram keeps its boxes where they fit, and draws top to bottom where th
   expect((await mod.shown.view.lines({ columns: 200 })).join('\n')).toContain('┌')
 })
 
-test('a list on the page draws its bullets as •, nested ones indented, and numbered ones keep their numbers', async () => {
+test("an idea's nested list reaches cmod as one Markdown text, so cmod draws it with its tree lines", async () => {
   const mod = tested()
   await filed(mod, 'propose', withIdeas([...solution.ideas, { idea: 'A task waits on:\n- you\n  - with a link\n- another task\n\nIn order:\n1. file\n2. answer' }]))
 
   const lines = (await mod.shown.view.lines()).join('\n')
-  expect(lines).toContain('│  • you')
-  expect(lines).toContain('│    • with a link')
-  expect(lines).toContain('│  • another task')
+  expect(lines).toContain('│  - you')
+  expect(lines).toContain('│    - with a link')
   expect(lines).toContain('│  1. file')
-  expect(lines).not.toContain('- you')
+  expect(lines).not.toContain('•')
+})
+
+test('a callout and a details block that span blank lines in an idea reach cmod whole, the list inside them too', async () => {
+  const mod = tested()
+  await filed(mod, 'propose', withIdeas([...solution.ideas, { idea: 'The check ran.\n\n<details><summary>Runs</summary>\n\n- the suite\n- the live page\n\n</details>' }]))
+
+  const lines = (await mod.shown.view.lines()).join('\n')
+  expect(lines).toContain('│  <details><summary>Runs</summary>')
+  expect(lines).toContain('│  - the suite')
+  expect(lines).not.toContain('•')
+})
+
+test("a report's evidence draws as cmod's closed Evidence details block, its checks a list inside it", async () => {
+  const mod = tested()
+  await filed(mod, 'report', report)
+
+  const lines = (await mod.shown.view.lines()).join('\n')
+  expect(lines).toContain('<details><summary>Evidence</summary>')
+  expect(lines).toContain('- Reproduced live: a filed proposal opens the page')
+  expect(lines).toContain('</details>')
+})
+
+test('an example drawing draws as a fenced code block in its language, with no title cmod would open as a file', async () => {
+  const mod = tested()
+  await filed(mod, 'propose', withIdeas([...solution.ideas, { idea: 'A caller writes this.', drawing: { kind: 'example', language: 'ts', code: 'check(expr, cases)' } }]))
+
+  const lines = (await mod.shown.view.lines()).join('\n')
+  expect(lines).toContain('│  ```ts')
+  expect(lines).not.toContain('title=')
+  expect(lines).toContain('check(expr, cases)')
+})
+
+test('a part revised since the person read it draws one callout holding its old words in a closed details block, and a removed part draws one too', async () => {
+  const mod = tested()
+  const item = await filed(mod, 'propose', withIdeas([...solution.ideas, { idea: 'Old words of an idea.' }, { idea: 'An idea the revision drops.' }]))
+  await mod.shown.view.press('back')
+  await mod.callTool('revise', { id: item.id, proposal: withIdeas([...solution.ideas, { idea: 'New words of an idea.' }]) })
+
+  const lines = (await mod.shown.view.lines()).join('\n')
+  expect(lines).toContain('New words of an idea.')
+  expect(lines).toContain('> [!NOTE] Changed since you read it')
+  expect(lines).toContain('> <details><summary>What it said before</summary>')
+  expect(lines).toContain('> Old words of an idea.')
+  expect(lines).toContain('> [!WARNING] Removed since you read it')
+  expect(lines).toContain('> An idea the revision drops.')
 })
 
 const here = { session: 'test-session' }
@@ -1615,3 +1659,4 @@ test('a link to an item in a reply names that item, so a click opens it in the S
 
   expect(itemLinks(reply)).toEqual([{ href: 'http://127.0.0.1:4800/items/do-we-want-courses%3F', id: 'do-we-want-courses?' }])
 })
+

@@ -2,6 +2,14 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.14] - 2026-12-13
+
+### Fixed
+
+- An item reads the way Claude's replies do: nested lists, callouts, status marks, folds, and code blocks draw with cmod's styles in the Sidebar and Herdr.
+- A report's Evidence is a closed fold you open to check it.
+- A part the agent changed since you read it shows one note with what it said before, folded, instead of the old words struck through beside the new ones. A removed part shows as one warning.
+
 ## [0.10.13] - 2026-12-13
 
 ### Fixed

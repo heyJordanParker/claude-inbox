@@ -8162,7 +8162,7 @@ function plainText(node) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/vendor/json-schema/deep-compare-strict.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/vendor/json-schema/deep-compare-strict.js
 function deepCompareStrict(a, b) {
   const typeofa = typeof a;
   if (typeofa !== typeof b) {
@@ -8202,7 +8202,7 @@ function deepCompareStrict(a, b) {
   }
   return a === b;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/vendor/json-schema/pointer.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/vendor/json-schema/pointer.js
 function encodePointer(p) {
   return encodeURI(escapePointer(p));
 }
@@ -8210,7 +8210,7 @@ function escapePointer(p) {
   return p.replace(/~/g, "~0").replace(/\//g, "~1");
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/vendor/json-schema/dereference.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/vendor/json-schema/dereference.js
 var schemaArrayKeyword = {
   prefixItems: true,
   items: true,
@@ -8330,7 +8330,7 @@ function dereference(schema, lookup = Object.create(null), baseURI = initialBase
   }
   return lookup;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/vendor/json-schema/format.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/vendor/json-schema/format.js
 var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
 var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 var TIME = /^(\d\d):(\d\d):(\d\d)(\.\d+)?(z|[+-]\d\d(?::?\d\d)?)?$/i;
@@ -8422,14 +8422,14 @@ function regex(str) {
     return false;
   }
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/vendor/json-schema/types.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/vendor/json-schema/types.js
 var OutputFormat;
 (function(OutputFormat) {
   OutputFormat[OutputFormat["Flag"] = 1] = "Flag";
   OutputFormat[OutputFormat["Basic"] = 2] = "Basic";
   OutputFormat[OutputFormat["Detailed"] = 4] = "Detailed";
 })(OutputFormat || (OutputFormat = {}));
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/vendor/json-schema/ucs2-length.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/vendor/json-schema/ucs2-length.js
 function ucs2length(s) {
   let result = 0;
   let length = s.length;
@@ -8447,7 +8447,7 @@ function ucs2length(s) {
   }
   return result;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/vendor/json-schema/validate.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/vendor/json-schema/validate.js
 function validate(instance, schema, draft = "2019-09", lookup = dereference(schema), shortCircuit = true, recursiveAnchor = null, instanceLocation = "#", schemaLocation = "#", evaluated = Object.create(null)) {
   if (schema === true) {
     return { valid: true, errors: [] };
@@ -9205,7 +9205,7 @@ Known schemas:
   }
   return { valid: errors.length === 0, errors };
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/vendor/json-schema/validator.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/vendor/json-schema/validator.js
 class Validator {
   schema;
   draft;
@@ -15032,7 +15032,7 @@ function renderMermaidASCII(text, options = {}) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/items/drawings.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/items/drawings.ts
 var kinds = { files: "Files", api: "API", diff: "Diff", table: "Data", diagram: "Diagram", example: "Example" };
 var changeWords = { add: "added", edit: "edited", remove: "removed" };
 var diagramKinds = { graph: "flowchart", flowchart: "flowchart", sequenceDiagram: "sequence", stateDiagram: "state", "stateDiagram-v2": "state", classDiagram: "class", erDiagram: "entities", "xychart-beta": "chart" };
@@ -15190,7 +15190,7 @@ function drawnDiagram(mermaid) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/items/item.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/items/item.ts
 var longestTitle = 32;
 function titleOf(title, agent, project, session) {
   const line = title.split(`
@@ -15333,6 +15333,9 @@ var wording = {
   pathGone: (now, was) => `Revision ${now} no longer has this part. This note stays on revision ${was}, under Earlier notes.`,
   leftOpen: "left open",
   removed: "removed",
+  removedSince: "Removed since you read it",
+  changedSince: "Changed since you read it",
+  saidBefore: "What it said before",
   unchanged: "unchanged",
   agentClosed: "agent closed",
   delivered: "delivered",
@@ -15418,7 +15421,7 @@ function whereLine(project, isDiff) {
   return isDiff ? `what the work changed in ${projectName(project)}` : `in ${projectName(project)}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/items/markdown.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/items/markdown.ts
 var format3 = 7;
 function authorOf({ session, agent }) {
   return { session, ...agent === undefined ? {} : { agent } };
@@ -15948,7 +15951,7 @@ function parsePerson(id, text) {
   return { notes, answers, lastRead: field(fields, "lastRead", what, isCount) - 1, ...snoozedUntil === undefined ? {} : { snoozedUntil }, ...removedAt === undefined ? {} : { removedAt } };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/items/store.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/items/store.ts
 function storeIn(dataFolder, disk) {
   return { folder: dataFolder, items: `${dataFolder}/items`, revisions: `${dataFolder}/revisions`, person: `${dataFolder}/person`, changed: `${dataFolder}/changed`, deliveringSince: `${dataFolder}/delivering-since`, disk };
 }
@@ -16158,7 +16161,7 @@ function newId(title, taken) {
       return `${slug}-${index}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/progress.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/progress.ts
 class Invalid extends Error {
 }
 function validateSession(session) {
@@ -16300,7 +16303,7 @@ async function setProgress(store, rename, session, blocks) {
   return progress;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/items/heard.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/items/heard.ts
 function marksIn(heard, id, start) {
   const known = heard[id];
   if (known === undefined)
@@ -16366,7 +16369,7 @@ function unfollowedWarning(item) {
   return { message: `No running session follows "${current2(item).title}"`, description: "Your answer is kept with the item, and reaches its session when it resumes." };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/items/board.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/items/board.ts
 var channel = "inbox:items";
 var idPrefix = "inbox:";
 var followsKey = (session) => `follows.${session}`;
@@ -16451,7 +16454,7 @@ function viewHolding(offered, from, id, itemsIn) {
   return offered.find((each) => holds(each.id))?.id ?? from;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/tasks.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/tasks.ts
 var taskChannel = "tasks";
 var leaseSeconds = 3600;
 var renewMs = 20 * 60000;
@@ -16570,7 +16573,7 @@ async function tellHolder(task, text) {
   await tell(text, holder === sessions.current.id ? sessions.current : await sessions.get(SessionId.parse(holder)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/actions.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/actions.ts
 function author() {
   const { id, agentType } = sessions.current;
   return { session: id, ...agentType === undefined ? {} : { agent: agentType } };
@@ -16833,7 +16836,7 @@ async function deliver(mod) {
   await Promise.all(itemsIn(mod).map((item) => deliverItem(mod, item.id, sending)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/items/tree.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/items/tree.ts
 function letter(index) {
   const own = String.fromCharCode(65 + index % 26);
   return index < 26 ? own : `${letter(Math.floor(index / 26) - 1)}${own}`;
@@ -17213,7 +17216,7 @@ function earlierNotes(item, person) {
   return person.notes.filter((note) => note.kept !== undefined || noteOn(item, person, note.path) !== note);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/items/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/items/answers.ts
 class Moved extends Error {
 }
 
@@ -17298,7 +17301,7 @@ function actionsOf(item, person, { hasNext, isCommenting }) {
   return [...request, ...closing, ...reject, ...comment, ...next];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/answers.ts
 var sending = new Set;
 async function answer2(mod, id, seen, given) {
   if (sending.has(id))
@@ -17485,7 +17488,7 @@ function forget(mod, id) {
   mod.state.session.folds = Object.fromEntries(Object.entries(mod.state.session.folds).filter(([key]) => !key.startsWith(`${id}:`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/timed.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/timed.ts
 var slowMs = 200;
 function timed(mod, name, run) {
   return (...args) => {
@@ -17498,7 +17501,7 @@ function timed(mod, name, run) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/gates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/gates.ts
 var checklistTools = /^(TaskCreate|TaskUpdate|TaskList|TaskGet|TodoWrite)$/;
 var checklistRefusal = "Claude Code's checklist is off in this session, because the user reads your tasks in the inbox. Keep them there: mcp__inbox__plan adds tasks, mcp__inbox__start takes one, mcp__inbox__finish ends it with evidence, mcp__inbox__wait waits on the user's answer, mcp__inbox__drop drops it with the reason, and mcp__inbox__read with your session id lists them.";
 function heldIn(mod) {
@@ -17574,7 +17577,7 @@ function toastWaiting(mod, open, isFirstLoad = false) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/fields.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/fields.ts
 function wordsIn(text, what) {
   const words = text.trim();
   if (words === "")
@@ -17626,7 +17629,7 @@ async function submitField(mod, action) {
     closeField(mod);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/links.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/links.tsx
 var itemLink = /\]\((http:\/\/127\.0\.0\.1:\d+\/items\/([^)\s/?#]+))\)/g;
 function itemLinks(source) {
   if (!source.includes("/items/"))
@@ -17648,7 +17651,7 @@ function LinkedBlock({ props, onOpen }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/views/file.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/views/file.tsx
 var fileView = {
   id: "file",
   title: "File",
@@ -17693,7 +17696,7 @@ async function showFile(mod, shownIn, project, path, diff) {
   await shownIn.open({ focus: true });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/components/chip.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/components/chip.tsx
 var tones = {
   label: { color: "inverseText", backgroundColor: "inactive" },
   folded: { color: "text", backgroundColor: "subtle" },
@@ -17706,7 +17709,7 @@ function chip(label, tone) {
   }, ` ${label} `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/components/drawing.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/components/drawing.tsx
 var changeColors = { add: "success", edit: "text", remove: "error" };
 function stats(diffs) {
   if (diffs.length === 0)
@@ -17952,7 +17955,7 @@ function DrawingView({ drawing, columns, keyPrefix, onFile }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/components/item.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/components/item.tsx
 var frameColumns = 10;
 var noteRoom = 3;
 function keyOf(item, path) {
@@ -18032,106 +18035,61 @@ function sender({ title, color: named }) {
     ...color === undefined ? {} : { color }
   }, title);
 }
-var listLine = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
-function segmentsOf(text) {
-  if (text.includes("```"))
-    return [{ isList: false, lines: [text], isSpaced: false }];
-  const segments = [];
-  let isAfterBlank = false;
-  for (const line of text.split(`
-`)) {
-    if (line.trim() === "") {
-      isAfterBlank = true;
-      continue;
-    }
-    const last = segments.at(-1);
-    const isList = listLine.test(line) || last?.isList === true && !isAfterBlank && /^\s/.test(line);
-    if (last !== undefined && last.isList === isList && !isAfterBlank)
-      last.lines.push(line);
-    else
-      segments.push({ isList, lines: [line], isSpaced: isAfterBlank && last !== undefined });
-    isAfterBlank = false;
-  }
-  return segments;
-}
-function listItems(lines) {
-  const items = [];
-  const indents = [];
-  for (const line of lines) {
-    const match = listLine.exec(line);
-    if (match === null) {
-      items.at(-1)?.lines.push(line.trim());
-      continue;
-    }
-    const [, space = "", marker = "", text = ""] = match;
-    while (indents.length > 0 && (indents.at(-1) ?? 0) > space.length)
-      indents.pop();
-    if (indents.at(-1) !== space.length)
-      indents.push(space.length);
-    items.push({ depth: indents.length - 1, marker: /\d/.test(marker) ? marker : "•", lines: [text] });
-  }
-  return items.map(({ depth, marker, lines: words }) => ({ depth, marker, text: words.join(`
-`) }));
-}
 function Prose({ text, partKey }) {
-  return /* @__PURE__ */ h(Box, {
-    flexDirection: "column"
-  }, segmentsOf(text.trim()).map((segment, n) => /* @__PURE__ */ h(Box, {
-    key: `segment:${partKey}:${n}`,
-    flexDirection: "column",
-    marginTop: segment.isSpaced ? 1 : 0
-  }, segment.isList ? listItems(segment.lines).map((each, m) => /* @__PURE__ */ h(Box, {
-    key: `item:${partKey}:${n}:${m}`,
-    paddingLeft: each.depth * 2,
-    columnGap: 1
-  }, /* @__PURE__ */ h(Text, null, each.marker), /* @__PURE__ */ h(Box, {
-    flexDirection: "column",
-    flexShrink: 1
-  }, /* @__PURE__ */ h(Markdown, {
-    key: `text:${partKey}:${n}:${m}`,
-    text: each.text
-  })))) : /* @__PURE__ */ h(Markdown, {
-    key: `text:${partKey}:${n}`,
-    text: segment.lines.join(`
-`)
-  }))));
+  return /* @__PURE__ */ h(Markdown, {
+    key: `text:${partKey}`,
+    text: text.trim()
+  });
 }
+var quoted2 = (text) => text.split(`
+`).map((line) => line === "" ? ">" : `> ${line}`).join(`
+`);
+var callout = (kind, title, body) => quoted2(`[!${kind}] ${title}
+${body}`);
+var folded2 = (summary, body) => `<details><summary>${summary}</summary>
+
+${body.trim()}
+
+</details>`;
 function Badge2({ unseen }) {
   return chip(unseen, "unseen");
 }
 function Mark({ shared, path }) {
   const unseen = unseenAt(shared, path);
-  return unseen === undefined ? null : /* @__PURE__ */ h(Badge2, {
+  return unseen === undefined || unseen === "changed" && shared.revised.was.has(path) ? null : /* @__PURE__ */ h(Badge2, {
     unseen
   });
 }
-function RemovedPart({ part, space }) {
+function RemovedPart({ part, path, shared, space }) {
   return /* @__PURE__ */ h(Box, {
     flexDirection: "column",
     marginTop: space,
     paddingRight: noteRoom
-  }, /* @__PURE__ */ h(Box, {
-    columnGap: 1,
-    flexWrap: "wrap"
-  }, part.kind === "idea" ? null : chip(part.kind, "folded"), chip(wording.removed, "unseen")), /* @__PURE__ */ h(Text, {
-    dimColor: true,
-    strikethrough: true,
-    wrap: "wrap"
-  }, part.words));
+  }, /* @__PURE__ */ h(Markdown, {
+    key: `removed:${keyOf(shared.item, path)}`,
+    text: callout("WARNING", wording.removedSince, part.words)
+  }));
 }
-function removedSpaced(space) {
-  return (part) => /* @__PURE__ */ h(RemovedPart, {
+function fenced2(language, code) {
+  const fence = "`".repeat(Math.max(3, ...[...code.matchAll(/`+/g)].map(([run]) => run.length + 1)));
+  return `${fence}${language}
+${code}
+${fence}`;
+}
+function removedSpaced(shared, space) {
+  return (part, path) => /* @__PURE__ */ h(RemovedPart, {
     part,
+    path,
+    shared,
     space
   });
 }
 function Was({ shared, path }) {
   const was = shared.revised.was.get(path);
-  return was === undefined ? null : /* @__PURE__ */ h(Text, {
-    dimColor: true,
-    strikethrough: true,
-    wrap: "wrap"
-  }, was);
+  return was === undefined ? null : /* @__PURE__ */ h(Markdown, {
+    key: `was:${keyOf(shared.item, path)}`,
+    text: callout("NOTE", wording.changedSince, folded2(wording.saidBefore, was))
+  });
 }
 function Heading2({ shared, path, label, title, summary, precedent, status }) {
   const { item } = shared;
@@ -18178,6 +18136,25 @@ function DrawingPart({ drawing, path, shared }) {
   const { item } = shared;
   const key = keyOf(item, path);
   const keyPrefix = `drawing:${key}`;
+  if (drawing.kind === "example") {
+    return /* @__PURE__ */ h(Box, {
+      flexDirection: "column",
+      key: `panel:${key}`,
+      paddingRight: noteRoom
+    }, /* @__PURE__ */ h(Mark, {
+      shared,
+      path
+    }), /* @__PURE__ */ h(Prose, {
+      text: fenced2(drawing.language, drawing.code),
+      partKey: key
+    }), /* @__PURE__ */ h(Note2, {
+      shared,
+      path
+    }), /* @__PURE__ */ h(NoteReveal, {
+      shared,
+      noteKey: key
+    }));
+  }
   const isFile = drawing.kind === "files";
   const isOpen = isUnfolded(shared, path, isFile);
   return /* @__PURE__ */ h(Box, {
@@ -18227,34 +18204,18 @@ function Evidence({ node, shared }) {
   const checks = evidenceOf(node);
   if (checks.length === 0)
     return null;
-  const { item } = shared;
-  const path = evidencePath(node.path);
-  const key = keyOf(item, path);
-  const isOpen = isUnfolded(shared, path);
+  const key = keyOf(shared.item, evidencePath(node.path));
   return /* @__PURE__ */ h(Box, {
     key: `evidence:${key}`,
     flexDirection: "column",
     paddingRight: noteRoom
-  }, /* @__PURE__ */ h(Box, {
-    columnGap: 1,
-    flexWrap: "wrap"
-  }, /* @__PURE__ */ h(Button, {
-    plain: true,
-    key: `fold:${key}`,
-    hover: { inverse: true },
-    onPress: () => toggleFold(shared, path)
-  }, chip(wording.evidence, isOpen ? "label" : "folded")), /* @__PURE__ */ h(Text, {
-    dimColor: true
-  }, plural(checks.length, "check"))), isOpen ? /* @__PURE__ */ h(Box, {
-    flexDirection: "column",
-    marginTop: 1
   }, /* @__PURE__ */ h(Prose, {
-    text: checks.map((check) => `- ${check.trim()}`).join(`
-`),
+    text: folded2(wording.evidence, checks.map((check) => `- ${check.trim()}`).join(`
+`)),
     partKey: key
-  })) : null, /* @__PURE__ */ h(Note2, {
+  }), /* @__PURE__ */ h(Note2, {
     shared,
-    path
+    path: evidencePath(node.path)
   }), /* @__PURE__ */ h(NoteReveal, {
     shared,
     noteKey: key
@@ -18297,7 +18258,7 @@ function Ideas({ ideas, parent, shared }) {
     idea,
     path: ideaPath(parent, index),
     shared
-  })), removedSpaced(0)));
+  })), removedSpaced(shared, 0)));
 }
 var partSpace = 2;
 function NodeView({ node, shared }) {
@@ -18337,7 +18298,7 @@ function NodeView({ node, shared }) {
   }) : null, /* @__PURE__ */ h(Evidence, {
     node,
     shared
-  })), withRemoved(shared, () => `${node.path}.s`, [], removedSpaced(partSpace)), children.filter((child) => child.type === "solution").map(view), withRemoved(shared, (index) => `${node.path}.p${index}`, children.filter((child) => child.type === "problem").map(view), removedSpaced(partSpace))) : null);
+  })), withRemoved(shared, () => `${node.path}.s`, [], removedSpaced(shared, partSpace)), children.filter((child) => child.type === "solution").map(view), withRemoved(shared, (index) => `${node.path}.p${index}`, children.filter((child) => child.type === "problem").map(view), removedSpaced(shared, partSpace))) : null);
 }
 function Section({ label, mark, children }) {
   return /* @__PURE__ */ h(Box, {
@@ -18632,13 +18593,13 @@ function ItemView({ mod, item, place, columns, onFile, focus, next }) {
   })), rootGroups(content).flatMap(({ part, nodes }) => withRemoved(shared, (index) => `${part}${index}`, nodes.map((node) => /* @__PURE__ */ h(NodeView, {
     node,
     shared
-  })), removedSpaced(partSpace)))), /* @__PURE__ */ h(Bar, null, /* @__PURE__ */ h(Actions, {
+  })), removedSpaced(shared, partSpace)))), /* @__PURE__ */ h(Bar, null, /* @__PURE__ */ h(Actions, {
     shared,
     next
   })));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/views/inbox.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/views/inbox.tsx
 var checkColumns = 4;
 function check(isChecked) {
   return isChecked ? "[x]" : "[ ]";
@@ -18912,7 +18873,7 @@ function inboxView(onFile, onBrowser, focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/components/fold.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/components/fold.tsx
 function Fold({ mod, foldKey, label }) {
   const isOpen = isUnfolded2(mod, foldKey);
   return /* @__PURE__ */ h(Box, {
@@ -18928,7 +18889,7 @@ function Fold({ mod, foldKey, label }) {
   }, `${isOpen ? "▾" : "▸"} ${label}`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/components/progress.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/components/progress.tsx
 var indent = 2;
 var shortestBar = 8;
 function checked(text, isDone, look = {}) {
@@ -19034,7 +18995,7 @@ function ProgressBlocks({ blocks, columns }) {
   })));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/views/tasks.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/views/tasks.tsx
 var goalField = "tasks:goal";
 var wordColumns = 8;
 var indent2 = 2;
@@ -19251,7 +19212,7 @@ function tasksView(onOpen, focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/state.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/state.ts
 var initialState = {
   memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, tasks: {}, goalTexts: {}, inboxCount: { listed: 0, unread: 0 } },
   session: { view: "session", kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, fieldText: {}, keptCopies: [], file: null, heard: {}, claims: {}, unfolded: [], openField: null }
@@ -19312,7 +19273,7 @@ function resultOf2(value) {
   return JSON.stringify(value);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/declarations.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/declarations.ts
 var modifier = String.raw`(?:export|default|declare|public|protected|internal|static|async|abstract|final|sealed|open|override|readonly|inline|pub(?:\([^)]*\))?|unsafe|extern)\s+`;
 var keyword = String.raw`(?:function\*?|class|interface|type|enum|struct|trait|impl|fn|func|def|const|let|var|val|module|namespace|protocol|object|record|union|macro_rules!)`;
 var anywhere = new Set(["def", "fn", "func"]);
@@ -19345,7 +19306,7 @@ function headerOf(source) {
   return line.endsWith("{") ? `${line} … }` : line;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/completion.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/completion.ts
 var contextLines = 3;
 async function completeContent(content, project) {
   const refusals = [];
@@ -19549,7 +19510,7 @@ function linesOf(text) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/templates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/templates.ts
 var taskLine2 = /^- \[ \] (.*?)( \(required\))?$/;
 function templatePaths(project, name) {
   return [`${project}/.claude/cmods/inbox/templates/${name}.md`, `~/.claude/cmods/inbox/templates/${name}.md`];
@@ -19565,7 +19526,7 @@ function parseTemplate(markdown, path) {
   return tasks;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/schemas.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/schemas.ts
 var change2 = { type: "string", enum: ["add", "remove", "edit"] };
 var line2 = (description) => ({ type: "string", pattern: "\\S", description });
 var heading2 = (description) => line2(`${description} It cannot hold a line break, or a space followed by {", which starts a heading's attributes in the stored Markdown.`);
@@ -19868,7 +19829,7 @@ var schemas = {
   progress: progressInput
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/tools.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/tools.ts
 var untyped = (schema) => schema;
 async function inboxUrl(mod) {
   const server = await savedServer(storeOf(mod));
@@ -20188,7 +20149,7 @@ function goalsTools(inboxTool) {
   ];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/widgets/goal.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/widgets/goal.tsx
 function goalLine(mod) {
   const goal = goalTextIn(mod);
   const { done, tasks, waitingOnYou } = countsOf(tasksIn(mod));
@@ -20217,7 +20178,7 @@ function goalWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/widgets/sessions.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/widgets/sessions.tsx
 var widestTitle = 16;
 var indent3 = 2;
 var gap = 2;
@@ -20289,7 +20250,7 @@ var sessionsWidget = {
   }
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/widgets/task.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/widgets/task.tsx
 function taskWidget(onOpen) {
   return {
     id: "active-task",
@@ -20313,7 +20274,7 @@ function taskWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/widgets/waiting.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/widgets/waiting.tsx
 function waitingWidget(onOpen) {
   return {
     id: "waiting",
@@ -20333,7 +20294,7 @@ function waitingWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/src/mod.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/src/mod.tsx
 var titleOf3 = (item) => current2(item).title;
 var progressTool = "mcp__inbox__progress";
 function UnlessProgress({ tool, isExpanded, Default }) {
@@ -20452,7 +20413,7 @@ var inbox = defineMod({
   }
 });
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-PjaWX3/release/hooks/register.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-4YYdin/release/hooks/register.ts
 function register(addHook, options) {
   registerMod(addHook, inbox, options);
 }
