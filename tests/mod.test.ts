@@ -1353,6 +1353,23 @@ test('a reread that finds nothing new writes no inbox state, so the hooks worker
   expect(mod.state.memory.goalTexts).toBe(goalTexts)
 })
 
+test('a reread after a save that finds nothing new writes no inbox state, so an idle session redraws nothing every 30 seconds', async () => {
+  const item = question([{ session: 'planner' }])
+  const mod = tested({ files: { ...stored(item), '/test/home/.local/share/cmod/data/inbox/changed': `2026-10-22T10:00:00.000Z ${item.id}\n` } })
+  const tick = ticking(mod)
+  await mod.start()
+  await tick()
+  const items = itemsIn(mod)
+  const { person, itemsRevision } = mod.state.memory
+
+  await tick()
+  await tick()
+
+  expect(itemsIn(mod)).toBe(items)
+  expect(mod.state.memory.itemsRevision).toBe(itemsRevision)
+  expect(mod.state.memory.person).toBe(person)
+})
+
 test("a report that delivers a proposal and an earlier report is the one row in the list, the two leave read's open list, and the agent hears what left", async () => {
   const mod = tested()
   const tick = ticking(mod)
