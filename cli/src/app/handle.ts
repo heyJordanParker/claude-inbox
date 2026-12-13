@@ -132,7 +132,7 @@ export type Inbox = {
   readonly onConnection: (listener: (connection: Connection) => void) => void
   readonly item: (id: string) => Item | undefined
   readonly need: (id: string) => void
-  readonly write: (id: string, change: (item: Item, person: Person) => Person, send: () => Promise<unknown>) => Promise<void>
+  readonly write: <Sent>(id: string, change: (item: Item, person: Person) => Person, send: () => Promise<Sent>) => Promise<Sent | undefined>
 }
 
 export function inboxBoard(): Inbox {
@@ -239,15 +239,15 @@ export function inboxBoard(): Inbox {
     },
   })
 
-  const write = (id: string, change: (item: Item, person: Person) => Person, send: () => Promise<unknown>): Promise<void> => {
+  const write = <Sent,>(id: string, change: (item: Item, person: Person) => Person, send: () => Promise<Sent>): Promise<Sent | undefined> => {
     const now = shelf
     const item = wholes.get(id)
-    if (now === undefined || item === undefined) return send().then(() => {})
+    if (now === undefined || item === undefined) return send()
     const before = now.person[id]
     const after = change(item, personOf(now.person, item))
     take({ ...now, person: { ...now.person, [id]: after } })
     return send().then(
-      () => {},
+      (sent) => sent,
       (error: unknown) => {
         if (shelf !== undefined && shelf.person[id] === after) take({ ...shelf, person: { ...Object.fromEntries(Object.entries(shelf.person).filter(([each]) => each !== id)), ...(before === undefined ? {} : { [id]: before }) } })
         throw error

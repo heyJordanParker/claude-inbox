@@ -15,7 +15,7 @@ export function marksIn(heard: Heard, id: string, start: string): Marks {
 }
 
 function noteLines(answer: Answer): string[] {
-  return (answer.corrections ?? []).map((each) => `- ${each.target}${each.revision === answer.revision ? '' : ` (written on revision ${revisionNumber(each.revision)})`}: "${each.words}"`)
+  return (answer.corrections ?? []).map((each) => `- ${each.target}${each.revision === answer.revision ? '' : ` (written on revision ${revisionNumber(each.revision)})`}${each.kept === undefined ? '' : ` (a kept copy from the ${each.kept.from === 'sidebar' ? 'Sidebar' : 'browser'}, typed while the other surface changed the same note)`}: "${each.words}"`)
 }
 
 function messageOf(item: Item, answer: Answer, number: number): string {

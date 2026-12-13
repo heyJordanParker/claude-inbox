@@ -3,8 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { answeredWith, withNote, withoutNote, type Given } from '../../../src/items/answers.js'
 import { itemIdOf, threadIdOf } from '../../../src/items/board.js'
 import { unfollowedWarning } from '../../../src/items/heard.js'
-import { deliveriesOf, personOf, revisionOf, threadOf, threadStatusOf, type Deliveries, type Item, type Note, type Person, type Summary } from '../../../src/items/item.js'
-import type { Folds } from '../../../src/items/tree.js'
+import { deliveriesOf, noteLimit, personOf, revisionOf, threadOf, threadStatusOf, type Deliveries, type Item, type Note, type Person, type Summary } from '../../../src/items/item.js'
+import { noteOn, type Folds } from '../../../src/items/tree.js'
 import { api, NoAnswer, Refused } from './api.js'
 import { FileView, type ShownFile } from './drawing.js'
 import { inboxBoard, type Shelf } from './handle.js'
@@ -77,10 +77,60 @@ function optimistic(write: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
+type NoteWriter = { running: Promise<string | undefined> | null; latest: string | undefined; base: number; item: Summary; path: string }
+
+const noteWriters = new Map<string, NoteWriter>()
+
+function storedNote(item: Summary, path: string): Note | undefined {
+  const whole = inbox.item(item.id)
+  return whole === undefined ? undefined : noteOn(whole, personOf(inbox.shelf()?.person ?? {}, whole), path)
+}
+
+function keepNote(item: Summary, path: string, words: string): Promise<string | undefined> {
+  const key = `${item.id}:${path}`
+  const writer = noteWriters.get(key) ?? { running: null, latest: undefined, base: storedNote(item, path)?.version ?? 0, item, path }
+  noteWriters.set(key, writer)
+  writer.latest = words.slice(0, noteLimit)
+  writer.running ??= drainNote(writer).finally(() => (writer.running = null))
+  return writer.running
+}
+
+async function drainNote(writer: NoteWriter): Promise<string | undefined> {
+  let winner: string | undefined
+  while (writer.latest !== undefined) {
+    const words = writer.latest
+    writer.latest = undefined
+    const { item, path, base } = writer
+    const revision = revisionOf(inbox.item(item.id) ?? item)
+    const person = await inbox.write(item.id, (whole, was) => withNote(whole, was, path, revision, words, { base, from: 'browser' }), () => api.setNote(item.id, path, revision, words, base).then((sent) => sent.person)).catch((error: unknown) => (failed(error), undefined))
+    if (person === undefined) return undefined
+    const whole = inbox.item(item.id)
+    const stored = whole === undefined ? undefined : noteOn(whole, person, path)
+    const isKept = (stored?.words ?? '') !== words.trim()
+    if (isKept && writer.latest !== undefined) continue
+    writer.base = stored?.version ?? 0
+    winner = isKept ? (stored?.words ?? '') : undefined
+  }
+  return winner
+}
+
+function notesWritten(id: string): Promise<unknown> {
+  return Promise.all([...noteWriters].flatMap(([key, writer]) => (key.startsWith(`${id}:`) && writer.running !== null ? [writer.running] : [])))
+}
+
+addEventListener('pagehide', () => {
+  for (const writer of noteWriters.values()) {
+    if (writer.latest === undefined) continue
+    const revision = revisionOf(inbox.item(writer.item.id) ?? writer.item)
+    void api.setNote(writer.item.id, writer.path, revision, writer.latest, writer.running === null ? writer.base : writer.base + 1).catch(() => {})
+  }
+})
+
 function actionsFor(item: Summary): ItemActions {
   return {
-    answer: (given: Given) =>
-      optimistic(() => {
+    answer: async (given: Given) => {
+      await notesWritten(item.id)
+      return optimistic(() => {
         const seen = revisionOf(item)
         const sent = inbox.write(item.id, (whole, person) => answeredWith(whole, person, seen, given), () =>
           api.answer(item.id, seen, given).then(({ isUnheard }) => {
@@ -89,9 +139,10 @@ function actionsFor(item: Summary): ItemActions {
         )
         setDrawing((was) => ({ ...was, editing: null }))
         return sent
-      }),
+      })
+    },
     next: () => {},
-    setNote: (path: string, words: string) => optimistic(() => inbox.write(item.id, (whole, person) => withNote(whole, person, path, revisionOf(whole), words), () => api.setNote(item.id, path, revisionOf(item), words))),
+    keepNote: (path: string, words: string) => keepNote(item, path, words),
     dropNote: (note: Note) => void optimistic(() => inbox.write(item.id, (whole, person) => withoutNote(whole, person, note.path, note.revision), () => api.dropNote(item.id, note))),
     toggleFold: (key: string, isOpenNow: boolean) =>
       setDrawing((was) => {

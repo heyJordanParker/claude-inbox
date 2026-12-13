@@ -29,6 +29,8 @@ export type InboxState = {
     folds: Readonly<Record<string, boolean>>
     editing: string | null
     typed: Readonly<Record<string, string>>
+    fieldText: Readonly<Record<string, string>>
+    keptCopies: readonly string[]
     file: ShownFile | null
     heard: Heard
     claims: Readonly<Record<string, BoardClaim>>
@@ -39,5 +41,5 @@ export type InboxState = {
 
 export const initialState: InboxState = {
   memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, tasks: {}, goalTexts: {}, inboxCount: { listed: 0, unread: 0 } },
-  session: { view: 'session', kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, file: null, heard: {}, claims: {}, unfolded: [], openField: null },
+  session: { view: 'session', kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, fieldText: {}, keptCopies: [], file: null, heard: {}, claims: {}, unfolded: [], openField: null },
 }

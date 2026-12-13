@@ -2,6 +2,18 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.13] - 2026-12-13
+
+### Fixed
+
+- A comment or note is saved as you type, so Approve, Reject, or any answer always sends what you wrote, with no Enter or Save first. Closing the browser tab, reloading it, or reloading plugins keeps it too.
+- A comment typed while the agent revises the item moves to the new revision with your words.
+- When the browser and the Sidebar change the same comment at once, the words that lost are kept under Earlier notes and go to the agent too.
+
+### Changed
+
+- The ✎ button shows or hides a note field. In the browser, Return types a new line and ⌘↵ or Esc folds the field. In the Sidebar, Enter folds the field until Claude Code's fields can take ⌘↵.
+
 ## [0.10.12] - 2026-12-13
 
 ### Added

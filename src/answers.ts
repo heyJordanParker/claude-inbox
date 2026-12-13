@@ -1,9 +1,10 @@
 import { messageOf, type Mod } from '../node_modules/@cmodjs/core/mod.js'
-import { find, listedIn, rememberPerson, shownIn, storeOf, widenTo } from './actions.js'
+import { find, listedIn, personIn, rememberPerson, shownIn, storeOf, widenTo } from './actions.js'
 import * as core from './items/answers.js'
 import { isUnheard, unfollowedWarning } from './items/heard.js'
 import type { ViewId } from './items/board.js'
-import { nextAfter, revisionOf, type Item, type Kind, type Note, type Person } from './items/item.js'
+import { nextAfter, noteLimit, revisionOf, type Item, type Kind, type Note, type Person } from './items/item.js'
+import { noteOn } from './items/tree.js'
 import type { InboxState } from './state.js'
 
 const sending = new Set<string>()
@@ -12,6 +13,7 @@ export async function answer(mod: Mod<InboxState>, id: string, seen: number, giv
   if (sending.has(id)) return
   sending.add(id)
   try {
+    await notesWritten(mod, id)
     const item = find(mod, id)
     const next = nextAfter(listedIn(mod), item)
     const person = await core.answer(storeOf(mod), id, seen, given)
@@ -32,23 +34,73 @@ export async function answer(mod: Mod<InboxState>, id: string, seen: number, giv
   }
 }
 
-async function noted(mod: Mod<InboxState>, id: string, person: Promise<Person>): Promise<boolean> {
+async function noted(mod: Mod<InboxState>, id: string, person: Promise<Person>): Promise<Person | undefined> {
   try {
-    rememberPerson(mod, id, await person)
-    return true
+    const stored = await person
+    rememberPerson(mod, id, stored)
+    return stored
   } catch (error) {
-    if (!(error instanceof core.Moved)) throw error
+    if (!(error instanceof core.Moved) && !(error instanceof core.NotOffered)) throw error
     mod.toast.warning(error.message)
-    return false
+    return undefined
   }
 }
 
-export function setNote(mod: Mod<InboxState>, item: Item, path: string, words: string): Promise<boolean> {
-  return noted(mod, item.id, core.setNote(storeOf(mod), item, path, revisionOf(item), words))
+type NoteWriter = { running: Promise<void> | null; latest: string | undefined; base: number }
+
+const writersOf = new WeakMap<Mod<InboxState>, Map<string, NoteWriter>>()
+
+function noteWriters(mod: Mod<InboxState>): Map<string, NoteWriter> {
+  const known = writersOf.get(mod) ?? new Map<string, NoteWriter>()
+  writersOf.set(mod, known)
+  return known
 }
 
-export function dropNote(mod: Mod<InboxState>, item: Item, dropped: Note): Promise<boolean> {
-  return noted(mod, item.id, core.dropNote(storeOf(mod), item, dropped.path, dropped.revision))
+export function noteKeyOf(item: Item, path: string): string {
+  return `${item.id}:${path}`
+}
+
+export function openNote(mod: Mod<InboxState>, item: Item, path: string): void {
+  const key = noteKeyOf(item, path)
+  const stored = noteOn(item, personIn(mod, item), path)
+  if (!noteWriters(mod).has(key)) noteWriters(mod).set(key, { running: null, latest: undefined, base: stored?.version ?? 0 })
+  mod.state.session.fieldText = { ...mod.state.session.fieldText, [noteInputKey(key)]: stored?.words ?? '' }
+  setEditing(mod, key)
+}
+
+export function keepNote(mod: Mod<InboxState>, item: Item, path: string, words: string): Promise<void> {
+  const key = noteKeyOf(item, path)
+  const writer = noteWriters(mod).get(key) ?? { running: null, latest: undefined, base: noteOn(item, personIn(mod, item), path)?.version ?? 0 }
+  noteWriters(mod).set(key, writer)
+  writer.latest = words.slice(0, noteLimit)
+  writer.running ??= drain(mod, item.id, path, writer).finally(() => (writer.running = null))
+  return writer.running
+}
+
+async function drain(mod: Mod<InboxState>, id: string, path: string, writer: NoteWriter): Promise<void> {
+  const key = `${id}:${path}`
+  while (writer.latest !== undefined) {
+    const words = writer.latest
+    writer.latest = undefined
+    const item = find(mod, id)
+    const person = await noted(mod, id, core.setNote(storeOf(mod), item, path, revisionOf(item), words, { base: writer.base, from: 'sidebar' }))
+    if (person === undefined) return
+    const stored = noteOn(find(mod, id), person, path)
+    const isKept = (stored?.words ?? '') !== words.trim()
+    if (isKept && writer.latest !== undefined) continue
+    writer.base = stored?.version ?? 0
+    if (!isKept) continue
+    mod.state.session.fieldText = { ...mod.state.session.fieldText, [noteInputKey(key)]: stored?.words ?? '' }
+    if (words.trim() !== '') mod.state.session.keptCopies = [...new Set([...mod.state.session.keptCopies, key])]
+  }
+}
+
+function notesWritten(mod: Mod<InboxState>, id: string): Promise<unknown> {
+  return Promise.all([...noteWriters(mod)].flatMap(([key, writer]) => (key.startsWith(`${id}:`) && writer.running !== null ? [writer.running] : [])))
+}
+
+export async function dropNote(mod: Mod<InboxState>, item: Item, dropped: Note): Promise<void> {
+  await noted(mod, item.id, core.dropNote(storeOf(mod), item, dropped.path, dropped.revision, dropped.kept?.from))
 }
 
 export async function markRead(mod: Mod<InboxState>, item: Item): Promise<void> {

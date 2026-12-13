@@ -281,7 +281,7 @@ test('an item file that does not read as an item is skipped as unreadable, and t
 test('a reread names the item and person files deleted since the last read, and a read of every file names them too', async () => {
   const { disk, store, item } = await filed(proposal)
   const other = await createItem(store, question.title, (id) => itemOf(question, id))
-  await setNote(store, item, '', 0, 'Ship it')
+  await setNote(store, item, '', 0, 'Ship it', { base: 0, from: 'browser' })
   const reader = readerOf(store)
   expect((await reader.read()).gone).toEqual({ items: [], person: [] })
 
@@ -298,7 +298,7 @@ test('a reread names the item and person files deleted since the last read, and 
 test('two overlapping reads finish in the order they started, so the later one holds the newer person file', async () => {
   const { disk, store, item } = await filed(proposal)
   const reader = readerOf(store)
-  await setNote(store, item, '', 0, 'First')
+  await setNote(store, item, '', 0, 'First', { base: 0, from: 'browser' })
   let release = () => undefined as void
   const held = new Promise<void>((resolve) => (release = resolve))
   let reached = () => undefined as void
@@ -317,7 +317,7 @@ test('two overlapping reads finish in the order they started, so the later one h
   const finished: string[] = []
   const earlier = reader.read().then((fresh) => (finished.push('earlier'), fresh))
   await isHeld
-  await setNote(store, item, '', 0, 'Second')
+  await setNote(store, item, '', 0, 'Second', { base: 1, from: 'browser' })
   const later = reader.read().then((fresh) => (finished.push('later'), fresh))
   await new Promise((resolve) => setTimeout(resolve, 10))
   release()
@@ -330,13 +330,13 @@ test('two overlapping reads finish in the order they started, so the later one h
 test('a reread of person files reads only the one a view wrote, and the item changed names in both folders', async () => {
   const { disk, store, item } = await filed(proposal)
   const other = await createItem(store, question.title, (id) => itemOf(question, id))
-  await setNote(store, item, 'p0', 0, 'Name it')
-  await setNote(store, other, '', 0, 'Ask about pricing')
+  await setNote(store, item, 'p0', 0, 'Name it', { base: 0, from: 'browser' })
+  await setNote(store, other, '', 0, 'Ask about pricing', { base: 0, from: 'browser' })
   const items = await readItems(store)
   const person = await readPerson(store)
   expect(Object.keys(person.person).sort()).toEqual(['do-we-want-courses', 'exhaustive-match-needs-no-default'])
 
-  await setNote(store, other, '', 0, 'Ask about paid courses')
+  await setNote(store, other, '', 0, 'Ask about paid courses', { base: 1, from: 'browser' })
   disk.reads.length = 0
   const reread = await Promise.all([readItems(store, items.stamps), readPerson(store, person.stamps)])
 
@@ -361,11 +361,24 @@ test('an update to an id the store does not hold is refused', async () => {
   await expect(updateItem(store, 'gone', (fresh) => fresh)).rejects.toThrow('The inbox has nothing with the id gone.')
 })
 
+test('two surfaces that write one note from the same version keep the first write as the note and the other as a kept copy, and both go out with the answer', async () => {
+  const { store, item } = await filed(proposal)
+  await setNote(store, item, '', 0, 'From the Sidebar', { base: 0, from: 'sidebar' })
+  await setNote(store, item, '', 0, 'From the browser', { base: 0, from: 'browser' })
+
+  const person = await answer(store, item.id, 0, { kind: 'approve' })
+
+  expect(person.answers.at(-1)?.corrections?.map(({ words, kept }) => ({ words, from: kept?.from }))).toEqual([
+    { words: 'From the Sidebar', from: undefined },
+    { words: 'From the browser', from: 'browser' },
+  ])
+})
+
 test('a note save, an answer, and a read mark never change the item file', async () => {
   const { disk, store, item } = await filed(proposal)
   const before = await disk.read(itemPath(store, item.id))
 
-  await setNote(store, item, 'p0', 0, 'Name it')
+  await setNote(store, item, 'p0', 0, 'Name it', { base: 0, from: 'browser' })
   await dropNote(store, item, 'p0', 0)
   await markRead(store, item, 0)
   await answer(store, item.id, 0, { kind: 'approve' })
@@ -375,7 +388,7 @@ test('a note save, an answer, and a read mark never change the item file', async
 
 test('an answer carries the notes as corrections and empties them in one write of the person file', async () => {
   const { disk, store, item } = await filed(proposal)
-  await setNote(store, item, 'p0', 0, 'Say who writes the default')
+  await setNote(store, item, 'p0', 0, 'Say who writes the default', { base: 0, from: 'browser' })
   disk.writes.length = 0
 
   const person = await answer(store, item.id, 0, { kind: 'approve' })
@@ -383,7 +396,7 @@ test('an answer carries the notes as corrections and empties them in one write o
   expect(disk.writes.filter((path) => path === personPath(store, item.id))).toHaveLength(1)
   expect(person.notes).toEqual([])
   expect(person.lastRead).toBe(0)
-  expect(person.answers.map(({ kind, corrections, revision }) => ({ kind, corrections, revision }))).toEqual([{ kind: 'approve', corrections: [{ path: 'p0', target: 'Problem 1: A full match still demands a default', words: 'Say who writes the default', revision: 0 }], revision: 0 }])
+  expect(person.answers.map(({ kind, corrections, revision }) => ({ kind, corrections, revision }))).toEqual([{ kind: 'approve', corrections: [{ path: 'p0', target: 'Problem 1: A full match still demands a default', words: 'Say who writes the default', revision: 0, version: 1 }], revision: 0 }])
   expect(parsePerson(item.id, await disk.read(personPath(store, item.id)))).toEqual(person)
   expect(statusOf(item, person)).toBe('answered')
 })
@@ -392,7 +405,7 @@ test('a request for changes keeps the item open, and one with no note is refused
   const { store, item } = await filed(proposal)
 
   await expect(answer(store, item.id, 0, { kind: 'correct' })).rejects.toThrow(new NotOffered('Write a note before you request changes.'))
-  await setNote(store, item, 'p0', 0, 'Name it')
+  await setNote(store, item, 'p0', 0, 'Name it', { base: 0, from: 'browser' })
   expect(statusOf(item, await answer(store, item.id, 0, { kind: 'correct' }))).toBe('open')
 })
 
@@ -492,43 +505,49 @@ test('one read of the senders says both whether an item is archived and whether 
   expect([isArchived(unsubscribed, nobody(unsubscribed), running, {}), isFollowed(unsubscribed, running)]).toEqual([true, false])
 })
 
-test('a note names its part, replaces the note on that part and revision, and an empty one drops it', async () => {
+test('a note names its part, moves to the newest revision as it is edited, and an empty one drops it', async () => {
   const { store, item } = await filed(proposal)
   const target = 'Problem 1: A full match still demands a default'
-  const earlier = { path: 'p0', revision: 0, target, words: 'Written on revision 0' }
-  expect((await setNote(store, item, 'p0', 0, 'Written on revision 0')).notes).toEqual([earlier])
+  expect((await setNote(store, item, 'p0', 0, 'Written on revision 0', { base: 0, from: 'browser' })).notes).toEqual([{ path: 'p0', revision: 0, target, words: 'Written on revision 0', version: 1 }])
   const revised = await updateItem(store, item.id, (fresh) => ({ ...fresh, revisions: [...fresh.revisions, ...fresh.revisions] }))
 
-  const written = await setNote(store, revised, 'p0', 1, '  Say who writes it  ')
-  expect(written.notes).toEqual([earlier, { path: 'p0', revision: 1, target, words: 'Say who writes it' }])
-  expect((await setNote(store, revised, 'p0', 1, 'Name the precedent')).notes.map((each) => each.words)).toEqual(['Written on revision 0', 'Name the precedent'])
-  expect((await setNote(store, revised, 'p0', 1, '   ')).notes.map((each) => each.words)).toEqual(['Written on revision 0'])
-  expect((await dropNote(store, revised, 'p0', 0)).notes).toEqual([])
-  expect((await dropNote(store, revised, 'p0', 0)).notes).toEqual([])
-  expect((await setNote(store, revised, 'goal', 1, 'Say it in one line')).notes.map((each) => each.target)).toEqual(['Goal'])
+  const written = await setNote(store, revised, 'p0', 1, '  Say who writes it  ', { base: 1, from: 'browser' })
+  expect(written.notes).toEqual([{ path: 'p0', revision: 1, target, words: 'Say who writes it', version: 2 }])
+  expect((await setNote(store, revised, 'p0', 1, '   ', { base: 2, from: 'browser' })).notes).toEqual([])
+  expect((await setNote(store, revised, 'goal', 1, 'Say it in one line', { base: 0, from: 'browser' })).notes.map((each) => each.target)).toEqual(['Goal'])
   const asked = await filed(question)
-  expect((await setNote(asked.store, asked.item, 'why', 0, 'Name who waits')).notes.map((each) => each.target)).toEqual(['Why it matters'])
+  expect((await setNote(asked.store, asked.item, 'why', 0, 'Name who waits', { base: 0, from: 'browser' })).notes.map((each) => each.target)).toEqual(['Why it matters'])
+})
+
+test('a note longer than 15,000 characters is refused, and one written from an old version of the note is kept as a copy the remove control drops alone', async () => {
+  const { store, item } = await filed(proposal)
+  await expect(setNote(store, item, '', 0, 'x'.repeat(15_001), { base: 0, from: 'browser' })).rejects.toThrow(new NotOffered('A note holds at most 15,000 characters.'))
+  await setNote(store, item, '', 0, 'Ship it', { base: 0, from: 'sidebar' })
+  await setNote(store, item, '', 0, 'Ship it behind a flag', { base: 0, from: 'browser' })
+
+  expect((await dropNote(store, item, '', 0, 'browser')).notes.map(({ words, kept }) => [words, kept?.from])).toEqual([['Ship it', undefined]])
 })
 
 test('a note set or dropped on an item another view answered, or an agent withdrew, is refused as moved and changes nothing', async () => {
   const { store, item } = await filed(proposal)
-  await setNote(store, item, 'p0', 0, 'Written before the answer')
+  await setNote(store, item, 'p0', 0, 'Written before the answer', { base: 0, from: 'browser' })
   const answered = await answer(store, item.id, 0, { kind: 'reject' })
   const withdrawn = await filed(question)
   await updateItem(withdrawn.store, withdrawn.item.id, (fresh) => ({ ...fresh, withdrawal: { kind: 'withdraw', words: 'Moved to billing', revision: 0, by: origin, at: '2026-10-22T11:00:00.000Z' } }))
 
-  await expect(setNote(store, item, 'goal', 0, 'Too late')).rejects.toThrow(new Moved('"Exhaustive match needs no default" was answered while you wrote the note.'))
+  await expect(setNote(store, item, 'goal', 0, 'Too late', { base: 0, from: 'browser' })).rejects.toThrow(new Moved('"Exhaustive match needs no default" was answered while you wrote the note.'))
   await expect(dropNote(store, item, 'p0', 0)).rejects.toThrow(Moved)
-  await expect(setNote(withdrawn.store, withdrawn.item, 'why', 0, 'Too late')).rejects.toThrow(new Moved('"Do we want courses?" was withdrawn while you wrote the note.'))
+  await expect(setNote(withdrawn.store, withdrawn.item, 'why', 0, 'Too late', { base: 0, from: 'browser' })).rejects.toThrow(new Moved('"Do we want courses?" was withdrawn while you wrote the note.'))
   expect((await readPerson(store)).person[item.id]).toEqual(answered)
 })
 
-test('a note written on a revision the item moved past is refused as moved, and the person file stays as it was', async () => {
-  const { disk, store, item } = await filed(proposal)
+test('a note written on a revision the item moved past lands on the newest revision, where its part still is', async () => {
+  const { store, item } = await filed(proposal)
   await updateItem(store, item.id, (fresh) => ({ ...fresh, revisions: [...fresh.revisions, { ...origin, content: { ...proposal, goal: 'Enums ship with no boilerplate' }, at: '2026-10-22T11:00:00.000Z' }] }))
 
-  await expect(setNote(store, item, 'goal', 0, 'Say it in one line')).rejects.toThrow(new Moved('"Exhaustive match needs no default" was revised while you wrote the note. Read the new revision, then write it again.'))
-  expect(await disk.exists(personPath(store, item.id))).toBe(false)
+  const person = await setNote(store, item, 'goal', 0, 'Say it in one line', { base: 0, from: 'browser' })
+
+  expect(person.notes.map(({ revision, words }) => [revision, words])).toEqual([[1, 'Say it in one line']])
 })
 
 test('reading an item marks the revision the person saw, and a second read writes nothing', async () => {

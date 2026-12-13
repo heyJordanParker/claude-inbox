@@ -1,15 +1,15 @@
 import { startTransition, useEffect, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react'
 import { actionsOf, type Action, type Given } from '../../../src/items/answers.js'
 import { kindOf } from '../../../src/items/drawings.js'
-import { closedLine, closingLines, closingOf, current, earlierNotes, isWithAgent, kindName, noteOn, notePlaceholder, plural, precedentLine, sentCorrections, wording, type CardStatus, type Drawing, type Idea, type Item, type Note, type Person, type Senders, type Summary, type Thread } from '../../../src/items/item.js'
-import { childrenOf, drawingPath, evidenceOf, evidencePath, foldedLine, foldKey, folds, headingOf, ideaPath, ideasOf, isDrawingUnchanged, isLeftOpen, isUnfolded, readingOf, rootGroups, summaryOf, titleOf, unseenAt, withRemoved, type Folds, type Node, type Part, type Reading } from '../../../src/items/tree.js'
+import { closedLine, closingLines, closingOf, current, isWithAgent, kindName, noteLimit, notePlaceholder, revisionNumber, revisionOf, plural, precedentLine, sentCorrections, wording, type CardStatus, type Drawing, type Idea, type Item, type Note, type Person, type Senders, type Summary, type Thread } from '../../../src/items/item.js'
+import { childrenOf, drawingPath, earlierNotes, evidenceOf, evidencePath, foldedLine, foldKey, folds, headingOf, ideaPath, ideasOf, isDrawingUnchanged, isLeftOpen, isUnfolded, noteOn, readingOf, rootGroups, summaryOf, titleOf, unseenAt, withRemoved, type Folds, type Node, type Part, type Reading } from '../../../src/items/tree.js'
 import { DrawingSubject, DrawingView, type OpenFile } from './drawing.js'
 import { Text } from './inspector/message.tsx'
 
 export type ItemActions = {
   readonly answer: (given: Given) => Promise<boolean>
   readonly next: () => void
-  readonly setNote: (path: string, words: string) => Promise<boolean>
+  readonly keepNote: (path: string, words: string) => Promise<string | undefined>
   readonly dropNote: (note: Note) => void
   readonly toggleFold: (key: string, isOpen: boolean) => void
 }
@@ -125,26 +125,48 @@ function WordsForm({ id, label, words, placeholder, submit, hint, onSend, onCanc
   )
 }
 
+function NoteField({ shared, path, label }: { readonly shared: Shared; readonly path: string; readonly label: string }): ReactNode {
+  const [text, setText] = useState(() => noteOn(shared.item, shared.person, path)?.words ?? shared.person.notes.findLast((note) => note.path === path && note.kept === undefined)?.words ?? '')
+  const [isKept, setKept] = useState(false)
+  const fold = () => shared.setEditing(null)
+  return (
+    <div className="ask" aria-label={label}>
+      {isKept ? <p className="where">{wording.keptInBrowser}</p> : null}
+      <textarea
+        id={`note:${keyOf(shared.item, path)}`}
+        rows={3}
+        autoFocus
+        maxLength={noteLimit}
+        value={text}
+        onFocus={(event) => event.currentTarget.setSelectionRange(event.currentTarget.value.length, event.currentTarget.value.length)}
+        placeholder={notePlaceholder(label)}
+        onChange={(event) => {
+          const typed = event.target.value
+          setText(typed)
+          void shared.actions.keepNote(path, typed).then((winner) => {
+            if (winner === undefined) return
+            setText(winner)
+            setKept(true)
+          })
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
+            event.preventDefault()
+            fold()
+          }
+        }}
+      />
+      <div className="acts">
+        <span className="hint grow">{text.length >= noteLimit ? wording.noteLimitReached : 'Saved as you type · ⌘↵ or Esc folds'}</span>
+      </div>
+    </div>
+  )
+}
+
 function NoteOn({ shared, path, label = wording.note }: { readonly shared: Shared; readonly path: string; readonly label?: string }): ReactNode {
   const key = keyOf(shared.item, path)
   const note = noteOn(shared.item, shared.person, path)
-  if (shared.editing === key)
-    return (
-      <WordsForm
-        id={`note:${key}`}
-        label={label}
-        words={note?.words ?? ''}
-        placeholder={notePlaceholder(label)}
-        submit="Save"
-        hint="⌘↵ saves · Esc cancels"
-        onSend={async (words) => {
-          shared.setEditing(null)
-          return shared.actions.setNote(path, words)
-        }}
-        onCancel={() => shared.setEditing(null)}
-        autoFocus
-      />
-    )
+  if (shared.editing === key) return <NoteField shared={shared} path={path} label={label} />
   if (note === undefined) return null
   return (
     <button type="button" className="link-embed item-note" onClick={() => shared.setEditing(key)}>
@@ -401,11 +423,18 @@ function EarlierNotes({ shared }: { readonly shared: Shared }): ReactNode {
   return (
     <Section label={wording.earlierNotes}>
       <p className="where">{wording.earlierNotesHint}</p>
-      {earlier.map((note) => (
-        <button key={`${note.revision}:${note.path}`} type="button" className="link-embed item-note" title={`Drop the note on ${note.target}`} onClick={() => shared.actions.dropNote(note)}>
-          ✎ {`${note.target}: ${note.words}`}
-        </button>
-      ))}
+      {earlier.map((note) =>
+        note.kept === undefined && shared.editing === keyOf(shared.item, note.path) ? (
+          <div key={`gone:${note.path}`}>
+            <p className="where">{wording.pathGone(revisionNumber(revisionOf(shared.item)), revisionNumber(note.revision))}</p>
+            <NoteField shared={shared} path={note.path} label={note.target} />
+          </div>
+        ) : (
+          <button key={`${note.revision}:${note.path}:${note.kept?.from ?? ''}`} type="button" className="link-embed item-note" title={`Drop the note on ${note.target}`} onClick={() => shared.actions.dropNote(note)}>
+            ✎ {`${note.target}${note.kept === undefined ? '' : ` (${wording.keptCopy(note.kept.from, note.kept.at)})`}: ${note.words}`}
+          </button>
+        ),
+      )}
     </Section>
   )
 }

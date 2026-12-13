@@ -4,7 +4,7 @@ import type { Provided } from '../../node_modules/@cmodjs/core/mod.js'
 import { answer, dropNote, markRead, markUnread, Moved, NotOffered, remove, setNote, snooze, type Given } from '../../src/items/answers.js'
 import { isUnheard } from '../../src/items/heard.js'
 import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
-import { deliveriesOf, isUnnamed, personOf, sendersFor, summaryOf, type Item, type Person, type Senders } from '../../src/items/item.js'
+import { deliveriesOf, isUnnamed, personOf, sendersFor, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
 import { itemOf, itemPath, readerOf, repositoriesPath, rereadMs, type Changed, type Store } from '../../src/items/store.js'
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
@@ -46,6 +46,8 @@ const localNames = new Set([host, 'localhost'])
 const pollMs = 500
 
 const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+
+const isSurface = (value: unknown): value is Surface => value === 'sidebar' || value === 'browser'
 
 const attachmentRoute = /^\/api\/attachments\/([^/]+)$/
 
@@ -263,11 +265,12 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       return json(200, { person: answered, isUnheard: isUnheard(item, answered, senders) })
     }
     if (action === 'notes' && (request.method === 'PUT' || request.method === 'DELETE')) {
-      const { path, revision, words } = await bodyOf(request)
+      const { path, revision, words, base, from, kept } = await bodyOf(request)
       if (typeof path !== 'string' || typeof revision !== 'number' || !Number.isInteger(revision)) throw new Refusal(400, '"path" must be a string and "revision" a revision number.')
-      if (request.method === 'DELETE') return json(200, { person: await dropNote(store, item, path, revision) })
-      if (typeof words !== 'string') throw new Refusal(400, '"words" must be a string.')
-      return json(200, { person: await setNote(store, item, path, revision, words) })
+      if (kept !== undefined && !isSurface(kept)) throw new Refusal(400, '"kept" must be "sidebar" or "browser".')
+      if (request.method === 'DELETE') return json(200, { person: await dropNote(store, item, path, revision, kept) })
+      if (typeof words !== 'string' || typeof base !== 'number' || !Number.isInteger(base) || !isSurface(from)) throw new Refusal(400, '"words" must be a string, "base" the note version it was typed on, and "from" "sidebar" or "browser".')
+      return json(200, { person: await setNote(store, item, path, revision, words, { base, from }) })
     }
     if (action === 'read' && request.method === 'POST') return json(200, { person: await markRead(store, item, seenOf(await bodyOf(request))) })
     if (action === 'unread' && request.method === 'POST') return json(200, { person: await markUnread(store, item) })

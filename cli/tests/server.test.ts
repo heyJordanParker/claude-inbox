@@ -290,7 +290,7 @@ test('the server saves the repository of each item project, so a session start r
 test("the stream's first frame lists every item, every person file, the repository of each project and of the asked one, and the build its shell names", async () => {
   const { project, store, item, call } = await started()
   const heard = await watched(call)
-  await setNote(store, item, '', 0, 'Looks right')
+  await setNote(store, item, '', 0, 'Looks right', { base: 0, from: 'browser' })
   await heard('Looks right')
 
   const [name, listed] = await firstFrame(await call('/api/events?project=/elsewhere'))
@@ -361,7 +361,7 @@ test('GET /api/items answers every item whole, so the tab opens any item from me
 
 test('an Approve through the API stores the answer core.answer stores, with the notes, and says a running session hears it', async () => {
   const { store, item, call } = await started()
-  await setNote(store, item, '', 0, 'Ship it')
+  await setNote(store, item, '', 0, 'Ship it', { base: 0, from: 'browser' })
 
   const approved = await call(`/api/items/${item.id}/answer`, { method: 'POST', body: { seen: 0, kind: 'approve' } })
   const body = (await approved.json()) as { person: Person; isUnheard: boolean }
@@ -371,7 +371,7 @@ test('an Approve through the API stores the answer core.answer stores, with the 
   expect(Object.keys(body).sort()).toEqual(['isUnheard', 'person'])
   expect(body.isUnheard).toBe(false)
   expect(personFile(store, item.id)).toEqual(body.person)
-  expect(body.person.answers.map(({ kind, revision, corrections }) => ({ kind, revision, corrections }))).toEqual([{ kind: 'approve', revision: 0, corrections: [{ path: '', target: 'the whole item', words: 'Ship it', revision: 0 }] }])
+  expect(body.person.answers.map(({ kind, revision, corrections }) => ({ kind, revision, corrections }))).toEqual([{ kind: 'approve', revision: 0, corrections: [{ path: '', target: 'the whole item', words: 'Ship it', revision: 0, version: 1 }] }])
   expect([body.person.notes, body.person.lastRead]).toEqual([[], 0])
   expect(again.status).toBe(409)
   expect(await again.json()).toEqual({ error: `"${proposal.title}" was answered while you read it.` })
@@ -432,26 +432,23 @@ test('an answer is recorded and warns of no stopped session when cmod cannot lis
   expect(personFile(store, item.id).answers.map((each) => each.kind)).toEqual(['approve'])
 })
 
-test('PUT notes stores a note on the revision the person saw, refuses one the item moved past, and DELETE drops a note on an earlier revision, again with no error', async () => {
+test('PUT notes stores a note with its version, a write from an old version as a kept copy, carries a note to the newest revision, and DELETE drops one copy', async () => {
   const { store, item, call } = await started()
+  const put = (body: Record<string, unknown>) => call(`/api/items/${item.id}/notes`, { method: 'PUT', body: { path: 'p0', revision: 0, from: 'browser', ...body } })
 
-  const set = (await (await call(`/api/items/${item.id}/notes`, { method: 'PUT', body: { path: 'p0', revision: 0, words: 'Name the default case' } })).json()) as { person: Person }
-  const emptied = (await (await call(`/api/items/${item.id}/notes`, { method: 'PUT', body: { path: 'p0', revision: 0, words: '' } })).json()) as { person: Person }
-  const unnumbered = await call(`/api/items/${item.id}/notes`, { method: 'PUT', body: { path: 'p0', words: 'No revision' } })
-  await call(`/api/items/${item.id}/notes`, { method: 'PUT', body: { path: '', revision: 0, words: 'Written on revision 0' } })
-  const revised = await updateItem(store, item.id, (fresh) => ({ ...fresh, revisions: [...fresh.revisions, { ...origin, content: proposal, at: '2026-10-22T11:00:00.000Z' }] }))
-  const moved = await call(`/api/items/${item.id}/notes`, { method: 'PUT', body: { path: '', revision: 0, words: 'Written after the revise' } })
-  const dropped = await call(`/api/items/${item.id}/notes`, { method: 'DELETE', body: { path: '', revision: 0 } })
-  const absent = await call(`/api/items/${item.id}/notes`, { method: 'DELETE', body: { path: '', revision: 0 } })
+  const set = (await (await put({ words: 'Name the default case', base: 0 })).json()) as { person: Person }
+  const kept = (await (await put({ words: 'Typed in the Sidebar', base: 0, from: 'sidebar' })).json()) as { person: Person }
+  const unversioned = await put({ words: 'No version' })
+  await updateItem(store, item.id, (fresh) => ({ ...fresh, revisions: [...fresh.revisions, { ...origin, content: proposal, at: '2026-10-22T11:00:00.000Z' }] }))
+  const carried = (await (await put({ words: 'Name the default case first', base: 1 })).json()) as { person: Person }
+  const dropped = await call(`/api/items/${item.id}/notes`, { method: 'DELETE', body: { path: 'p0', revision: 0, kept: 'sidebar' } })
 
-  expect(set.person.notes).toEqual([{ path: 'p0', revision: 0, target: 'Problem 1: A full match still demands a default', words: 'Name the default case' }])
-  expect(emptied.person.notes).toEqual([])
-  expect(unnumbered.status).toBe(400)
-  expect(revised.revisions.length).toBe(2)
-  expect([moved.status, await moved.json()]).toEqual([409, { error: `"${proposal.title}" was revised while you wrote the note. Read the new revision, then write it again.` }])
+  expect(set.person.notes).toEqual([{ path: 'p0', revision: 0, target: 'Problem 1: A full match still demands a default', words: 'Name the default case', version: 1 }])
+  expect(kept.person.notes.map(({ words, kept: copy }) => [words, copy?.from])).toEqual([['Name the default case', undefined], ['Typed in the Sidebar', 'sidebar']])
+  expect(unversioned.status).toBe(400)
+  expect(carried.person.notes.map(({ revision, words }) => [revision, words])).toEqual([[0, 'Typed in the Sidebar'], [1, 'Name the default case first']])
   expect(dropped.status).toBe(200)
-  expect(personFile(store, item.id).notes).toEqual([])
-  expect(absent.status).toBe(200)
+  expect(personFile(store, item.id).notes.map(({ words }) => words)).toEqual(['Name the default case first'])
 })
 
 test('read marks the revision the person saw, even after the item moved past it, and never lowers what the person read', async () => {
@@ -470,7 +467,7 @@ test('read marks the revision the person saw, even after the item moved past it,
 
 test('a tab that opens three streams and reads one revision twice gets one changed event, the first read, since the second changes nothing', async () => {
   const { store, item, call } = await started()
-  await setNote(store, item, '', 0, 'Written before the tab opened')
+  await setNote(store, item, '', 0, 'Written before the tab opened', { base: 0, from: 'browser' })
   await new Promise((resolve) => setTimeout(resolve, 700))
   const watching = (await call('/api/events')).body?.pipeThrough(new TextDecoderStream()).getReader()
   let text = ''
@@ -530,7 +527,7 @@ test('the event stream sends one changed event with the person file within a sec
 
   const onOpen = await nextEvent()
   const noted = Date.now()
-  await setNote(store, item, '', 0, 'Looks right')
+  await setNote(store, item, '', 0, 'Looks right', { base: 0, from: 'browser' })
   const onNote = await nextEvent()
   const noteMs = Date.now() - noted
   const filedAt = Date.now()
@@ -571,7 +568,7 @@ test('a tab hears the listing first and then each change on one connection, and 
   }
 
   await until(1)
-  await setNote(store, item, '', 0, 'Written once the stream opened')
+  await setNote(store, item, '', 0, 'Written once the stream opened', { base: 0, from: 'browser' })
   await until(2)
   following.resync()
   await until(3)
@@ -582,7 +579,7 @@ test('a tab hears the listing first and then each change on one connection, and 
 
 test('the event stream names an item file and a person file that were deleted, so a tab drops them', async () => {
   const { store, item, call } = await started()
-  await setNote(store, item, '', 0, 'Looks right')
+  await setNote(store, item, '', 0, 'Looks right', { base: 0, from: 'browser' })
   const heard = await watched(call)
   await heard('Looks right')
 
@@ -607,7 +604,7 @@ test('a reread that fails is tried again on the next poll, so the change still r
   await heard('event: listed')
 
   isFailing = true
-  await setNote(store, item, '', 0, 'Written while a reread failed')
+  await setNote(store, item, '', 0, 'Written while a reread failed', { base: 0, from: 'browser' })
 
   await heard('Written while a reread failed')
 })
@@ -636,7 +633,7 @@ test('a tab that closed its event stream never stops the change reaching another
   expect(closed.status).toBe(200)
   closing.abort()
 
-  await setNote(store, item, '', 0, 'Looks right')
+  await setNote(store, item, '', 0, 'Looks right', { base: 0, from: 'browser' })
   const received = (async () => {
     let text = ''
     while (!text.includes('event: changed')) {
