@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.15] - 2026-12-13
+
+### Fixed
+
+- The goal you type in the Tasks view saves when you press Enter, instead of the field clearing with nothing saved.
+
 ## [0.10.14] - 2026-12-13
 
 ### Fixed
