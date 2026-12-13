@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
-import { importRequirements, type ImportBoard } from '../scripts/import-requirements.js'
+import { importRequirements, type ImportBoard } from '../../../scripts/import-requirements.js'
 
-const folder = `${import.meta.dir}/fixtures/goals`
+const folder = `${import.meta.dir}/fixtures`
 
 const files: Readonly<Record<string, string>> = Object.fromEntries(readdirSync(folder).map((name) => [name, readFileSync(`${folder}/${name}`, 'utf8')]))
 

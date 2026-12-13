@@ -91,7 +91,17 @@ requirements, 1 call with session=a|b|...: median 272 ms
 11 whole threads read in parallel: 96 to 139 ms (3 runs)
 ```
 
-A load today costs the 23 task calls. After this change it costs those, plus one requirements call, plus up to 11 thread reads for its own session. All of them run in the `every` tick, off the hook path. The `requirements` channel was empty when measured, because a test post would land on Jordan's Board. The builder measures again after the import, from inside the mod, and the Evidence holds that figure.
+A load today costs the 23 task calls. After this change it costs those, plus one requirements call, plus up to 11 thread reads for its own session. All of them run in the `every` tick, off the hook path. The `requirements` channel was empty when measured, because a test post would land on Jordan's Board.
+
+## Load bar
+
+The build passes only when all three hold after the import, with the 30 imported requirements on the Board and at least 23 sessions running:
+
+1. **Every-tick read:** the requirements part of one `every` tick, which is the one roots call plus this session's thread reads, takes at most 150 ms median and 300 ms at worst, over 20 ticks. It is measured inside the mod with `timed` from `src/timed.ts`, and logged per tick.
+2. **Whole tick:** no `every` tick takes more than 200 ms longer than the same tick on v0.10.15 in the same session count. `timed` already logs any listener held over 200 ms, so no new log line from a hook may appear in a 5-minute live session.
+3. **Hooks:** the turn-end and prompt hooks make no Board call. They read `session.unfiled` and the map. The second red test counts every fake Board call during `beforeTurnEnd` and `beforePrompt` after a filing, and expects none.
+
+A miss blocks the release. Then the fix is a cheaper read, never a higher bar.
 
 ## Lifecycle
 
@@ -165,24 +175,27 @@ scripts/
 └── import-requirements.ts  + one-off, deleted after its run
 tests/
 ├── board.ts            ~ fake post, reply, threads, thread, label
-├── requirements.test.ts    + red today, then the 32aba8d^ goals tests ported
-├── import-requirements.test.ts + red today, deleted with the script
-└── fixtures/goals/     + invented old-format files, deleted with the script
+├── requirements.test.ts    + moved from the design folder in the build's first commit, then the 32aba8d^ goals tests ported
+├── import-requirements.test.ts + moved from the design folder, deleted with the script
+└── fixtures/goals/     + moved from the design folder, deleted with the script
 ```
 
 ## Red tests, failing today
 
-```text
-$ bun test tests/requirements.test.ts
-error: inbox has no tool file. Add it in setup with mod.use(tool({ name: 'file', … })).
- 0 pass, 1 fail
+They live beside this design as `*.red-test.ts`, which `bun test` does not pick up, so main stays green. The builder's first commit moves them into `tests/` and fixes their import paths.
 
-$ bun test tests/import-requirements.test.ts
-error: Cannot find module '../scripts/import-requirements.js'
+```text
+$ bun test ./docs/agents/20261214-requirements/requirements.red-test.ts
+error: inbox has no tool file. Add it in setup with mod.use(tool({ name: 'file', … })).
+ 0 pass, 2 fail
+
+$ bun test ./docs/agents/20261214-requirements/import-requirements.red-test.ts
+error: Cannot find module '../../../scripts/import-requirements.js'
  0 pass, 1 fail
 ```
 
-- `requirements.test.ts` files one prompt with an exact quote. It checks that the unfiled prompt refuses the turn end, `read` returns the requirement with the quote, the compaction note repeats the quote, and the turn end passes after filing.
-- `import-requirements.test.ts` imports the fixture twice. It checks that each requirement and quote lands word for word, multi-line and non-ASCII quotes included, exactly once. It also checks that the probe session's never lands.
+- The second test in `requirements.red-test.ts` files a prompt, then counts the fake Board's calls during `beforeTurnEnd` and `beforePrompt`, and expects none.
+- `requirements.red-test.ts`'s first test files one prompt with an exact quote. It checks that the unfiled prompt refuses the turn end, `read` returns the requirement with the quote, the compaction note repeats the quote, and the turn end passes after filing.
+- `import-requirements.red-test.ts` imports the fixture twice. It checks that each requirement and quote lands word for word, multi-line and non-ASCII quotes included, exactly once. It also checks that the probe session's never lands.
 
 Both tests run in cmod's test kit and on a fake Board. Neither touches `~/.local/share/cmod/data/inbox`.
