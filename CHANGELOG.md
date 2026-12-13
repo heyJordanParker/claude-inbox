@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.9] - 2026-12-13
+
+### Fixed
+
+- The inbox reads each session's tasks once and follows each change, instead of asking every device for every task list about twice a second.
+
 ## [0.10.8] - 2026-12-13
 
 ### Changed

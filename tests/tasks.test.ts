@@ -29,6 +29,7 @@ function tested(options: { readonly files?: Record<string, string>; readonly rul
     return { ...ran, stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
   }
   mod.fakes.process.spawn = () => serving()
+  board.connect((event) => mod.providers[0].tell('Event', event))
   return Object.assign(mod, { board })
 }
 
@@ -131,6 +132,7 @@ test('a task that waits on an item is planned again once the user answers, and s
   await called(mod, 'wait', { task: 't1', on: item })
 
   await mod.shown.view.input(`answer:${item}`, 'Yes')
+  await read(mod)
   await mod.settle()
   const answered = (await read(mod)).tasks[0]?.state
   await called(mod, 'start', { task: 't1' })
