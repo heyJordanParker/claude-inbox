@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.8] - 2026-12-13
+
+### Changed
+
+- The inbox builds on @cmodjs/core 20.13.0 and needs cmod 20.13.0, so an idle session no longer polls Skill folders and files.
+
 ## [0.10.7] - 2026-12-12
 
 ### Fixed
