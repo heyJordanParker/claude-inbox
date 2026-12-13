@@ -159,7 +159,7 @@ function boardProvider(reply: (thread: string, given: Reply) => Promise<unknown>
   const board = Promise.withResolvers<Board>()
   const provide: Provide = async (boardMethods) => {
     board.resolve(boardMethods)
-    return { board: { tell: (event: string, payload: unknown) => void boardTold.push([event, payload]), ask: async () => [], remove: () => undefined }, reply, onDeviceChange: (listener: (device: string) => unknown) => void deviceListeners.push(listener) }
+    return { board: { tell: (event: string, payload: unknown) => void boardTold.push([event, payload]), ask: async () => [], remove: () => undefined }, reply, download: async (id: string) => ({ type: 'image/png', data: Buffer.from(`png of ${id}`).toString('base64') }), onDeviceChange: (listener: (device: string) => unknown) => void deviceListeners.push(listener) }
   }
   const deviceChanged = async (device: string) => {
     for (const listener of deviceListeners) await listener(device)
@@ -696,6 +696,17 @@ test('inbox serve that cannot start ends its output with one line naming why, wh
 
   expect(exitCode).toBe(1)
   expect(stderr.trim().split('\n').at(-1)).toMatch(/^inbox serve could not start: EISDIR/)
+})
+
+test("GET /api/attachments/<id> answers a Board file's bytes with its type, so an inbox item draws an image it links as attachment:<id>", async () => {
+  const provider = boardProvider()
+  const serving = await serve({ store: storeIn(folder(), disk), port: 0, senders: async () => titles, repositoryOf: async (each) => `${each}/.git`, provide: provider.provide })
+  cleanups.push(() => serving.stop())
+  await provider.board
+
+  const response = await fetch(`http://127.0.0.1:${serving.port}/api/attachments/6649fe37-f812`)
+
+  expect([response.status, response.headers.get('content-type'), await response.text()]).toEqual([200, 'image/png', 'png of 6649fe37-f812'])
 })
 
 async function boardServed() {

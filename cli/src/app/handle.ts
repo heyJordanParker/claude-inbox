@@ -290,6 +290,7 @@ export function inboxBoard(): Inbox {
     as: () => handle,
     me: async () => me,
     discovery: () => refused('discovery'),
+    download: (id: string) => fetch(`/api/attachments/${encodeURIComponent(id)}`).then((response) => (response.ok ? response : Promise.reject(new BoardError('not_found', `The inbox could not read the Board file ${id}.`, response.status)))),
     channels: async () => {
       await loaded
       const counts = new Map<string, number>()

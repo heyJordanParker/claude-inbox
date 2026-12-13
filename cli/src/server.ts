@@ -17,6 +17,7 @@ export type { Board }
 export type Provide = (board: Board) => Promise<{
   readonly board: Provided<'cmod/Board'>
   readonly reply: (thread: string, reply: Reply) => Promise<unknown>
+  readonly download: (id: string) => Promise<{ readonly type: string; readonly data: string }>
   readonly onDeviceChange: (listener: (device: string) => unknown) => void
 }>
 
@@ -45,6 +46,8 @@ const localNames = new Set([host, 'localhost'])
 const pollMs = 500
 
 const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+
+const attachmentRoute = /^\/api\/attachments\/([^/]+)$/
 
 const threadReplyRoute = /^\/api\/threads\/([^/]+)\/replies$/
 
@@ -294,6 +297,12 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     }
     if (pathname === '/api/events' && request.method === 'GET') return events(request, url, server)
     if (pathname === '/api/outbox' && request.method === 'GET') return json(200, { pending: outbox.pending() })
+    const [, attachment] = attachmentRoute.exec(pathname) ?? []
+    if (attachment !== undefined && request.method === 'GET') {
+      if (provided === undefined) throw new Refusal(503, 'inbox serve is not connected to cmod serve, so it holds no Board file.')
+      const file = await provided.download(decodeURIComponent(attachment))
+      return new Response(Buffer.from(file.data, 'base64'), { headers: { 'content-type': file.type, 'cache-control': 'private, max-age=31536000, immutable' } })
+    }
     if (pathname === '/api/items' && request.method === 'GET') return compressed(request, [...items.values()])
     const [, thread] = threadReplyRoute.exec(pathname) ?? []
     if (thread !== undefined && request.method === 'POST') return json(200, await outbox.send(decodeURIComponent(thread), replyOf(await bodyOf(request))))

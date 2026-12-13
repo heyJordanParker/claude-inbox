@@ -1,6 +1,6 @@
 import { Clock, Ellipsis, FileText, MessageSquare, SmilePlus, Tag } from 'lucide-react'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import Markdown from 'react-markdown'
+import Markdown, { defaultUrlTransform } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 import type { Attachment, MessageView, SchemaView } from '@vercel/board'
@@ -68,12 +68,42 @@ const remarkMentions = (names: Record<string, string>) => () => {
 }
 
 const NO_NAMES: Record<string, string> = {}
+const ATTACHED = 'attachment:'
+const keptUrl = (url: string) => (url.startsWith(ATTACHED) ? url : defaultUrlTransform(url))
+
+function AttachedImage({ id, label }: { id: string; label: string }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    board.attachmentUrl(id).then(
+      (next) => live && setUrl(next),
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [id])
+  return (
+    <button className="attachment-media" title={`${label} · click to open`} onClick={() => url && window.open(url, '_blank', 'noopener')}>
+      {url && <img src={url} alt={label} />}
+    </button>
+  )
+}
+
 const COMPONENTS = {
-  a: ({ href, children }: { href?: string; children?: ReactNode }) => (
-    <a href={href} target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  ),
+  a: ({ href, children }: { href?: string; children?: ReactNode }) =>
+    href?.startsWith(ATTACHED) ? (
+      <button className="file" onClick={() => void board.saveAttachment({ id: href.slice(ATTACHED.length), name: typeof children === 'string' ? children : 'file' } as Attachment)}>
+        <FileText size={14} strokeWidth={1.75} />
+        <span className="file-name">{children}</span>
+      </button>
+    ) : (
+      <a href={href} target="_blank" rel="noreferrer">
+        {children}
+      </a>
+    ),
+  img: ({ src, alt }: { src?: string; alt?: string }) =>
+    src?.startsWith(ATTACHED) ? <AttachedImage id={src.slice(ATTACHED.length)} label={alt ?? ''} /> : <img src={src} alt={alt ?? ''} />,
 }
 
 /**
@@ -84,7 +114,7 @@ export const Text = memo(function Text({ text, edited = false, names = NO_NAMES 
   const plugins = useMemo(() => [remarkGfm, remarkBreaks, remarkMentions(names)], [names])
   return (
     <div className="text" {...nativeMenu}>
-      <Markdown remarkPlugins={plugins} components={COMPONENTS} skipHtml>
+      <Markdown remarkPlugins={plugins} components={COMPONENTS} urlTransform={keptUrl} skipHtml>
         {text}
       </Markdown>
       {edited && <span className="edited"> (edited)</span>}
