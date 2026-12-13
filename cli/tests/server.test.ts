@@ -78,12 +78,13 @@ async function started({ senders = async () => titles, served = disk, provide }:
   symlinkSync(join(root, 'secret.txt'), join(project, 'src/escape.ts'))
   const store = storeIn(join(root, 'data'), disk)
   const item = await createItem(store, proposal.title, (id) => itemOf(proposal, project, id))
-  const serving: Serving = await serve({ store: storeIn(store.folder, served), port: 0, senders, repositoryOf: async (each) => `${each}/.git`, ...(provide === undefined ? {} : { provide }) })
+  let toldSessions = (): void => undefined
+  const serving: Serving = await serve({ store: storeIn(store.folder, served), port: 0, senders, repositoryOf: async (each) => `${each}/.git`, onSessionsChange: (listener) => ((toldSessions = listener), { close: () => undefined }), ...(provide === undefined ? {} : { provide }) })
   cleanups.push(() => serving.stop())
   const address = `127.0.0.1:${serving.port}`
   const call = (path: string, init: { readonly method?: string; readonly body?: unknown; readonly headers?: Record<string, string> } = {}) =>
     fetch(`http://${address}${path}`, { method: init.method ?? 'GET', ...(init.headers === undefined ? {} : { headers: init.headers }), ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }) })
-  return { project, store, item, address, call }
+  return { project, store, item, address, call, sessionsChanged: () => toldSessions() }
 }
 
 function personFile(store: Store, id: string): Person {
@@ -314,41 +315,33 @@ test('the listing holds each revision by its title alone, and the item route giv
   expect(opened.revisions[0]?.content).toEqual(proposal)
 })
 
-test("every frame names each item's sessions by the title cmod lists now, and a rename reaches the tabs on the 30 second reread", async () => {
-  jest.useFakeTimers()
+test("every frame names each item's sessions by the title cmod lists now, and a rename reaches the tabs when cmod tells a session change", async () => {
   cleanups.push(() => {
-    jest.useRealTimers()
     titles = { planner: { title: 'schema planning', color: 'purple' } }
   })
-  const { call } = await started()
+  const { call, sessionsChanged } = await started()
   const heard = await watched(call)
   await heard('"senders":{"planner":{"title":"schema planning","color":"purple"}}')
 
   titles = { planner: { title: 'billing planning', color: 'green' } }
-  jest.advanceTimersByTime(30_000)
-  jest.useRealTimers()
+  sessionsChanged()
 
   await heard('event: changed\ndata: {"items":[],"person":{},"gone":{"items":[],"person":[]},"senders":{"planner":{"title":"billing planning","color":"green"}}}')
-  await new Promise((resolve) => setTimeout(resolve, 100))
 })
 
-test('every frame says whether each session runs, so a session that stops moves its items to the Archive in the tabs on the 30 second reread', async () => {
-  jest.useFakeTimers()
+test('every frame says whether each session runs, so a session that stops moves its items to the Archive in the tabs when cmod tells a session change', async () => {
   cleanups.push(() => {
-    jest.useRealTimers()
     titles = { planner: { title: 'schema planning', color: 'purple' } }
   })
   titles = { planner: { title: 'schema planning', color: 'purple', isRunning: true } }
-  const { call } = await started()
+  const { call, sessionsChanged } = await started()
   const heard = await watched(call)
   await heard('"senders":{"planner":{"title":"schema planning","color":"purple","isRunning":true}}')
 
   titles = { planner: { title: 'schema planning', color: 'purple', isRunning: false } }
-  jest.advanceTimersByTime(30_000)
-  jest.useRealTimers()
+  sessionsChanged()
 
   await heard('event: changed\ndata: {"items":[],"person":{},"gone":{"items":[],"person":[]},"senders":{"planner":{"title":"schema planning","color":"purple","isRunning":false}}}')
-  await new Promise((resolve) => setTimeout(resolve, 100))
 })
 
 test('GET /api/items answers every item whole, so the tab opens any item from memory', async () => {
@@ -589,7 +582,9 @@ test('the event stream names an item file and a person file that were deleted, s
   await heard(`"gone":{"items":["${item.id}"],"person":["${item.id}"]}`)
 })
 
-test('a reread that fails is tried again on the next poll, so the change still reaches the tab', async () => {
+test('a reread that fails is tried again on the 30 second reread, so the change still reaches the tab', async () => {
+  jest.useFakeTimers()
+  cleanups.push(() => void jest.useRealTimers())
   let isFailing = false
   const failingOnce: Disk = {
     ...disk,
@@ -605,6 +600,9 @@ test('a reread that fails is tried again on the next poll, so the change still r
 
   isFailing = true
   await setNote(store, item, '', 0, 'Written while a reread failed', { base: 0, from: 'browser' })
+  while (isFailing) await new Promise((resolve) => setImmediate(resolve))
+  jest.advanceTimersByTime(30_000)
+  jest.useRealTimers()
 
   await heard('Written while a reread failed')
 })

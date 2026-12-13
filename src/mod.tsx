@@ -8,7 +8,7 @@ import { isWriting, markRead, setEditing, view } from './answers.js'
 import { afterNote, installGates, toastWaiting } from './gates.js'
 import { channel } from './items/board.js'
 import { current as contentOf, type Item } from './items/item.js'
-import { rereadMs, savedServer, serverPath, type Server } from './items/store.js'
+import { repositoriesPath, savedServer, serverPath, type Server } from './items/store.js'
 import { closeField } from './fields.js'
 import { LinkedBlock } from './links.js'
 import { fileView, showFile } from './views/file.js'
@@ -97,12 +97,14 @@ export const inbox = defineMod({
     const loaded = startDelivery(mod)
       .then(() => load(mod))
       .then(() => toastWaiting(mod, linked, true))
-    fs.onChange({ path: store.changed }, reload)
+    fs.onChange({ path: [store.changed, repositoriesPath(store)] }, reload)
     board.onEvent({ message: { channel } }, reload)
-    board.onEvent({ message: { channel: taskChannel } }, timed(mod, 'heard a task', (event: BoardEvent) => heard(mod, event)))
+    board.onEvent({ message: { channel: taskChannel } }, timed(mod, 'heard a task', (event: BoardEvent) => {
+      heard(mod, event)
+      return toastWaiting(mod, linked)
+    }))
     mod.every(renewMs, timed(mod, 'renewClaims', () => renewClaims(mod)))
     void followProgress(mod)
-    mod.every(rereadMs, reload)
     void providers('cmod/Sessions').then((each) => {
       for (const watch of each) watch.onChange(timed(mod, 'learnSessions', (change: { readonly part: string }) => (sessionParts.has(change.part) ? learnSessions(mod) : undefined)))
     })

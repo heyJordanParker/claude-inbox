@@ -2,6 +2,13 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.16] - 2026-12-14
+
+### Fixed
+
+- An idle session no longer rereads the inbox every 30 seconds or redraws its widgets when nothing changed. It rereads only when a file changes, so the inbox costs an idle session almost no CPU.
+- The browser inbox program no longer checks for changes twice a second or lists every session every 30 seconds. It hears file changes and session changes as they happen.
+
 ## [0.10.15] - 2026-12-13
 
 ### Fixed

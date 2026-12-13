@@ -251,7 +251,7 @@ test('the store files an item under an id from its title, writes which item chan
   const { disk, store, item } = await filed(proposal)
 
   expect(item.id).toBe('exhaustive-match-needs-no-default')
-  expect(await disk.read('/data/changed')).toBe(`${item.updatedAt} exhaustive-match-needs-no-default\n`)
+  expect(await disk.read('/data/changed')).toMatch(new RegExp(`^${item.updatedAt} exhaustive-match-needs-no-default [0-9a-f-]{36}\\n$`))
   expect((await readItems(store)).items).toEqual([item])
 })
 

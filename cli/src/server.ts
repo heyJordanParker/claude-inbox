@@ -1,3 +1,4 @@
+import { watch } from 'node:fs'
 import { readFile, realpath } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import type { Provided } from '../../node_modules/@cmodjs/core/mod.js'
@@ -5,7 +6,7 @@ import { answer, dropNote, markRead, markUnread, Moved, NotOffered, remove, setN
 import { isUnheard } from '../../src/items/heard.js'
 import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
 import { deliveriesOf, isUnnamed, personOf, sendersFor, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
-import { itemOf, itemPath, readerOf, repositoriesPath, rereadMs, type Changed, type Store } from '../../src/items/store.js'
+import { itemOf, itemPath, readerOf, repositoriesPath, type Changed, type Store } from '../../src/items/store.js'
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
 import style from '../build/style.txt' with { type: 'file' }
@@ -27,6 +28,7 @@ export type Options = {
   readonly senders: () => Promise<Senders>
   readonly repositoryOf: (project: string) => Promise<string>
   readonly provide?: Provide
+  readonly onSessionsChange?: (listener: () => void) => { close(): void }
 }
 
 export type Serving = {
@@ -43,7 +45,7 @@ const host = '127.0.0.1'
 
 const localNames = new Set([host, 'localhost'])
 
-const pollMs = 500
+const quietScanMs = 30_000
 
 const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
@@ -140,7 +142,7 @@ function givenOf(body: Readonly<Record<string, unknown>>): Given {
   return { kind: kind as Given['kind'],...(option === undefined ? {} : { option }), ...(words === undefined ? {} : { words }) }
 }
 
-export async function serve({ store, port, senders: listSenders, repositoryOf, provide }: Options): Promise<Serving> {
+export async function serve({ store, port, senders: listSenders, repositoryOf, provide, onSessionsChange }: Options): Promise<Serving> {
   const tailnet = tailnetOf(process.env)
   const items = new Map<string, Item>()
   const person = new Map<string, Person>()
@@ -336,13 +338,11 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       }
     },
   })
-  const polling = setInterval(() => {
-    poll().catch((error: unknown) => console.error('inbox serve could not read what changed:', error))
-  }, pollMs)
-  const rereading = setInterval(() => {
-    reread().catch((error: unknown) => console.error('inbox serve could not reread the store:', error))
-    void learnSenders()
-  }, rereadMs)
+  const look = (): void => void poll().catch((error: unknown) => console.error('inbox serve could not read what changed:', error))
+  const watcher = watch(store.folder, (_, name) => (name === 'changed' ? look() : undefined))
+  watcher.on('error', (error) => console.error('inbox serve stopped hearing file events, so it rereads the store every 30 seconds only:', error))
+  const scanning = setInterval(() => void reread().catch((error: unknown) => console.error('inbox serve could not reread the store:', error)), quietScanMs)
+  const sessionsWatch = onSessionsChange?.(() => void learnSenders())
   const outbox = await outboxOf({ path: `${store.folder}/outbox.json`, disk: store.disk, reply: (thread, given) => (provided === undefined ? Promise.reject(new Error('inbox serve is not connected to cmod serve, so it reaches no other computer.')) : provided.reply(thread, given)) })
   const board = boardOf({ store, items: () => [...items.values()], person: () => person, senders: () => senders, repositoryIn })
   provide?.(board).then(
@@ -357,8 +357,9 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     port: server.port ?? port,
     async stop() {
       provided?.board.remove()
-      clearInterval(polling)
-      clearInterval(rereading)
+      watcher.close()
+      clearInterval(scanning)
+      sessionsWatch?.close()
       for (const stream of streams) stream.close()
       streams.clear()
       await server.stop(true)

@@ -94,9 +94,10 @@ export function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-async function lastWritten(store: Store): Promise<string | undefined> {
-  if (!(await store.disk.exists(store.changed))) return undefined
-  return (await store.disk.read(store.changed)).trim().split(' ')[1]
+const changedLine = '/changed'
+
+async function lastLine(store: Store): Promise<string> {
+  return (await store.disk.exists(store.changed)) ? (await store.disk.read(store.changed)).trim() : ''
 }
 
 export async function readIfStored(disk: Disk, path: string): Promise<string | undefined> {
@@ -125,16 +126,17 @@ export async function readFresh<Each>(
   folder: string,
   known: Stamps,
   read: (id: string) => Promise<Each>,
-  { changedPrefix = '', extension = '.md', isWanted = () => true }: { readonly changedPrefix?: string; readonly extension?: string; readonly isWanted?: ((id: string) => boolean) | undefined } = {},
+  { extension = '.md', isWanted = () => true }: { readonly extension?: string; readonly isWanted?: ((id: string) => boolean) | undefined } = {},
 ) {
-  const [stored, last] = await Promise.all([storedFiles(store, folder, extension), known.size === 0 ? undefined : lastWritten(store)])
+  const [stored, line] = await Promise.all([storedFiles(store, folder, extension), lastLine(store)])
+  const last = known.size === 0 || known.get(changedLine) === line ? undefined : line.split(' ')[1]
   const files = stored.filter(({ id }) => isWanted(id))
-  const fresh = files.filter(({ id, stamp }) => `${changedPrefix}${id}` === last || known.get(id) !== stamp)
+  const fresh = files.filter(({ id, stamp }) => id === last || known.get(id) !== stamp)
   const values = await Promise.all(fresh.map(({ id }) => read(id).then((value) => ({ id, value }), (error: unknown) => ({ id, reason: reasonOf(error) }))))
   return {
     read: values.flatMap((each) => ('value' in each ? [[each.id, each.value] as const] : [])),
     unreadable: values.flatMap((each) => ('reason' in each ? [each] : [])),
-    stamps: new Map(files.map(({ id, stamp }) => [id, stamp])),
+    stamps: new Map([...files.map(({ id, stamp }) => [id, stamp] as const), [changedLine, line]]),
   }
 }
 
@@ -161,7 +163,7 @@ export const rereadMs = 30_000
 export type Reader = { read(): Promise<Reread>; readAll(): Promise<Reread> }
 
 function vanished(known: Stamps | undefined, fresh: Stamps): string[] {
-  return [...(known?.keys() ?? [])].filter((id) => !fresh.has(id))
+  return [...(known?.keys() ?? [])].filter((id) => id !== changedLine && !fresh.has(id))
 }
 
 type Turns = <Done>(next: () => Promise<Done>) => Promise<Done>
@@ -193,7 +195,7 @@ export function readerOf(store: Store): Reader {
 
 export async function save(store: Store, path: string, id: string, text: string, at = new Date().toISOString()): Promise<void> {
   await store.disk.write(path, text)
-  await store.disk.write(store.changed, `${at} ${id}\n`)
+  await store.disk.write(store.changed, `${at} ${id} ${crypto.randomUUID()}\n`)
 }
 
 type Files = readonly (readonly [path: string, text: string])[]
