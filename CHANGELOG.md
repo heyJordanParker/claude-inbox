@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.12] - 2026-12-13
+
+### Added
+
+- An item can show a screenshot or any other file an agent stores on the Board. The Sidebar, Herdr, and the browser inbox draw an image as the picture where the item links it.
+
 ## [0.10.11] - 2026-12-13
 
 ### Fixed
