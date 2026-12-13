@@ -1,4 +1,4 @@
-import type { BoardMessage, InterfaceMethods } from '../node_modules/@cmodjs/core/mod.js'
+import type { BoardEvent, BoardMessage, InterfaceMethods } from '../node_modules/@cmodjs/core/mod.js'
 
 type Task = { state: string; needs: string[]; claim: { actor: string; until: string } | null; blocked: { kind: string | null; reason: string } | null; result: string | null; reason: string | null; epoch: number }
 
@@ -91,5 +91,22 @@ export function fakeBoard(now: () => number = Date.now) {
     },
     thread: (_as, id) => ({ message: view(taskOf(id)), replies: [], cursor: '' }),
   }
-  return { methods, messages, provider: { name: 'cmod/Board' as const, mod: 'cmod', program: 'cmod', methods } }
+  let emit: (event: BoardEvent) => unknown = () => undefined
+  const changing = ['tasksCreate', 'tasksClaim', 'tasksRenew', 'tasksComplete', 'tasksBlock', 'tasksUnblock', 'tasksCancel', 'label'] as const
+  for (const name of changing) {
+    const method = methods[name] as ((...args: never[]) => unknown) | undefined
+    if (method === undefined) continue
+    Object.assign(methods, {
+      [name]: async (...args: never[]) => {
+        const answer = await method(...args)
+        const id = typeof args[1] === 'string' && messages.has(args[1]) ? args[1] : `t${next}`
+        const message = messages.get(id)
+        if (message !== undefined) message.revision += 1
+        if (message !== undefined) await emit({ cursor: String(next), type: `task.${name}`, createdAt: new Date(now()).toISOString(), payload: {}, message: view(message), actor: { id: 'person', kind: 'person', handle: 'person', name: 'person', avatar: null } })
+        return answer
+      },
+    })
+  }
+  const connect = (to: (event: BoardEvent) => unknown) => void (emit = to)
+  return { methods, messages, connect, provider: { name: 'cmod/Board' as const, mod: 'cmod', program: 'cmod', methods } }
 }

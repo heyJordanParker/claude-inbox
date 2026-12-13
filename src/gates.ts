@@ -3,7 +3,7 @@ import { goalTextIn, hasSurfaces, itemsIn } from './actions.js'
 import { timed } from './timed.js'
 import { current } from './items/item.js'
 import type { InboxState } from './state.js'
-import { isClosed, loadTasks, stateOf, tasksIn, waitsOnOf } from './tasks.js'
+import { isClosed, knownTasks, stateOf, tasksIn, waitsOnOf } from './tasks.js'
 
 const checklistTools = /^(TaskCreate|TaskUpdate|TaskList|TaskGet|TodoWrite)$/
 
@@ -51,7 +51,7 @@ export function afterNote(mod: Mod<InboxState>): Promise<unknown> {
 
 export function installGates(mod: Mod<InboxState>): void {
   const noted = async () => {
-    await loadTasks(mod).catch((error: unknown) => mod.log(`could not list this session's tasks, so the note shows the ones read before: ${messageOf(error)}`))
+    await knownTasks(mod).catch((error: unknown) => mod.log(`could not list this session's tasks, so the note shows the ones read before: ${messageOf(error)}`))
     const note = goalNote(mod)
     return note === undefined ? undefined : { note }
   }

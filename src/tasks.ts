@@ -81,9 +81,28 @@ export async function loadTasks(mod: Mod<InboxState>, session: string = sessions
   return listed
 }
 
+const listed = new WeakMap<Mod<InboxState>, Map<string, Promise<readonly BoardMessage[]>>>()
+
+export function knownTasks(mod: Mod<InboxState>, session: string = sessions.current.id): Promise<readonly BoardMessage[]> {
+  const known = listed.get(mod) ?? new Map<string, Promise<readonly BoardMessage[]>>()
+  listed.set(mod, known)
+  const held = known.get(session)
+  if (held !== undefined) return held
+  const loading = loadTasks(mod, session)
+  known.set(session, loading)
+  loading.catch(() => known.delete(session))
+  return loading
+}
+
+export function heard(mod: Mod<InboxState>, task: BoardMessage | undefined): void {
+  if (task?.task !== undefined && task.task !== null) changed(mod, task)
+}
+
 export function changed(mod: Mod<InboxState>, task: BoardMessage): void {
   const session = task.labels['session']
   if (session === undefined) return
+  const held = tasksIn(mod, session).find((each) => each.id === task.id)
+  if (held !== undefined && held.revision > task.revision) return
   remember(mod, session, [...tasksIn(mod, session).filter((each) => each.id !== task.id), task])
 }
 

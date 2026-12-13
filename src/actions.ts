@@ -5,7 +5,7 @@ import { inView, offeredViews, viewHolding, type Here, type ViewId } from './ite
 import { deliveriesOf, isUnnamed, isUnread, ofKind, personOf, repositoryOf, senderOf, sendersFor, sendersOf, sessionsOf, type Author, type Deliveries, type Item, type Person, type Sender, type Summary } from './items/item.js'
 import { createItem, deliveryStart, readerOf, savedRepositories, storeIn, updateItem, type Check, type Reader, type Reread, type Store } from './items/store.js'
 import type { InboxState } from './state.js'
-import { loadTasks, unblockAnswered } from './tasks.js'
+import { knownTasks, unblockAnswered } from './tasks.js'
 
 export function author(): Author {
   const { id, agentType } = sessions.current
@@ -106,7 +106,7 @@ export function learnSessions(mod: Mod<InboxState>): Promise<void> {
       count(mod)
       const goalTexts = goalTextsOf(running)
       if (JSON.stringify(goalTexts) !== JSON.stringify(mod.state.memory.goalTexts)) mod.state.memory.goalTexts = goalTexts
-      await Promise.all(running.filter((each) => each.id !== sessions.current.id && goalOf(each.metadata) !== '').map((each) => loadTasks(mod, each.id)))
+      await Promise.all(running.filter((each) => each.id !== sessions.current.id && goalOf(each.metadata) !== '').map((each) => knownTasks(mod, each.id)))
     })
     .catch((error: unknown) => mod.log(`could not list the sessions, so items keep the session titles and goals read before: ${messageOf(error)}`))
     .finally(() => learning.delete(mod))
@@ -180,7 +180,7 @@ export function followProgress(mod: Mod<InboxState>): Promise<void> {
 }
 
 function loadOwnTasks(mod: Mod<InboxState>): Promise<unknown> {
-  return loadTasks(mod).catch((error: unknown) => mod.log(`could not list this session's tasks, so the inbox keeps the ones read before: ${messageOf(error)}`))
+  return knownTasks(mod).catch((error: unknown) => mod.log(`could not list this session's tasks, so the inbox keeps the ones read before: ${messageOf(error)}`))
 }
 
 export async function load(mod: Mod<InboxState>): Promise<void> {
