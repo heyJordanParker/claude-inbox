@@ -318,3 +318,20 @@ test('a person prompt files nothing, and the turn ends with no refusal', async (
   expect(await mod.raise.beforeTurnEnd()).toBeUndefined()
   expect(mod.shown.notes).toEqual([])
 })
+
+test('finishing a task plans the task that waits after it, from the Board event alone, with no second list', async () => {
+  const mod = tested()
+  await called(mod, 'plan', { tasks: [{ title: 'Draw the bar' }, { title: 'Color the bar', after: 'Draw the bar' }] })
+  await called(mod, 'start', { task: 't1' })
+  const list = mod.board.methods.tasksList
+  let lists = 0
+  mod.board.methods.tasksList = (...args) => {
+    lists += 1
+    return list!(...args)
+  }
+  await called(mod, 'finish', { task: 't1', evidence: ['drew it'] })
+  await mod.settle()
+
+  expect((await read(mod)).tasks.map((task) => task.state)).toEqual(['done', 'planned'])
+  expect(lists).toBe(0)
+})

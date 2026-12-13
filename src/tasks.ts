@@ -94,15 +94,13 @@ export function knownTasks(mod: Mod<InboxState>, session: string = sessions.curr
   return loading
 }
 
-export function heard(mod: Mod<InboxState>, task: BoardMessage | undefined): void {
-  if (task?.task !== undefined && task.task !== null) changed(mod, task)
+export function heard(mod: Mod<InboxState>, event: { readonly type: string; readonly message?: BoardMessage }): void {
+  if (event.type.startsWith('task.') && event.message !== undefined) changed(mod, event.message)
 }
 
 export function changed(mod: Mod<InboxState>, task: BoardMessage): void {
   const session = task.labels['session']
   if (session === undefined) return
-  const held = tasksIn(mod, session).find((each) => each.id === task.id)
-  if (held !== undefined && held.revision > task.revision) return
   remember(mod, session, [...tasksIn(mod, session).filter((each) => each.id !== task.id), task])
 }
 
