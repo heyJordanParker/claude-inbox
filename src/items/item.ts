@@ -130,7 +130,13 @@ type Subscriber = Author & { readonly since: string }
 
 export type Revision = Author & { readonly content: Content; readonly at: string }
 
-export type Note = { readonly path: string; readonly revision: number; readonly target: string; readonly words: string }
+export type Surface = 'sidebar' | 'browser'
+
+export type Kept = { readonly from: Surface; readonly at: string }
+
+export type Note = { readonly path: string; readonly revision: number; readonly target: string; readonly words: string; readonly version?: number; readonly kept?: Kept }
+
+export const noteLimit = 15_000
 
 export type Answer = {
   readonly kind: 'approve' | 'reject' | 'option' | 'answer' | 'acknowledge' | 'correct'
@@ -323,6 +329,11 @@ export const wording = {
   sent: 'You sent',
   earlierNotes: 'Your notes on an earlier revision',
   earlierNotesHint: 'They go out with the rest. Press one to drop it.',
+  keptHere: 'Your words from the Sidebar are kept under Earlier notes.',
+  keptInBrowser: 'Your words from the browser are kept under Earlier notes.',
+  noteLimitReached: '15,000 characters at most',
+  keptCopy: (from: Surface, at: string) => `kept copy from the ${from === 'sidebar' ? 'Sidebar' : 'browser'}, ${at.slice(11, 16)}`,
+  pathGone: (now: number, was: number) => `Revision ${now} no longer has this part. This note stays on revision ${was}, under Earlier notes.`,
   leftOpen: 'left open',
   removed: 'removed',
   unchanged: 'unchanged',
@@ -352,14 +363,6 @@ export function precedentLine(precedent: string): string {
 
 function whenLine(item: Summary, person: Person, now: number): string {
   return unseenOf(item, person) === 'changed' ? `revision ${revisionNumber(revisionOf(item))}, you read revision ${revisionNumber(person.lastRead)}` : ago(revisedAt(item), now)
-}
-
-export function noteOn(item: Summary, person: Person, path: string): Note | undefined {
-  return person.notes.find((note) => note.path === path && note.revision === revisionOf(item))
-}
-
-export function earlierNotes(item: Summary, person: Person): Note[] {
-  return person.notes.filter((note) => note.revision !== revisionOf(item))
 }
 
 export function nextAfter<Each extends Summary>(listed: readonly Each[], shown: Summary): Each | undefined {

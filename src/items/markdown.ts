@@ -143,7 +143,7 @@ export function quoted(words: string): string {
 }
 
 function noteText(note: Note, level: number, name: string): string[] {
-  return [heading(level, name, { path: note.path, revision: revisionNumber(note.revision), target: note.target }), quoted(note.words)]
+  return [heading(level, name, { path: note.path, revision: revisionNumber(note.revision), target: note.target, ...(note.version === undefined ? {} : { version: note.version }), ...(note.kept === undefined ? {} : { keptFrom: note.kept.from, keptAt: note.kept.at }) }), quoted(note.words)]
 }
 
 function answerText(answer: Answer): string[] {
@@ -456,10 +456,12 @@ export function wordsOf(body: readonly Token[], what: string): string | undefine
 }
 
 function noteOf(section: Section, what: string): Note {
-  const { path, revision, target } = section.attributes
+  const { path, revision, target, version, keptFrom, keptAt } = section.attributes
   const words = wordsOf(section.body, what)
   if (typeof path !== 'string' || typeof revision !== 'number' || typeof target !== 'string' || words === undefined) throw new Error(`${what} needs a path, a revision, a target, and quoted words.`)
-  return { path, revision: revision - 1, target, words }
+  if (version !== undefined && typeof version !== 'number') throw new Error(`${what} has a version that is no number.`)
+  if (keptFrom !== undefined && ((keptFrom !== 'sidebar' && keptFrom !== 'browser') || typeof keptAt !== 'string')) throw new Error(`${what} keeps a copy with no surface or time.`)
+  return { path, revision: revision - 1, target, words, ...(version === undefined ? {} : { version }), ...(keptFrom === undefined ? {} : { kept: { from: keptFrom, at: keptAt as string } }) }
 }
 
 export function parsePerson(id: string, text: string): Person {

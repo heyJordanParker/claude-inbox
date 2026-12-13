@@ -2,11 +2,11 @@ import type { Mod, View } from '../../node_modules/@cmodjs/core/mod.js'
 import { Box, Button, Input, Markdown, Text } from '../../node_modules/@cmodjs/core/ui/elements.js'
 import { Tooltip } from '../../node_modules/@cmodjs/core/ui/components.js'
 import { deliveriesIn, personIn, senderIn, itemsIn } from '../actions.js'
-import { answer, answerInputKey, dropNote, follow, noteInputKey, setEditing, setNote, setTyped, view } from '../answers.js'
+import { answer, answerInputKey, dropNote, follow, keepNote, noteInputKey, openNote, setEditing, setTyped, view } from '../answers.js'
 import { actionsOf, type Action } from '../items/answers.js'
 import { kindOf } from '../items/drawings.js'
-import { closedLine, closingLines, closingOf, current, earlierNotes, isWithAgent, kindName, needsAnswer, noteOn, notePlaceholder, plural, precedentLine, revisionOf, sentCorrections, threadOf, threadStatusOf, wording, type Drawing, type Idea, type Item, type Person, type Sender, type Summary, type Unseen } from '../items/item.js'
-import { childrenOf, drawingPath, evidenceOf, evidencePath, foldedLine, foldKey, folds, headingOf, ideaPath, ideasOf, isDrawingUnchanged, isLeftOpen, isUnfolded, readingOf, rootGroups, summaryOf, titleOf, unseenAt, withRemoved, type Node, type Part, type Reading } from '../items/tree.js'
+import { closedLine, closingLines, closingOf, current, isWithAgent, kindName, needsAnswer, noteLimit, notePlaceholder, revisionNumber, plural, precedentLine, revisionOf, sentCorrections, threadOf, threadStatusOf, wording, type Drawing, type Idea, type Item, type Person, type Sender, type Summary, type Unseen } from '../items/item.js'
+import { childrenOf, drawingPath, earlierNotes, evidenceOf, evidencePath, foldedLine, foldKey, folds, headingOf, ideaPath, ideasOf, isDrawingUnchanged, isLeftOpen, isUnfolded, noteOn, readingOf, rootGroups, summaryOf, titleOf, unseenAt, withRemoved, type Node, type Part, type Reading } from '../items/tree.js'
 import type { InboxState } from '../state.js'
 import { chip } from './chip.js'
 import { DrawingView, drawingSubject, type OpenFile } from './drawing.js'
@@ -30,16 +30,17 @@ function toggleFold(shared: Shared, path: string, startsFolded = false): void {
   shared.mod.state.session.folds = { ...shared.mod.state.session.folds, [foldKey(shared.item, path)]: !isUnfolded(shared, path, startsFolded) }
 }
 
-async function toggleNote(shared: Shared, key: string): Promise<void> {
-  const opened = shared.mod.state.session.editing === key ? null : key
-  setEditing(shared.mod, opened)
-  if (opened !== null) await shared.focus(noteInputKey(opened))
+async function toggleNote(shared: Shared, path: string): Promise<void> {
+  const key = keyOf(shared.item, path)
+  if (shared.mod.state.session.editing === key) return setEditing(shared.mod, null)
+  openNote(shared.mod, shared.item, path)
+  await shared.focus(noteInputKey(key))
 }
 
 function NoteReveal({ shared, noteKey, right = 0 }: { readonly shared: Shared; readonly noteKey: string; readonly right?: number }): JSX.Element {
   return (
     <Box position="absolute" right={right} top={0} display="none" hover={{ display: 'flex' }}>
-      <Button plain key={`note:${noteKey}`} onPress={() => toggleNote(shared, noteKey)}>
+      <Button plain key={`note:${noteKey}`} onPress={() => toggleNote(shared, noteKey.slice(shared.item.id.length + 1))}>
         <Text color="suggestion">✎</Text>
       </Button>
     </Box>
@@ -52,25 +53,34 @@ function Note({ shared, path, label = wording.note }: { readonly shared: Shared;
   const note = noteOn(item, person, path)
   if (mod.state.session.editing === key) {
     const inputKey = noteInputKey(key)
+    const words = mod.state.session.fieldText[inputKey] ?? note?.words ?? ''
     return (
       <Box flexDirection="column">
         <Text bold>{label}</Text>
+        {mod.state.session.keptCopies.includes(key) ? (
+          <Text dimColor wrap="wrap">
+            {wording.keptHere}
+          </Text>
+        ) : null}
         <Input
           key={inputKey}
           placeholder={notePlaceholder(label)}
-          submitLabel="save"
+          submitLabel="done"
           rows={4}
-          {...(note === undefined ? {} : { value: note.words })}
-          onSubmit={async (words) => {
-            if (await setNote(mod, item, path, words)) setEditing(mod, null)
+          value={words}
+          onInput={(typed) => keepNote(mod, item, path, typed)}
+          onSubmit={async (typed) => {
+            await keepNote(mod, item, path, typed)
+            setEditing(mod, null)
           }}
         />
+        {(note?.words.length ?? 0) >= noteLimit ? <Text dimColor>{wording.noteLimitReached}</Text> : null}
       </Box>
     )
   }
   if (note === undefined) return null
   return (
-    <Button plain key={`edit:${key}`} onPress={() => toggleNote(shared, key)}>
+    <Button plain key={`edit:${key}`} onPress={() => toggleNote(shared, path)}>
       <Text color="suggestion">✎ </Text>
       <Text italic>{note.words}</Text>
     </Button>
@@ -452,7 +462,8 @@ function Thread({ mod, item }: { readonly mod: Mod<InboxState>; readonly item: I
   )
 }
 
-function EarlierNotes({ mod, item, person }: { readonly mod: Mod<InboxState>; readonly item: Item; readonly person: Person }): JSX.Element | null {
+function EarlierNotes({ shared }: { readonly shared: Shared }): JSX.Element | null {
+  const { mod, item, person } = shared
   const earlier = earlierNotes(item, person)
   if (earlier.length === 0) return null
   return (
@@ -460,12 +471,21 @@ function EarlierNotes({ mod, item, person }: { readonly mod: Mod<InboxState>; re
       <Text dimColor wrap="wrap">
         {wording.earlierNotesHint}
       </Text>
-      {earlier.map((note) => (
-        <Button plain key={`drop:${item.id}:${note.revision}:${note.path}`} onPress={() => dropNote(mod, item, note)}>
-          <Text color="suggestion">✎ </Text>
-          <Text italic>{`${note.target}: ${note.words}`}</Text>
-        </Button>
-      ))}
+      {earlier.map((note) =>
+        note.kept === undefined && mod.state.session.editing === keyOf(item, note.path) ? (
+          <Box key={`gone:${item.id}:${note.path}`} flexDirection="column">
+            <Text dimColor wrap="wrap">
+              {wording.pathGone(revisionNumber(revisionOf(item)), revisionNumber(note.revision))}
+            </Text>
+            <Note shared={shared} path={note.path} label={note.target} />
+          </Box>
+        ) : (
+          <Button plain key={`drop:${item.id}:${note.revision}:${note.path}:${note.kept?.from ?? ''}`} onPress={() => dropNote(mod, item, note)}>
+            <Text color="suggestion">✎ </Text>
+            <Text italic>{`${note.target}${note.kept === undefined ? '' : ` (${wording.keptCopy(note.kept.from, note.kept.at)})`}: ${note.words}`}</Text>
+          </Button>
+        ),
+      )}
     </Section>
   )
 }
@@ -490,7 +510,7 @@ function Actions({ shared, next }: { readonly shared: Shared; readonly next: Ite
   const buttons = actions.map((action) => {
     const { does } = action
     if (does === 'answer') return null
-    if (does === 'comment') return actionButton(action, () => toggleNote(shared, commentKey))
+    if (does === 'comment') return actionButton(action, () => toggleNote(shared, ''))
     if (does !== 'next') return actionButton(action, () => answer(mod, item.id, seen, does))
     return next === undefined ? null : <Tooltip text={`${kindName(next)}: ${current(next).title}`}>{actionButton(action, () => view(mod, next.id, true))}</Tooltip>
   })
@@ -557,7 +577,7 @@ export function ItemView({ mod, item, place, columns, onFile, focus, next }: { r
           <Closing mod={mod} item={item} person={person} />
           <Thread mod={mod} item={item} />
           <Sent item={item} person={person} />
-          <EarlierNotes mod={mod} item={item} person={person} />
+          <EarlierNotes shared={shared} />
           <Lead shared={shared} />
         </Box>
         {rootGroups(content).flatMap(({ part, nodes }) =>

@@ -71,7 +71,7 @@ test('an item of every kind, a withdrawn one, and a report that delivers two ite
     for (const item of items) await disk.write(itemPath(store, item.id), itemMarkdown(item))
     const asked = items[0]
     if (asked === undefined) throw new Error('The proposal is missing.')
-    await setNote(store, asked, 'p0', 0, 'Name the precedent')
+    await setNote(store, asked, 'p0', 0, 'Name the precedent', { base: 0, from: 'browser' })
     const person = await answer(store, asked.id, 0, { kind: 'correct', words: 'Say who writes it' })
 
     const [read, people] = await Promise.all([readItems(store), readPerson(store)])

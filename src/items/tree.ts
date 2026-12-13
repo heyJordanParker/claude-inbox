@@ -1,5 +1,5 @@
 import { drawingLabel } from './drawings.js'
-import { current, plural, revisionNumber, revisionOf, wording, type Content, type Idea, type Item, type Person, type Problem, type Shipped, type Solution } from './item.js'
+import { current, plural, revisionNumber, revisionOf, wording, type Content, type Idea, type Item, type Note, type Person, type Problem, type Shipped, type Solution } from './item.js'
 
 export type Node =
   | { readonly type: 'problem'; readonly path: string; readonly number: string; readonly problem: Problem }
@@ -397,4 +397,19 @@ export function withRemoved<Shown>({ before, revised }: Reading, slot: (index: n
       return part === undefined ? [] : [removedPart(part, path)]
     })
   return [...parts.flatMap((part, index) => [...removedAt(slot(index)), part]), ...removedAt(slot(parts.length))]
+}
+
+export function hasPath(content: Content, path: string): boolean {
+  if (path === '' || path === 'goal' || path === 'why') return true
+  const owner = path.endsWith(`.${evidencePart}`) || path.endsWith('.d') ? path.slice(0, path.lastIndexOf('.')) : path
+  return partAt(content, owner) !== undefined
+}
+
+export function noteOn(item: Item, person: Person, path: string): Note | undefined {
+  if (!hasPath(current(item), path)) return undefined
+  return person.notes.findLast((note) => note.path === path && note.kept === undefined && note.revision <= revisionOf(item))
+}
+
+export function earlierNotes(item: Item, person: Person): Note[] {
+  return person.notes.filter((note) => note.kept !== undefined || noteOn(item, person, note.path) !== note)
 }

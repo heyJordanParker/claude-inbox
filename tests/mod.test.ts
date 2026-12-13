@@ -471,6 +471,29 @@ test('a comment written in the footer is a note on the whole item, pressing it e
   expect(mod.shown.prompts.at(-1)).toBe([`Inbox: the user approved the proposal "Exhaustive match needs no default" (${item.id}), answer 1, with these notes:`, '- the whole item: "Ship it behind a flag first"', 'Apply them as you go.'].join('\n'))
 })
 
+test('a comment typed with no Enter goes out with Approve pressed right after the last key', async () => {
+  const mod = tested()
+  const tick = ticking(mod)
+  const item = await filed(mod, 'propose', proposal)
+  await mod.shown.view.press('comment')
+  await mod.shown.view.input(`words:${item.id}:`, 'Ship it behind a flag', 'change')
+  await mod.shown.view.press('approve')
+  await tick()
+
+  expect(mod.shown.prompts.at(-1)).toBe([`Inbox: the user approved the proposal "Exhaustive match needs no default" (${item.id}), answer 1, with these notes:`, '- the whole item: "Ship it behind a flag"', 'Apply them as you go.'].join('\n'))
+})
+
+test('a revision that arrives while a comment is half typed carries the words to the new revision', async () => {
+  const mod = tested()
+  const item = await filed(mod, 'propose', proposal)
+  await mod.shown.view.press('comment')
+  await mod.shown.view.input(`words:${item.id}:`, 'Ship it', 'change')
+  await mod.callTool('revise', { id: item.id, proposal: { ...proposal, goal: 'Enums ship with no boilerplate' } })
+  await mod.shown.view.input(`words:${item.id}:`, 'Ship it behind a flag', 'change')
+
+  expect(personAt(mod)?.notes.map(({ path, revision, words }) => ({ path, revision, words }))).toEqual([{ path: '', revision: 1, words: 'Ship it behind a flag' }])
+})
+
 test('typed answer text goes when the page moves to another item or the answer is sent, and stays while a comment opens', async () => {
   const mod = tested()
   const asked = await filed(mod, 'ask_question', { title: 'Do we want courses?', why: 'It decides the schema' })
@@ -549,18 +572,18 @@ test('opening a note moves the keyboard to its field once, and the page shown ag
   expect(await mod.shown.view.focusedKey()).toBe(`words:${item.id}:`)
 })
 
-test('a new note on a part keeps the note written on an earlier revision of it, and both go out', async () => {
+test('a note written on an earlier revision of a part opens with its words on the new revision, and the edit replaces it there', async () => {
   const mod = tested()
   const tick = ticking(mod)
   const item = await filed(mod, 'propose', proposal)
   await note(mod, item, 'p0', 'Say who writes the default')
   await mod.callTool('revise', { id: item.id, proposal: { ...proposal, goal: 'Enums ship with no boilerplate' } })
-  await note(mod, item, 'p0', 'Name the precedent')
+  await note(mod, item, 'p0', 'Say who writes the default, and name the precedent')
   await mod.shown.view.press('request')
   await tick()
 
-  expect(mod.shown.prompts.at(-1)).toContain('(written on revision 1): "Say who writes the default"')
-  expect(mod.shown.prompts.at(-1)).toContain('"Name the precedent"')
+  expect(mod.shown.prompts.at(-1)).toContain('"Say who writes the default, and name the precedent"')
+  expect(mod.shown.prompts.at(-1)).not.toContain('written on revision 1')
 })
 
 test('a revise that says exactly what the item already says is refused, and the item keeps its revision', async () => {
@@ -1435,7 +1458,7 @@ test('a blank answer is refused with a warning, and the question keeps waiting',
   expect(statusOf(asked, personIn(mod, asked))).toBe('open')
 })
 
-test('a note on a revision another session replaced is refused with a warning, and the note stays open', async () => {
+test('a note typed while another session revises the item lands on the new revision, with no warning', async () => {
   const mod = tested()
   const item = await filed(mod, 'propose', proposal)
   const revised = { ...item, revisions: [...item.revisions, { ...item.origin, at: '2026-10-22T11:00:00.000Z', content: { ...contentOf(item), goal: 'Enums ship with no boilerplate' } as Content }] }
@@ -1444,9 +1467,8 @@ test('a note on a revision another session replaced is refused with a warning, a
 
   await note(mod, item, 'goal', 'Say it in one line')
 
-  expect(mod.shown.toasts.at(-1)).toEqual({ type: 'warning', message: '"Exhaustive match needs no default" was revised while you wrote the note. Read the new revision, then write it again.' })
-  expect(mod.state.session.editing).toBe(`${item.id}:goal`)
-  expect(personIn(mod, item).notes).toEqual([])
+  expect(mod.shown.toasts.filter((each) => each.type === 'warning')).toEqual([])
+  expect(personIn(mod, item).notes.map(({ path, revision, words }) => ({ path, revision, words }))).toEqual([{ path: 'goal', revision: 1, words: 'Say it in one line' }])
 })
 
 test('a note on an item the browser answered meanwhile is refused with a warning, and the answer stays', async () => {

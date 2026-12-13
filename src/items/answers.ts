@@ -1,6 +1,6 @@
-import { ago, current, plural, revisionOf, statusOf, wording, type Answer, type Item, type Person, type Summary, type Withdrawal } from './item.js'
+import { ago, current, noteLimit, plural, revisionNumber, revisionOf, statusOf, wording, type Answer, type Item, type Person, type Summary, type Surface, type Withdrawal } from './item.js'
 import { itemOf, updatePerson, type Store } from './store.js'
-import { titlePath } from './tree.js'
+import { hasPath, noteOn, titlePath } from './tree.js'
 
 export type Given = Pick<Answer, 'option' | 'words'> & { readonly kind: Answer['kind'] }
 
@@ -36,24 +36,35 @@ function stillOpen(item: Item, person: Person): Person {
   return person
 }
 
-export function withNote(item: Item, person: Person, path: string, revision: number, words: string): Person {
-  if (revisionOf(item) !== revision) throw new Moved(`"${current(item).title}" was revised while you wrote the note. Read the new revision, then write it again.`)
-  const others = stillOpen(item, person).notes.filter((note) => note.path !== path || note.revision !== revision)
-  return { ...person, notes: words.trim() === '' ? others : [...others, { path, revision, target: titlePath(current(item), path), words: words.trim() }] }
+export type Writer = { readonly base: number; readonly from: Surface }
+
+export function withNote(item: Item, person: Person, path: string, revision: number, words: string, { base, from }: Writer): Person {
+  if (revision > revisionOf(item)) throw new Moved(`"${current(item).title}" has no revision ${revisionNumber(revision)}.`)
+  const said = words.trim()
+  if (said.length > noteLimit) throw new NotOffered(`A note holds at most ${noteLimit.toLocaleString('en-US')} characters.`)
+  const open = stillOpen(item, person)
+  const stored = noteOn(item, open, path) ?? open.notes.findLast((note) => note.path === path && note.revision <= revision && note.kept === undefined)
+  if ((stored?.version ?? 0) !== base) {
+    if (said === '' || said === stored?.words) return open
+    return { ...open, notes: [...open.notes.filter((note) => note.path !== path || note.revision !== revision || note.kept?.from !== from), { path, revision, target: stored?.target ?? titlePath(current(item), path), words: said, kept: { from, at: new Date().toISOString() } }] }
+  }
+  const others = open.notes.filter((note) => note !== stored)
+  const at = hasPath(current(item), path) ? revisionOf(item) : (stored?.revision ?? revision)
+  return { ...open, notes: said === '' ? others : [...others, { path, revision: at, target: at === revisionOf(item) ? titlePath(current(item), path) : (stored?.target ?? titlePath(current(item), path)), words: said, version: base + 1 }] }
 }
 
-export function withoutNote(item: Item, person: Person, path: string, revision: number): Person {
-  return { ...person, notes: stillOpen(item, person).notes.filter((note) => note.path !== path || note.revision !== revision) }
+export function withoutNote(item: Item, person: Person, path: string, revision: number, kept?: Surface): Person {
+  return { ...person, notes: stillOpen(item, person).notes.filter((note) => note.path !== path || note.revision !== revision || note.kept?.from !== kept) }
 }
 
-export async function setNote(store: Store, item: Item, path: string, revision: number, words: string): Promise<Person> {
+export async function setNote(store: Store, item: Item, path: string, revision: number, words: string, writer: Writer): Promise<Person> {
   const fresh = await itemOf(store, item.id)
-  return updatePerson(store, fresh, (person) => withNote(fresh, person, path, revision, words))
+  return updatePerson(store, fresh, (person) => withNote(fresh, person, path, revision, words, writer))
 }
 
-export async function dropNote(store: Store, item: Item, path: string, revision: number): Promise<Person> {
+export async function dropNote(store: Store, item: Item, path: string, revision: number, kept?: Surface): Promise<Person> {
   const fresh = await itemOf(store, item.id)
-  return updatePerson(store, fresh, (person) => withoutNote(fresh, person, path, revision))
+  return updatePerson(store, fresh, (person) => withoutNote(fresh, person, path, revision, kept))
 }
 
 export function readTo(person: Person, seen: number): Person {
