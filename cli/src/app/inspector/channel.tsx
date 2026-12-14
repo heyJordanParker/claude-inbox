@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { MessageView } from '@vercel/board'
 import * as board from './board.ts'
-import { setEditing } from './chrome.ts'
-import { Composer } from './composer.tsx'
 import { Feed } from './feed.tsx'
 import { FilterChips, FilterControls, type Filters } from './filters.tsx'
 import { FollowToggle } from './inbox.tsx'
-import { Messages, Pendings, type RowOptions } from './message.tsx'
+import { Messages, type RowOptions } from './message.tsx'
 import { Mirror } from './mirror.tsx'
 import { useTypeToFocus } from './nav.tsx'
-import { byWritten, channelRows, channelThreads, filtering, lastOwn, listingOf, matches, mentionables, type State } from './store.ts'
+import { byWritten, channelRows, channelThreads, filtering, listingOf, matches, type State } from './store.ts'
 import { Header, type KnownLabels } from './ui.tsx'
 import { count } from './words.ts'
 
@@ -60,23 +58,7 @@ export function Channel(props: { channel: string; state: State; options: RowOpti
           <p className="empty">{loading ? 'Loading…' : filtering(filter) ? 'Nothing matches these filters' : 'No messages yet: say something'}</p>
         )}
         <Messages messages={roots} now={options.now} options={{ ...options, summary: (m) => summaries.get(m.id) }} {...(listed ? { at: activeAt } : {})} />
-        <Pendings posts={pending} me={state.me!} after={roots.at(-1)} afterHasReplies={(summaries.get(roots.at(-1)?.id ?? '')?.count ?? 0) > 0} />
       </Feed>
-      {board.viewerOf(state.me!).may('post', channel) && (
-        <Composer
-          scope={`channel:${channel}`}
-          role="main"
-          placeholder={`Message #${channel}…`}
-          known={props.known}
-          people={mentionables(state)}
-          tasks={{ state }}
-          onSend={({ text, noSync, labels, files, task, later }) => void board.send({ channel, re: null, text, noSync, labels, files, ...(task ? { task } : {}), ...(later ? { later } : {}) })}
-          onEditLast={() => {
-            const mine = lastOwn(roots, state.me!.actor)
-            if (mine) setEditing(mine.id)
-          }}
-        />
-      )}
     </>
   )
 }

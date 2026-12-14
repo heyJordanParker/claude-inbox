@@ -2,13 +2,11 @@ import { ListTodo, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { SyncedView } from '@vercel/board'
 import * as board from './board.ts'
-import { setEditing } from './chrome.ts'
-import { Composer } from './composer.tsx'
 import { Feed } from './feed.tsx'
 import { FollowToggle } from './inbox.tsx'
-import { Divider, Messages, Pendings, type RowOptions } from './message.tsx'
+import { Divider, Messages, type RowOptions } from './message.tsx'
 import { here, navigate, type Where } from './nav.tsx'
-import { arriving, isTask, lastOwn, lookedAt, mentionables, namesOf, newFromFor, profilesOf, thread as threadOf, threadItem, threadSchedules, typingLine, type State, type Viewer } from './store.ts'
+import { arriving, isTask, lookedAt, namesOf, newFromFor, profilesOf, thread as threadOf, threadItem, threadSchedules, typingLine, type State, type Viewer } from './store.ts'
 import { actorFor, TaskCard, taskIds } from './task.tsx'
 import { Ask, Header, nativeMenu, type KnownLabels } from './ui.tsx'
 import { cadence, firstLine, until } from './words.ts'
@@ -140,7 +138,6 @@ export function ThreadPane(props: { id: string; target: Where['target']; state: 
             {/* The first reply's line is this one. */}
             <Divider fresh={newFrom !== null && newFrom === t.replies[0]?.id}>{t.replies.length === 1 ? '1 reply' : `${t.replies.length} replies`}</Divider>
             <Messages messages={t.replies} now={props.now} options={options} after={t.root} newFrom={newFrom === t.replies[0]?.id ? null : newFrom} />
-            <Pendings posts={t.pending} me={state.me!} after={t.replies.at(-1)} />
           </>
         )}
       </Feed>
@@ -151,23 +148,6 @@ export function ThreadPane(props: { id: string; target: Where['target']; state: 
         </p>
       )}
       {t && props.item?.composer}
-      {t && !props.item && (
-        <Composer
-          scope={`thread:${id}`}
-          role="thread"
-          placeholder="Reply to thread…"
-          known={props.known}
-          people={mentionables(state)}
-          // The inbox's item is acted on by keys, which a field with focus would take: typing starts the reply.
-          unfocused={props.one !== undefined}
-          onSend={({ text, noSync, labels, files, later }) => void board.send({ channel: t.root.channel, re: id, text, noSync, labels, files, ...(later ? { later } : {}) })}
-          onTyping={() => board.typing(id)}
-          onEditLast={() => {
-            const mine = lastOwn([t.root, ...t.replies], state.me!.actor)
-            if (mine) setEditing(mine.id)
-          }}
-        />
-      )}
     </>
   )
 }

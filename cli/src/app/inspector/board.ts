@@ -14,9 +14,7 @@ import {
   type InboxItemView,
   type Me,
   type MessageView,
-  type PostOptions,
   type SchemaInput,
-  type ScheduleTiming,
   type SourceEvent,
   type SyncedView,
   type TaskView,
@@ -695,12 +693,6 @@ export async function setFollowing(what: Followed, on: boolean) {
 // --- writing -----------------------------------------------------------------------
 
 // #region guide inspector/write.ts
-/**
- * Posts a thread, or a reply in one. `id` is yours for this post: the same `id` never posts twice,
- * so sending it again after a dropped connection is safe.
- */
-const write = (to: { channel: string } | { re: string }, message: PostOptions & { id: string }) => ('re' in to ? team.reply(to.re, message) : team.post(to.channel, message))
-
 /** A reaction, by its short name (`eyes`), `:eyes:`, or the character; `remove` takes yours back. */
 const setReaction = (id: string, emoji: string, remove: boolean) => team.react(id, emoji, { remove })
 
@@ -719,78 +711,6 @@ function randomId(): string {
   bytes[8] = (bytes[8]! & 63) | 128
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-}
-
-/** A post's files, kept until it lands so a retry can send them again. */
-const outgoing = new Map<string, File[]>()
-
-/**
- * Shows a post at once; the board's answer replaces it. Files upload first. One to send later is
- * kept the same way until the board has its schedule: a refusal stays as the post with why, and
- * retry schedules it again, so nothing typed is lost.
- */
-export async function send(
-  post: { channel: string; re: string | null; text: string; noSync: boolean; labels: Record<string, string>; files?: File[]; task?: store.Pending['task']; later?: ScheduleTiming },
-  key: string = randomId(),
-) {
-  const files = post.files ?? outgoing.get(key) ?? []
-  outgoing.set(key, files)
-  // A post ends your typing in its thread: what you write there next says so again at once.
-  if (post.re !== null) told.delete(post.re)
-  const pending: store.Pending = {
-    channel: post.channel,
-    re: post.re,
-    text: post.text,
-    noSync: post.noSync,
-    labels: post.labels,
-    ...(files.length ? { files: files.map((f) => ({ name: f.name, size: f.size })) } : {}),
-    ...(post.later ? { later: post.later } : {}),
-    ...(post.task ? { task: post.task } : {}),
-    key,
-    createdAt: new Date().toISOString(),
-    error: null,
-  }
-  set((s) => ({ ...s, pending: [...s.pending.filter((p) => p.key !== key), pending] }))
-  try {
-    // Each file says how much of it has left, which the post on its way shows under it.
-    const attachments = await Promise.all(
-      files.map((file, nth) => team.upload({ data: file, name: file.name }, { onProgress: ({ loaded }) => set((s) => store.uploading(s, key, nth, loaded)) })),
-    )
-    const content = {
-      text: post.text,
-      ...(attachments.length ? { attachments } : {}),
-      ...(post.noSync ? { noSync: true } : {}),
-      ...(Object.keys(post.labels).length > 0 ? { labels: post.labels } : {}),
-    }
-    if (post.later) {
-      // Posts later, as you: a new thread in a channel, or a reply in a thread. Its files go with every send.
-      const scheduled = await team.schedule(post.re === null ? post.channel : { re: post.re }, { ...content, ...post.later })
-      scheduledHere.add(scheduled.id)
-      outgoing.delete(key)
-      set((s) => ({ ...s, pending: s.pending.filter((p) => p.key !== key) }))
-      toast(`Scheduled for ${new Date(scheduled.next ?? scheduled.first).toLocaleString()}`)
-      void loadSchedules()
-      return
-    }
-    // The same `id` never posts twice, so a retry is safe.
-    const options = { ...content, id: key }
-    // A thread that starts as a task is one write: its root, files and all, and what makes it a task.
-    const sent = post.task
-      ? (await team.tasks.create(post.channel, { ...options, needs: post.task.needs, for: post.task.for })).task
-      : await write(post.re === null ? { channel: post.channel } : { re: post.re }, options)
-    outgoing.delete(key)
-    written.add(sent.id)
-    set((s) => store.sent(s, key, sent))
-  } catch (error) {
-    set((s) => ({ ...s, pending: s.pending.map((p) => (p.key === key ? { ...p, error: refusal(error) } : p)) }))
-  }
-}
-
-export const retry = ({ files: _shown, ...pending }: store.Pending) => send(pending, pending.key)
-
-export const discard = (key: string) => {
-  outgoing.delete(key)
-  set((s) => ({ ...s, pending: s.pending.filter((p) => p.key !== key) }))
 }
 
 /**

@@ -10,9 +10,9 @@ import { setEditing, toast, useEditing } from './chrome.ts'
 import { displayEmoji } from './emoji.ts'
 import { LOGOS } from './logos.ts'
 import { Ago } from './nav.tsx'
-import { bodyParts, continues, isTask, schemaOf, sourcePlatform, type Groupable, type Pending, type ReplySummary, type State } from './store.ts'
+import { bodyParts, continues, isTask, schemaOf, sourcePlatform, type ReplySummary, type State } from './store.ts'
 import { TaskLine } from './task.tsx'
-import { authorName, capital, fileSize, shownName, timingWords } from './words.ts'
+import { authorName } from './words.ts'
 import { ContextMenuArea, EmojiPicker, fieldMenu, LabelEditor, Panel, Menu, MenuEmojiRow, MenuItem, MenuSeparator, nativeMenu, type KnownLabels } from './ui.tsx'
 
 const MENU_EMOJI = ['thumbs_up', 'heart', 'laugh', 'party', 'eyes', 'check']
@@ -439,71 +439,3 @@ export function MessageRow({ m, options, continued = false }: { m: MessageView; 
   )
 }
 
-type Me = { actor: string; name: string; handle: string; profile: string | null; avatar: string | null }
-
-/**
- * Posts on their way, after `after` (the last message shown). Each is grouped
- * exactly as its message will be, so nothing moves when the board confirms it.
- */
-export function Pendings(props: { posts: Pending[]; me: Me; after?: MessageView; afterHasReplies?: boolean }) {
-  const seen = (post: Pending): Groupable => ({ by: { actor: props.me.actor } as MessageView['by'], createdAt: post.createdAt, deleted: false, channel: post.channel, re: post.re })
-  return (
-    <>
-      {props.posts.map((post, i) => {
-        const previous = i === 0 ? props.after : seen(props.posts[i - 1]!)
-        // One to send later says when under its own header, so it never runs on from the row above.
-        const continued = post.later === undefined && continues(previous, seen(post), i === 0 ? (props.afterHasReplies ?? false) : false)
-        return <PendingRow key={post.key} post={post} me={props.me} continued={continued} />
-      })}
-    </>
-  )
-}
-
-/** A post on its way, or one that didn't make it. */
-export function PendingRow({ post, me, continued = false }: { post: Pending; me: Me; continued?: boolean }) {
-  const status = post.later ? (post.error ? "didn't schedule" : 'scheduling…') : post.error ? "didn't send" : 'sending…'
-  return (
-    <div className={`message pending${continued ? ' continued' : ''}${post.error ? ' failed' : ''}`}>
-      <div className="gutter">
-        {continued ? (
-          <span className="gutter-time shown" title={capital(status)}>
-            …
-          </span>
-        ) : (
-          <Avatar name={shownName(me)} url={me.avatar} />
-        )}
-      </div>
-      <div className="body">
-        {!continued && (
-          <div className="meta-line">
-            <span className="author">{shownName(me)}</span>
-            <span className="time">{status}</span>
-            {post.later && (
-              <span className="badge">
-                <Clock size={10} /> {capital(timingWords(post.later))}
-              </span>
-            )}
-          </div>
-        )}
-        {post.text && <Text text={post.text} />}
-        {post.files && (
-          <div className="attachments">
-            {post.files.map((file, i) => (
-              // A line along its foot, as long as the part of the file that has left.
-              <span key={i} className="file" style={!post.error && file.sent !== undefined ? { backgroundSize: `${(file.sent / file.size) * 100}% 2px` } : undefined}>
-                <FileText size={14} strokeWidth={1.75} />
-                <span className="file-name">{file.name}</span>
-                <span className="faint">{fileSize(file.size)}</span>
-              </span>
-            ))}
-          </div>
-        )}
-        {post.error && (
-          <div className="undelivered">
-            ✗ {post.error} · <button onClick={() => void board.retry(post)}>Retry</button> · <button onClick={() => board.discard(post.key)}>Discard</button>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}

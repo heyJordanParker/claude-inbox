@@ -2,11 +2,9 @@ import { ListFilter, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { MessageView } from '@vercel/board'
 import * as board from './board.ts'
-import { Composer } from './composer.tsx'
 import { describe } from './filters.tsx'
-import { Pendings } from './message.tsx'
 import { Ago, here, Link, navigate, useTypeToFocus, type Where } from './nav.tsx'
-import { isTask, mentionables, nameOf, placesUnder, stateNow, tasks, type State, type TaskFilter, type TaskRoot } from './store.ts'
+import { isTask, nameOf, placesUnder, stateNow, tasks, type State, type TaskFilter, type TaskRoot } from './store.ts'
 import { Lease, Needs, StateMark, useLapse } from './task.tsx'
 import { Header, nativeMenu, Panel, Suggest, type KnownLabels } from './ui.tsx'
 import { capital, firstLine } from './words.ts'
@@ -111,7 +109,6 @@ export function Tasks(props: { state: State; now: number; lead: ReactNode; where
             ))}
           </div>
         )}
-        <Pendings posts={pending} me={state.me!} />
         {more && (
           <button
             className="clear more"
@@ -121,17 +118,6 @@ export function Tasks(props: { state: State; now: number; lead: ReactNode; where
           </button>
         )}
       </div>
-      <Composer
-        scope="tasks"
-        role="main"
-        placeholder="Start a task…"
-        known={props.known}
-        people={mentionables(state)}
-        channels={Object.keys(state.channels).sort()}
-        {...(filter.channel && !filter.channel.endsWith('/') ? { channel: filter.channel } : {})}
-        tasks={{ state, always: true }}
-        onSend={({ text, noSync, channel, labels, files, task }) => void board.send({ channel, re: null, text, noSync, labels, files, ...(task ? { task } : {}) })}
-      />
     </>
   )
 }

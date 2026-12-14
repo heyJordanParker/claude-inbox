@@ -867,6 +867,12 @@ test('the inbox serves no file: no Board file route and no PDF reader, and the p
   expect(Object.keys(program.dependencies)).not.toContain('pdfjs-dist')
 })
 
+test('the browser inbox offers no file picker and uploads nothing', () => {
+  const page = readFileSync(join(built, 'script.txt'), 'utf8')
+
+  expect([page.includes('type:"file"'), page.includes('.upload(')]).toEqual([false, false])
+})
+
 async function boardServed() {
   const provider = boardProvider()
   const started_ = await started({ provide: provider.provide })
