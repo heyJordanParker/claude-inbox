@@ -17,7 +17,7 @@
     }
   },
   "dependencies": {
-    "@cmodjs/core": "^20.17.11",
+    "@cmodjs/core": "^20.18.4",
     "beautiful-mermaid": "1.1.3"
   }
 }

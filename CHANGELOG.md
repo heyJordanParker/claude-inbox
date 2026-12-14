@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.20] - 2026-12-14
+
+### Fixed
+
+- An idle session spends less CPU on the inbox: it checks which session serves the browser inbox once a minute instead of every 5 seconds, and still follows a change at once.
+
 ## [0.10.19] - 2026-12-14
 
 ### Fixed
