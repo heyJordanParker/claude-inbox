@@ -70,7 +70,7 @@ let titles: Senders = { planner: { title: 'schema planning', color: 'purple' } }
 
 type Told = { readonly session: string; readonly part: string; readonly data?: { readonly id: string; readonly title: string; readonly color?: string; readonly project: string; readonly isRunning: boolean } }
 
-async function started({ senders = async () => titles, served = disk, provide }: { readonly senders?: () => Promise<Senders>; readonly served?: Disk; readonly provide?: Provide } = {}) {
+async function started({ senders = async () => titles, served = disk, provide, held = [], onRead, tasks, isListHeld = false }: { readonly senders?: () => Promise<Senders>; readonly served?: Disk; readonly provide?: Provide; readonly held?: readonly Promise<unknown>[]; readonly onRead?: (count: number) => unknown; readonly tasks?: unknown; readonly isListHeld?: boolean } = {}) {
   const root = folder()
   const project = join(root, 'project')
   mkdirSync(join(project, 'src'), { recursive: true })
@@ -85,15 +85,19 @@ async function started({ senders = async () => titles, served = disk, provide }:
   const listed = () => ((asked.lists += 1), senders())
   const sessionSender = async (session: string): Promise<Senders> => {
     asked.sessions.push(session)
+    onRead?.(asked.sessions.length)
+    await held[asked.sessions.length - 1]
     const sender = (await senders())[session]
     return sender === undefined ? {} : { [session]: sender }
   }
-  const serving: Serving = await serve({ store: storeIn(store.folder, served), port: 0, senders: listed, repositoryOf: async (each) => `${each}/.git`, sessions: { onChange: (listener) => ((toldSessions = listener), { close: () => undefined }), sender: sessionSender }, ...(provide === undefined ? {} : { provide }) })
+  const serving: Serving = await serve({ store: storeIn(store.folder, served), port: 0, senders: listed, repositoryOf: async (each) => `${each}/.git`, sessions: { onChange: (listener) => ((toldSessions = listener as (told: Told) => unknown), { close: () => undefined }), sender: sessionSender }, ...(provide === undefined ? {} : { provide }), ...(tasks === undefined ? {} : ({ tasks } as object)) })
   cleanups.push(() => serving.stop())
+  const listing = (toldSessions as (told: Told | undefined) => unknown)(undefined)
+  if (!isListHeld) await listing
   const address = `127.0.0.1:${serving.port}`
   const call = (path: string, init: { readonly method?: string; readonly body?: unknown; readonly headers?: Record<string, string> } = {}) =>
     fetch(`http://${address}${path}`, { method: init.method ?? 'GET', ...(init.headers === undefined ? {} : { headers: init.headers }), ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }) })
-  return { project, store, item, address, call, asked, sessionsChanged: (told: Told = { session: origin.session, part: 'title' }) => toldSessions(told) }
+  return { project, store, item, address, call, asked, serving, sessionsChanged: (told: Told = { session: origin.session, part: 'title' }) => toldSessions(told), listAgain: async () => (toldSessions as (told: Told | undefined) => unknown)(undefined) }
 }
 
 function personFile(store: Store, id: string): Person {
@@ -365,6 +369,122 @@ test('a session change that carries the session renames it in the tabs with no s
 
   await heard('"senders":{"planner":{"title":"billing planning","color":"green","isRunning":true}}')
   expect([asked.lists, asked.sessions]).toEqual([1, []])
+})
+
+function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let resolve = (): void => undefined
+  const promise = new Promise<void>((done) => (resolve = done))
+  return { promise, resolve }
+}
+
+function sessionsWrites(base: Disk) {
+  const texts: string[] = []
+  const waiting: { readonly count: number; readonly resolve: (text: string) => void }[] = []
+  const served: Disk = {
+    ...base,
+    write: async (path, text) => {
+      await base.write(path, text)
+      if (!path.endsWith('/sessions.json')) return
+      texts.push(text)
+      for (const each of waiting.filter((one) => one.count <= texts.length)) each.resolve(texts[each.count - 1] ?? '')
+    },
+  }
+  const at = (count: number): Promise<string> => (texts.length >= count ? Promise.resolve(texts[count - 1] ?? '') : new Promise((resolve) => waiting.push({ count, resolve })))
+  return { served, texts, at }
+}
+
+type SessionsFile = { readonly lease: { readonly holder: string | null; readonly renewedAt: string; readonly durationMs: number }; readonly sessions: Record<string, { readonly title: string; readonly isRunning?: boolean; readonly goal?: string; readonly tasks?: { readonly done: number; readonly total: number; readonly waitingOnYou: number } }> }
+
+test('9 data-less Changes of a shown session during one read make at most 2 reads', async () => {
+  cleanups.push(() => {
+    titles = { planner: { title: 'schema planning', color: 'purple' } }
+  })
+  const gates = [deferred(), deferred()]
+  const second = deferred()
+  const writes = sessionsWrites(disk)
+  const { asked, sessionsChanged } = await started({ served: writes.served, held: gates.map((gate) => gate.promise), onRead: (count) => (count === 2 ? second.resolve() : undefined) })
+
+  sessionsChanged({ session: 'planner', part: 'title' })
+  for (let count = 0; count < 9; count += 1) sessionsChanged({ session: 'planner', part: 'title' })
+  const duringTheFirstRead = asked.sessions.length
+  expect(duringTheFirstRead).toBe(1)
+  titles = { planner: { title: 'billing planning', color: 'green' } }
+  gates[0]?.resolve()
+  await second.promise
+  gates[1]?.resolve()
+  const written = JSON.parse(await writes.at(2)) as SessionsFile
+
+  expect([asked.sessions.length, written.sessions['planner']?.title]).toEqual([2, 'billing planning'])
+})
+
+test('data-less Changes of a session no item names and with no goal make no read', async () => {
+  const { asked, sessionsChanged } = await started()
+
+  for (let count = 0; count < 9; count += 1) sessionsChanged({ session: 'stranger', part: 'title' })
+
+  expect(asked.sessions).toEqual([])
+})
+
+test('a Change that carries the session makes no read and writes sessions.json once', async () => {
+  const writes = sessionsWrites(disk)
+  const { asked, sessionsChanged } = await started({ served: writes.served })
+  const first = JSON.parse(await writes.at(1)) as SessionsFile
+
+  sessionsChanged({ session: 'planner', part: 'title', data: { id: 'planner', title: 'billing planning', color: 'green', project: '/work', isRunning: true } })
+  const changed = JSON.parse(await writes.at(2)) as SessionsFile
+
+  expect([first.sessions['planner']?.title, changed.sessions['planner']?.title, asked.sessions, writes.texts.length]).toEqual(['schema planning', 'billing planning', [], 2])
+})
+
+test('sessions.json is written only after the first list, with a lease renewed every 10 seconds, and a stop on a signal releases it', async () => {
+  const list = deferred()
+  const writes = sessionsWrites(disk)
+  jest.useFakeTimers()
+  cleanups.push(() => void jest.useRealTimers())
+  const { serving } = await started({ served: writes.served, senders: () => list.promise.then(() => titles), isListHeld: true })
+  const beforeTheList = writes.texts.length
+
+  list.resolve()
+  const first = JSON.parse(await writes.at(1)) as SessionsFile
+  jest.advanceTimersByTime(10_000)
+  const renewed = JSON.parse(await writes.at(2)) as SessionsFile
+  jest.useRealTimers()
+  await serving.stop()
+  const released = JSON.parse(writes.texts.at(-1) ?? '{}') as SessionsFile
+
+  expect([beforeTheList, typeof first.lease.holder, first.lease.durationMs, Date.parse(renewed.lease.renewedAt) - Date.parse(first.lease.renewedAt), released.lease.holder]).toEqual([0, 'string', 40_000, 10_000, null])
+})
+
+test('a lost cmod serve connection lists the sessions once', async () => {
+  const writes = sessionsWrites(disk)
+  const { asked, listAgain } = await started({ served: writes.served })
+  await writes.at(1)
+  const before = asked.lists
+
+  await listAgain()
+
+  expect(asked.lists - before).toBe(1)
+})
+
+test('a task event for a goal session updates its counts in sessions.json', async () => {
+  cleanups.push(() => {
+    titles = { planner: { title: 'schema planning', color: 'purple' } }
+  })
+  titles = { planner: { title: 'schema planning', color: 'purple' }, reviewer: { title: 'code review', isRunning: true, goal: 'Every route has a test' } as Senders[string] }
+  const task = (id: string, state: string) => ({ id, labels: { session: 'reviewer' }, createdAt: '2026-12-14T13:00:00.000Z', task: { state, needs: [], claim: null, blocked: null, result: null, reason: null } })
+  let heardTask = (_: unknown): unknown => undefined
+  const tasks = { list: async () => [task('t1', 'completed'), task('t2', 'ready')], onTask: (listener: (task: unknown) => unknown) => ((heardTask = listener), { close: () => undefined }) }
+  const writes = sessionsWrites(disk)
+  await started({ served: writes.served, tasks })
+  const first = JSON.parse(await writes.at(1)) as SessionsFile
+
+  heardTask(task('t2', 'completed'))
+  const changed = JSON.parse(await writes.at(2)) as SessionsFile
+
+  expect([first.sessions['reviewer']?.tasks, changed.sessions['reviewer']?.tasks]).toEqual([
+    { done: 1, total: 2, waitingOnYou: 0 },
+    { done: 2, total: 2, waitingOnYou: 0 },
+  ])
 })
 
 test('every frame says whether each session runs, so a session that stops moves its items to the Archive in the tabs when cmod tells a session change', async () => {

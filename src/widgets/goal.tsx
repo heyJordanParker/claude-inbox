@@ -2,7 +2,8 @@ import { BelowPrompt, type Mod, type WidgetInit } from '../../node_modules/@cmod
 import { Button, Text } from '../../node_modules/@cmodjs/core/ui/elements.js'
 import { goalTextIn } from '../actions.js'
 import type { InboxState } from '../state.js'
-import { countsOf, tasksIn } from '../tasks.js'
+import { countsOf } from '../items/tasks.js'
+import { tasksIn } from '../tasks.js'
 
 function goalLine(mod: Mod<InboxState>): string | undefined {
   const goal = goalTextIn(mod)

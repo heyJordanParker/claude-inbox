@@ -1,7 +1,8 @@
 import { Working, type WidgetInit } from '../../node_modules/@cmodjs/core/mod.js'
 import { Button, Text } from '../../node_modules/@cmodjs/core/ui/elements.js'
 import type { InboxState } from '../state.js'
-import { countsOf, stateOf, tasksIn } from '../tasks.js'
+import { countsOf, stateOf } from '../items/tasks.js'
+import { tasksIn } from '../tasks.js'
 
 export function taskWidget(onOpen: () => Promise<void>): WidgetInit<InboxState> {
   return {

@@ -1,9 +1,10 @@
-import { Dashboard, type Mod, type WidgetInit } from '../../node_modules/@cmodjs/core/mod.js'
+import { Dashboard, sessions, type Mod, type WidgetInit } from '../../node_modules/@cmodjs/core/mod.js'
 import { Box, Text, type TextProps } from '../../node_modules/@cmodjs/core/ui/elements.js'
 import { goalTextIn } from '../actions.js'
 import { senderOf } from '../items/item.js'
 import type { InboxState } from '../state.js'
-import { countsOf, tasksIn } from '../tasks.js'
+import { countsOf } from '../items/tasks.js'
+import { tasksIn } from '../tasks.js'
 
 const widestTitle = 16
 
@@ -14,11 +15,12 @@ const gap = 2
 type Row = { readonly session: string; readonly title: string; readonly goal: string; readonly met: string; readonly status: string; readonly look: TextProps }
 
 function rowsOf(mod: Mod<InboxState>): Row[] {
-  const { senders, goalTexts } = mod.state.memory
+  const { senders, goalTexts, taskCounts } = mod.state.memory
   return Object.keys(goalTexts)
     .filter((session) => senders[session]?.isRunning === true && goalTextIn(mod, session) !== '')
     .map((session) => {
-      const { done, tasks, waitingOnYou } = countsOf(tasksIn(mod, session))
+      const counted = taskCounts[session]
+      const { done, tasks, waitingOnYou } = session === sessions.current.id || counted === undefined ? countsOf(tasksIn(mod, session)) : { ...counted, tasks: counted.total }
       return {
         session,
         title: senderOf({ session }, '', senders).title,

@@ -3,7 +3,8 @@ import { goalTextIn, hasSurfaces, itemsIn } from './actions.js'
 import { timed } from './timed.js'
 import { current } from './items/item.js'
 import type { InboxState } from './state.js'
-import { isClosed, knownTasks, stateOf, tasksIn, waitsOnOf } from './tasks.js'
+import { stateOf } from './items/tasks.js'
+import { isClosed, knownTasks, tasksIn, waitsOnOf } from './tasks.js'
 
 const checklistTools = /^(TaskCreate|TaskUpdate|TaskList|TaskGet|TodoWrite)$/
 

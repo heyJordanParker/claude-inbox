@@ -1,9 +1,10 @@
-import { fs, messageOf, Note, process, Prompt, SessionId, sessions, type JsonValue, type Mod, type Session, type Subscription } from '../node_modules/@cmodjs/core/mod.js'
+import { fs, messageOf, Note, process, Prompt, sessions, type Mod, type Subscription, type Timer } from '../node_modules/@cmodjs/core/mod.js'
 import { progressPath, storedProgress, type Progress } from './progress.js'
 import { advanced, marksIn, unheard, type Told } from './items/heard.js'
 import { inView, offeredViews, viewHolding, type Here, type ViewId } from './items/board.js'
-import { deliveriesOf, isUnnamed, isUnread, ofKind, personOf, repositoryOf, senderOf, sendersFor, sendersOf, sessionsOf, type Author, type Deliveries, type Item, type Person, type Sender, type Summary } from './items/item.js'
-import { createItem, deliveryStart, readerOf, savedRepositories, storeIn, updateItem, type Check, type Reader, type Reread, type Store } from './items/store.js'
+import { deliveriesOf, isUnread, ofKind, personOf, repositoryOf, senderOf, type Author, type Deliveries, type Item, type Person, type Sender, type Summary } from './items/item.js'
+import { goalOf, goalTextsIn, leaseEndOf, parseSessionsFile, sendersIn, sessionsPath, taskCountsIn, type SessionsFile } from './items/sessions.js'
+import { createItem, deliveryStart, readerOf, readIfStored, savedRepositories, storeIn, updateItem, type Check, type Reader, type Reread, type Store } from './items/store.js'
 import type { InboxState } from './state.js'
 import { knownTasks, unblockAnswered } from './tasks.js'
 
@@ -74,71 +75,34 @@ async function learnRepositories(mod: Mod<InboxState>): Promise<void> {
   count(mod)
 }
 
-export function goalOf(metadata: Readonly<Record<string, JsonValue>>): string {
-  const own = metadata['inbox']
-  const goal = typeof own === 'object' && own !== null && 'goal' in own ? own.goal : undefined
-  return typeof goal === 'string' ? goal : ''
-}
-
 export async function setGoal(mod: Mod<InboxState>, text: string): Promise<void> {
   await sessions.current.update({ metadata: { goal: text } })
-  mod.state.memory.goalTexts = { ...mod.state.memory.goalTexts, [sessions.current.id]: text }
 }
 
-function goalTextsOf(listed: readonly Session[]): Record<string, string> {
-  return Object.fromEntries(listed.map((each) => [each.id, goalOf(each.metadata)]))
+const sessionsFiles = new WeakMap<Mod<InboxState>, { readonly file: SessionsFile | undefined; readonly expiry: Timer | undefined }>()
+
+export async function learnSessions(mod: Mod<InboxState>): Promise<void> {
+  try {
+    applySessions(mod, parseSessionsFile(await readIfStored(fs, sessionsPath(mod.dataFolder))))
+  } catch (error) {
+    mod.log(`could not read sessions.json, so items keep the session titles and running states read before: ${messageOf(error)}`)
+  }
 }
 
-const learning = new WeakMap<Mod<InboxState>, Promise<void>>()
-
-export function learnSessions(mod: Mod<InboxState>): Promise<void> {
-  const running = learning.get(mod)
-  if (running !== undefined) return running
-  const learned = sessions
-    .list({ running: true, everyProject: true })
-    .then(async (running) => {
-      const runningSenders = sendersOf(running)
-      const stopped = Object.fromEntries(Object.entries(mod.state.memory.senders).filter(([id]) => runningSenders[id] === undefined).map(([id, sender]) => [id, { ...sender, isRunning: false }]))
-      const known = { ...stopped, ...runningSenders }
-      const unknown = [...new Set(itemsIn(mod).flatMap(sessionsOf))].filter((id) => known[id] === undefined)
-      const found = await Promise.all(unknown.map((id) => Promise.resolve(id).then((each) => sessions.get(SessionId.parse(each))).then((each) => [each], () => [])))
-      const listed = { ...known, ...sendersOf(found.flat()) }
-      const senders = { ...listed, ...sendersFor(itemsIn(mod), listed) }
-      if (JSON.stringify(senders) !== JSON.stringify(mod.state.memory.senders)) mod.state.memory.senders = senders
-      count(mod)
-      const goalTexts = goalTextsOf(running)
-      if (JSON.stringify(goalTexts) !== JSON.stringify(mod.state.memory.goalTexts)) mod.state.memory.goalTexts = goalTexts
-      await Promise.all(running.filter((each) => each.id !== sessions.current.id && goalOf(each.metadata) !== '').map((each) => knownTasks(mod, each.id)))
-    })
-    .catch((error: unknown) => mod.log(`could not list the sessions, so items keep the session titles and goals read before: ${messageOf(error)}`))
-    .finally(() => learning.delete(mod))
-  learning.set(mod, learned)
-  return learned
-}
-
-type Changed = Parameters<typeof sendersOf>[0][number] & { readonly metadata: Readonly<Record<string, JsonValue>> }
-
-export type SessionsChange = { readonly session: string; readonly part: string; readonly data?: Changed | undefined }
-
-export function learnSession(mod: Mod<InboxState>, { session, part, data }: SessionsChange): Promise<void> {
-  const id = SessionId.parse(session)
-  if (part !== 'running' && mod.state.memory.senders[id] === undefined) return Promise.resolve()
-  const read: Promise<Changed | undefined> = part === 'deleted' ? Promise.resolve(undefined) : data === undefined ? sessions.get(id) : Promise.resolve(data)
-  return read
-    .then(async (found) => {
-      const { senders, goalTexts } = mod.state.memory
-      const known = senders[id]
-      const sender = found === undefined ? (known === undefined ? undefined : { ...known, isRunning: false }) : sendersOf([found])[id]
-      const fresh = sender === undefined ? senders : { ...senders, [id]: sender }
-      if (JSON.stringify(fresh) !== JSON.stringify(senders)) mod.state.memory.senders = fresh
-      count(mod)
-      const goal = found?.isRunning === true ? goalOf(found.metadata) : undefined
-      const goals = goal === undefined ? Object.fromEntries(Object.entries(goalTexts).filter(([each]) => each !== id)) : { ...goalTexts, [id]: goal }
-      if (JSON.stringify(goals) === JSON.stringify(goalTexts)) return
-      mod.state.memory.goalTexts = goals
-      if (goal !== undefined && goal !== '' && id !== sessions.current.id) await knownTasks(mod, id)
-    })
-    .catch((error: unknown) => mod.log(`could not read session ${id}, so its items keep the title and goal read before: ${messageOf(error)}`))
+function applySessions(mod: Mod<InboxState>, file: SessionsFile | undefined): void {
+  sessionsFiles.get(mod)?.expiry?.stop()
+  const now = Date.now()
+  const end = leaseEndOf(file)
+  const expiry = end !== undefined && end > now ? mod.after(Math.max(1, end - now), () => applySessions(mod, file)) : undefined
+  sessionsFiles.set(mod, { file, expiry })
+  const { memory } = mod.state
+  const senders = sendersIn(file, now)
+  if (JSON.stringify(senders) !== JSON.stringify(memory.senders)) memory.senders = senders
+  const goalTexts = goalTextsIn(file, now)
+  if (JSON.stringify(goalTexts) !== JSON.stringify(memory.goalTexts)) memory.goalTexts = goalTexts
+  const taskCounts = taskCountsIn(file, now)
+  if (JSON.stringify(taskCounts) !== JSON.stringify(memory.taskCounts)) memory.taskCounts = taskCounts
+  count(mod)
 }
 
 const surfaced = new WeakMap<Mod<InboxState>, Promise<boolean>>()
@@ -175,7 +139,6 @@ async function remembered(mod: Mod<InboxState>, fresh: Reread): Promise<void> {
   if (changedPerson.length > 0 || fresh.gone.person.length > 0) mod.state.memory.person = Object.fromEntries(Object.entries({ ...mod.state.memory.person, ...fresh.person }).filter(([id]) => !fresh.gone.person.includes(id)))
   count(mod)
   await learnRepositories(mod)
-  if (isUnnamed(itemsIn(mod), mod.state.memory.senders)) void learnSessions(mod)
   for (const line of fresh.skipped) mod.log(`skipped ${line}`)
   void deliver(mod)
   void unblockAnswered(mod)

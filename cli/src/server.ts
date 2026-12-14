@@ -5,7 +5,9 @@ import type { Provided } from '../../node_modules/@cmodjs/core/mod.js'
 import { answer, dropNote, markRead, markUnread, Moved, NotOffered, remove, setNote, snooze, type Given } from '../../src/items/answers.js'
 import { isUnheard } from '../../src/items/heard.js'
 import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
-import { deliveriesOf, isUnnamed, personOf, sendersFor, sendersOf, sessionsOf, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
+import { deliveriesOf, isUnnamed, personOf, sessionsOf, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
+import { factsOf, leaseMs, renewLeaseMs, sessionsFileText, sessionsPath, type SessionFacts, type SessionsFacts } from '../../src/items/sessions.js'
+import { countsOf, type TaskMessage } from '../../src/items/tasks.js'
 import { itemOf, itemPath, readerOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
@@ -25,17 +27,23 @@ export type Provide = (board: Board) => Promise<{
 export type Options = {
   readonly store: Store
   readonly port: number
-  readonly senders: () => Promise<Senders>
+  readonly senders: () => Promise<SessionsFacts>
   readonly repositoryOf: (project: string) => Promise<string>
   readonly provide?: Provide
   readonly sessions?: Sessions
+  readonly tasks?: SessionTasks
 }
 
-export type SessionChange = { readonly session: string; readonly part: string; readonly data?: Parameters<typeof sendersOf>[0][number] | undefined }
+export type SessionChange = { readonly session: string; readonly part: string; readonly data?: Parameters<typeof factsOf>[0][number] | undefined }
 
 export type Sessions = {
-  onChange(listener: (change: SessionChange) => unknown): { close(): void }
-  sender(session: string): Promise<Senders>
+  onChange(listener: (change: SessionChange | undefined) => unknown): { close(): void }
+  sender(session: string): Promise<SessionsFacts>
+}
+
+export type SessionTasks = {
+  list(session: string): Promise<readonly TaskMessage[]>
+  onTask(listener: (task: TaskMessage | undefined) => unknown): { close(): void }
 }
 
 export type Serving = {
@@ -153,7 +161,7 @@ function givenOf(body: Readonly<Record<string, unknown>>): Given {
   return { kind: kind as Given['kind'],...(option === undefined ? {} : { option }), ...(words === undefined ? {} : { words }) }
 }
 
-export async function serve({ store, port, senders: listSenders, repositoryOf, provide, sessions }: Options): Promise<Serving> {
+export async function serve({ store, port, senders: listSenders, repositoryOf, provide, sessions, tasks }: Options): Promise<Serving> {
   const tailnet = tailnetOf(process.env)
   const items = new Map<string, Item>()
   const person = new Map<string, Person>()
@@ -163,35 +171,138 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   let provided: Awaited<ReturnType<Provide>> | undefined
   let lastChanged: string | undefined
   let senders: Senders = {}
+  let facts: SessionsFacts = {}
+  let hasListed = false
   let learning: Promise<void> | undefined
+  let listsAgain = false
+  const holder = `${process.pid}@${new Date().toISOString()}`
+  const taskLists = new Map<string, Map<string, TaskMessage>>()
+  const processing = new Set<string>()
+  const dirty = new Set<string>()
+  const versions = new Map<string, number>()
+  let writtenSessions: string | undefined
+  let writing: Promise<void> = Promise.resolve()
 
   const broadcast = (changed: Changed): void => {
     const frame = `event: changed\ndata: ${JSON.stringify({ ...changed, items: changed.items.map(summaryOf), senders })}\n\n`
     for (const stream of streams) stream.enqueue(frame)
   }
 
-  const learnSenders = (): Promise<void> => {
-    learning ??= listSenders()
-      .then((listed) => {
-        const fresh = sendersFor([...items.values()], listed)
-        if (JSON.stringify(fresh) === JSON.stringify(senders)) return
-        senders = fresh
-        broadcast({ items: [], person: {}, gone: { items: [], person: [] } })
-      })
-      .catch((error: unknown) => console.error('inbox serve could not list the sessions, so items keep the session titles read before:', error))
-      .finally(() => (learning = undefined))
-    return learning
+  const namedSessions = (): Set<string> => new Set([...items.values()].flatMap(sessionsOf))
+
+  const isShown = (session: string, fact: SessionFacts | undefined, named: Set<string>): boolean => named.has(session) || (fact?.isRunning === true && (fact.goal ?? '') !== '')
+
+  const isGoalSession = (fact: SessionFacts): boolean => fact.isRunning === true && (fact.goal ?? '') !== ''
+
+  const senderOfFact = ({ title, color, isRunning }: SessionFacts): Senders[string] => ({ title, ...(color === undefined ? {} : { color }), ...(isRunning === undefined ? {} : { isRunning }) })
+
+  const withTasks = (session: string, fact: SessionFacts): SessionFacts => {
+    const listed = taskLists.get(session)
+    const plain = { ...senderOfFact(fact), ...(fact.goal === undefined ? {} : { goal: fact.goal }) }
+    if (listed === undefined || !isGoalSession(fact)) return plain
+    const { done, tasks: total, waitingOnYou } = countsOf([...listed.values()])
+    return { ...plain, tasks: { done, total, waitingOnYou } }
   }
 
-  const learnSender = async ({ session, part, data }: SessionChange): Promise<void> => {
-    if (![...items.values()].some((item) => sessionsOf(item).includes(session))) return
-    if (isUnnamed([...items.values()], senders)) return learnSenders()
-    const read = part === 'deleted' ? {} : data !== undefined ? sendersOf([data]) : await sessions?.sender(session).catch((error: unknown) => console.error(`inbox serve could not read session ${session}, so its items keep the title read before:`, error))
-    if (read === undefined) return
-    const fresh = { ...senders, [session]: read[session] ?? { title: '', isRunning: false } }
+  const writeSessions = (isRenewal: boolean): Promise<void> => {
+    writing = writing.then(async () => {
+      if (!hasListed) return
+      const text = JSON.stringify(facts)
+      if (!isRenewal && text === writtenSessions) return
+      writtenSessions = text
+      await store.disk.write(sessionsPath(store.folder), sessionsFileText({ holder, renewedAt: new Date().toISOString(), durationMs: leaseMs }, facts))
+    }).catch((error: unknown) => console.error('inbox serve could not write sessions.json, so sessions read the session titles written before:', error))
+    return writing
+  }
+
+  const loadTasks = async (session: string): Promise<void> => {
+    if (tasks === undefined || taskLists.has(session)) return
+    const listed = await tasks.list(session).catch((error: unknown) => (console.error(`inbox serve could not list the tasks of session ${session}, so the Sessions widget shows none for it:`, error), undefined))
+    if (listed !== undefined) taskLists.set(session, new Map(listed.map((task) => [task.id, task])))
+  }
+
+  const setFacts = async (next: SessionsFacts): Promise<void> => {
+    const named = namedSessions()
+    const shown = Object.entries(next).filter(([session, fact]) => isShown(session, fact, named))
+    await Promise.all(shown.filter(([, fact]) => isGoalSession(fact)).map(([session]) => loadTasks(session)))
+    for (const session of taskLists.keys()) if (!shown.some(([each, fact]) => each === session && isGoalSession(fact))) taskLists.delete(session)
+    facts = Object.fromEntries(shown.map(([session, fact]) => [session, withTasks(session, fact)]))
+    const fresh = Object.fromEntries(Object.entries(facts).map(([session, fact]) => [session, senderOfFact(fact)]))
+    await writeSessions(false)
     if (JSON.stringify(fresh) === JSON.stringify(senders)) return
     senders = fresh
     broadcast({ items: [], person: {}, gone: { items: [], person: [] } })
+  }
+
+  const learnSenders = (): Promise<void> => {
+    if (learning !== undefined) {
+      listsAgain = true
+      return learning
+    }
+    learning = listSenders()
+      .then(async (listed) => {
+        const named = Object.fromEntries([...namedSessions()].map((session) => [session, listed[session] ?? { ...(facts[session] ?? { title: '' }), isRunning: false }]))
+        hasListed = true
+        await setFacts({ ...listed, ...named })
+      })
+      .catch((error: unknown) => console.error('inbox serve could not list the sessions, so items keep the session titles read before:', error))
+      .finally(() => {
+        learning = undefined
+        if (!listsAgain) return
+        listsAgain = false
+        void learnSenders()
+      })
+    return learning
+  }
+
+  const readSession = async (session: string): Promise<void> => {
+    const version = versions.get(session) ?? 0
+    try {
+      const read = await sessions?.sender(session)
+      if (read !== undefined && (versions.get(session) ?? 0) === version) await setFacts({ ...facts, [session]: read[session] ?? { ...(facts[session] ?? { title: '' }), isRunning: false } })
+    } catch (error) {
+      console.error(`inbox serve could not read session ${session}, so its items keep the title read before:`, error)
+    } finally {
+      processing.delete(session)
+      if (dirty.delete(session)) enqueue(session)
+    }
+  }
+
+  const enqueue = (session: string): void => {
+    if (processing.has(session)) {
+      dirty.add(session)
+      return
+    }
+    processing.add(session)
+    void readSession(session)
+  }
+
+  const learnSender = (change: SessionChange | undefined): Promise<void> | undefined => {
+    if (change === undefined) return learnSenders()
+    const { session, part, data } = change
+    if (part === 'deleted' || data !== undefined) {
+      versions.set(session, (versions.get(session) ?? 0) + 1)
+      dirty.delete(session)
+      const known = facts[session]
+      const fact = data !== undefined ? factsOf([data])[session] : known === undefined ? undefined : { ...senderOfFact(known), isRunning: false }
+      if (fact === undefined || (known === undefined && !isShown(session, fact, namedSessions()))) return undefined
+      return setFacts({ ...facts, [session]: fact })
+    }
+    if (!isShown(session, facts[session], namedSessions())) return undefined
+    enqueue(session)
+    return undefined
+  }
+
+  const heardTask = (task: TaskMessage | undefined): Promise<void> | undefined => {
+    if (task === undefined) {
+      taskLists.clear()
+      return hasListed ? setFacts(facts) : undefined
+    }
+    const session = task.labels['session']
+    const listed = session === undefined ? undefined : taskLists.get(session)
+    if (listed === undefined) return undefined
+    listed.set(task.id, task)
+    return setFacts(facts)
   }
 
   const reread = async (): Promise<void> => {
@@ -203,7 +314,8 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     for (const line of skipped) console.error(`inbox serve skipped ${line}`)
     if (changed.items.length > 0 || Object.keys(changed.person).length > 0 || changed.gone.items.length > 0 || changed.gone.person.length > 0) broadcast(changed)
     await Promise.all([tellThreads([...new Set([...changed.items.map((item) => item.id), ...Object.keys(changed.person)])]), saveRepositories()])
-    if (isUnnamed([...items.values()], senders)) void learnSenders()
+    if (sessions === undefined && isUnnamed([...items.values()], senders)) void learnSenders()
+    if (sessions !== undefined && hasListed) for (const session of namedSessions()) if (facts[session] === undefined) enqueue(session)
   }
 
   const tellThreads = async (ids: readonly string[]): Promise<void> => {
@@ -381,7 +493,9 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   const watcher = watch(store.folder, (_, name) => (name === 'changed' ? look() : undefined))
   watcher.on('error', (error) => console.error('inbox serve stopped hearing file events, so it finds changes by its scan only:', error))
   scanning = setTimeout(scan, busyScanMs)
-  const sessionsWatch = sessions?.onChange((change) => void learnSender(change))
+  const sessionsWatch = sessions?.onChange((change) => learnSender(change))
+  const tasksWatch = tasks?.onTask((task) => heardTask(task))
+  const renewing = setInterval(() => void writeSessions(true), renewLeaseMs)
   const outbox = await outboxOf({ path: `${store.folder}/outbox.json`, disk: store.disk, reply: (thread, given) => (provided === undefined ? Promise.reject(new Error('inbox serve is not connected to cmod serve, so it reaches no other computer.')) : provided.reply(thread, given)) })
   const board = boardOf({ store, items: () => [...items.values()], person: () => person, senders: () => senders, repositoryIn })
   provide?.(board).then(
@@ -399,6 +513,12 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       watcher.close()
       clearTimeout(scanning)
       sessionsWatch?.close()
+      tasksWatch?.close()
+      clearInterval(renewing)
+      if (hasListed) {
+        await writing
+        await store.disk.write(sessionsPath(store.folder), sessionsFileText({ holder: null, renewedAt: new Date().toISOString(), durationMs: leaseMs }, facts)).catch((error: unknown) => console.error('inbox serve could not release its lease in sessions.json, so sessions trust it until the lease runs out:', error))
+      }
       for (const stream of streams) stream.close()
       streams.clear()
       await server.stop(true)

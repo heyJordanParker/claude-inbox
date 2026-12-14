@@ -1,13 +1,14 @@
-import { board, defineMod, device, fs, http, messageOf, process, providers, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View, type WidgetInit, type BoardEvent } from '../node_modules/@cmodjs/core/mod.js'
+import { board, defineMod, device, fs, http, messageOf, process, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View, type WidgetInit, type BoardEvent } from '../node_modules/@cmodjs/core/mod.js'
 import { program } from '../node_modules/@cmodjs/core/jobs/program.js'
 import { slashCommand } from '../node_modules/@cmodjs/core/jobs/slash-command.js'
 import { Box } from '../node_modules/@cmodjs/core/ui/elements.js'
 import { List, Paragraph } from '../node_modules/@cmodjs/core/ui/markdown.js'
-import { followProgress, learnSession, learnSessions, type SessionsChange, load, loadAll, shownIn, startDelivery, storeOf, widenTo, itemsIn } from './actions.js'
+import { followProgress, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo, itemsIn } from './actions.js'
 import { isWriting, markRead, setEditing, view } from './answers.js'
 import { afterNote, installGates, toastWaiting } from './gates.js'
 import { channel } from './items/board.js'
 import { current as contentOf, type Item } from './items/item.js'
+import { sessionsPath } from './items/sessions.js'
 import { repositoriesPath, savedServer, serverPath, type Server } from './items/store.js'
 import { closeField } from './fields.js'
 import { LinkedBlock } from './links.js'
@@ -30,8 +31,6 @@ const progressTool = 'mcp__inbox__progress'
 function UnlessProgress({ tool, isExpanded, Default }: { readonly tool: string; readonly isExpanded?: boolean; readonly Default: (props: Record<never, never>) => JSX.Element }): JSX.Element {
   return tool === progressTool && isExpanded !== true ? <Box /> : <Default />
 }
-
-const sessionParts = ['running', 'title', 'metadata', 'deleted', 'indexed']
 
 export const inbox = defineMod({
   name: 'inbox',
@@ -105,10 +104,8 @@ export const inbox = defineMod({
     }))
     mod.every(renewMs, timed(mod, 'renewClaims', () => renewClaims(mod)))
     void followProgress(mod)
-    void providers('cmod/Sessions').then((each) => {
-      for (const watch of each) for (const part of sessionParts) watch.onChange({ part }, timed(mod, 'learnSession', (change: SessionsChange) => learnSession(mod, change)))
-    })
-    sessions.current.onSessionStart(timed(mod, 'onSessionStart', () => Promise.all([afterNote(mod).then(() => loadAll(mod)).then(() => toastWaiting(mod, linked, true)), learnSessions(mod)])))
+    fs.onChange({ path: sessionsPath(mod.dataFolder) }, timed(mod, 'learnSessions', () => learnSessions(mod)))
+    sessions.current.onSessionStart(timed(mod, 'onSessionStart', () => afterNote(mod).then(() => loadAll(mod)).then(() => toastWaiting(mod, linked, true))))
     void learnSessions(mod)
     installGates(mod)
     for (const job of inboxTools(loaded, filed)) mod.use(job)

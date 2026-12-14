@@ -3,6 +3,7 @@ import type { Progress } from './progress.js'
 import type { Heard } from './items/heard.js'
 import type { ViewId } from './items/board.js'
 import type { Item, Kind, PersonFiles, Senders } from './items/item.js'
+import type { TaskCounts } from './items/sessions.js'
 
 export type FileView = { readonly status: 'read'; readonly text: string; readonly isDiff: boolean } | { readonly status: 'failed'; readonly error: string }
 
@@ -19,6 +20,7 @@ export type InboxState = {
     progress: Progress | null
     tasks: Readonly<Record<string, readonly BoardMessage[]>>
     goalTexts: Readonly<Record<string, string>>
+    taskCounts: Readonly<Record<string, TaskCounts>>
     inboxCount: InboxCount
   }
   session: {
@@ -40,6 +42,6 @@ export type InboxState = {
 }
 
 export const initialState: InboxState = {
-  memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, tasks: {}, goalTexts: {}, inboxCount: { listed: 0, unread: 0 } },
+  memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, tasks: {}, goalTexts: {}, taskCounts: {}, inboxCount: { listed: 0, unread: 0 } },
   session: { view: 'session', kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, fieldText: {}, keptCopies: [], file: null, heard: {}, claims: {}, unfolded: [], openField: null },
 }

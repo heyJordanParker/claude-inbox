@@ -64,11 +64,22 @@ function serving(address: string): Subprocess {
   return Object.assign(written(), { result: new Promise<never>(() => undefined) })
 }
 
-function tested(options: { readonly sessions?: readonly FakeSession[]; readonly files?: Record<string, string>; readonly heard?: Heard; readonly isFirstStart?: true } = {}) {
+const sessionsPath = `${itemsFolder.slice(0, -'/items'.length)}/sessions.json`
+
+function sessionsFile(sessions: Readonly<Record<string, Record<string, unknown>>>, renewedAgoMs = 0): string {
+  return `${JSON.stringify({ lease: { holder: '4242@2026-12-14T13:00:00.000Z', renewedAt: new Date(Date.now() - renewedAgoMs).toISOString(), durationMs: 40_000 }, sessions })}\n`
+}
+
+function sessionsFileOf(listed: readonly FakeSession[], stopped: readonly string[] = []): string {
+  return sessionsFile({ ...Object.fromEntries(stopped.map((id) => [id, { title: '', isRunning: false }])), ...sendersOf(listed.map((each) => ({ id: each.id, title: each.title ?? '', ...(each.color === undefined ? {} : { color: each.color }), project, isRunning: each.isRunning === true }))) })
+}
+
+function tested(options: { readonly sessions?: readonly FakeSession[]; readonly files?: Record<string, string>; readonly heard?: Heard; readonly isFirstStart?: true; readonly stopped?: readonly string[]; readonly hasSessionsFile?: false } = {}) {
+  const listed: readonly FakeSession[] = [{ id: 'test-session', title: 'php#', isRunning: true }, { id: 'planner', title: 'schema planning' }, ...(options.sessions ?? [])]
   const mod = testMod(inbox, {
     projectRoot: project,
-    files: { ...(options.isFirstStart === true ? {} : { [deliveringSince]: '2026-10-01T00:00:00.000Z\n' }), ...files, ...options.files },
-    sessions: [{ id: 'test-session', title: 'php#', isRunning: true }, { id: 'planner', title: 'schema planning' }, ...(options.sessions ?? [])],
+    files: { ...(options.isFirstStart === true ? {} : { [deliveringSince]: '2026-10-01T00:00:00.000Z\n' }), ...files, ...(options.hasSessionsFile === false ? {} : { [sessionsPath]: sessionsFileOf(listed, options.stopped) }), ...options.files },
+    sessions: listed,
     state: options.heard === undefined ? {} : { session: { heard: options.heard } },
   })
   mod.fakes.process.run = async (argv) => ({ exitCode: 0, stdout: argv[0] === 'git' ? gitOutput(argv) : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false })
@@ -1211,70 +1222,76 @@ test("a Board event on an inbox: thread delivers the person's answer with no fil
   expect(answerNumbers(mod.shown.prompts)).toEqual(['1'])
 })
 
-test('an open item leaves Needs you for the Archive once cmod tells that the only session that follows it stopped running', async () => {
-  const mod = testMod(inbox, {
-    projectRoot: project,
-    files: { [deliveringSince]: '2026-10-01T00:00:00.000Z\n', ...files, ...stored(question([{ session: 'worker' }])) },
-    sessions: [{ id: 'test-session', title: 'php#', isRunning: true }, { id: 'worker', title: 'schema work', isRunning: true }],
-    providers: [{ name: 'cmod/Sessions', mod: 'cmod', methods: {} }],
-  })
+test('an open item leaves Needs you for the Archive once sessions.json says the only session that follows it stopped running', async () => {
+  const mod = tested({ sessions: [{ id: 'worker', title: 'schema work', isRunning: true }], files: stored(question([{ session: 'worker' }])) })
   const tick = ticking(mod)
   await mod.start()
   await tick()
   const before = [viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]
 
-  await (await sessions.get(SessionId.parse('worker')))?.end()
-  mod.providers[0].tell('Change', { session: SessionId.parse('worker'), part: 'running' })
-  await mod.settle()
+  await written(mod, sessionsPath, sessionsFile({ worker: { title: 'schema work', isRunning: false } }))
+  await tick()
 
   expect(before).toEqual([['courses'], []])
   expect([viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]).toEqual([[], ['courses']])
 })
 
-test('a session Change without the session reads that one session, and lists none', async () => {
+test('a burst of 9 data-less session Changes makes no session read', async () => {
   const mod = testMod(inbox, {
     projectRoot: project,
-    files: { [deliveringSince]: '2026-10-01T00:00:00.000Z\n', ...files, ...stored(question([{ session: 'worker' }])) },
+    files: { [deliveringSince]: '2026-10-01T00:00:00.000Z\n', ...files, ...stored(question([{ session: 'worker' }])), [sessionsPath]: sessionsFile({ worker: { title: 'schema work', isRunning: true } }) },
     sessions: [{ id: 'test-session', title: 'php#', isRunning: true }, { id: 'worker', title: 'schema work', isRunning: true }],
     providers: [{ name: 'cmod/Sessions', mod: 'cmod', methods: {} }],
   })
   const tick = ticking(mod)
   await mod.start()
   await tick()
-  const reads = (method: string) => mod.calls.filter(({ call, args }) => call === 'cmod.call' && (args[0] as { readonly method: string }).method === method).length
-  const listedBefore = reads('cmod:sessions')
-  const readBefore = reads('cmod:session')
-
-  mod.providers[0].tell('Change', { session: SessionId.parse('worker'), part: 'title' })
-  await mod.settle()
-
-  expect([reads('cmod:sessions') - listedBefore, reads('cmod:session') - readBefore, mod.state.memory.senders['worker']?.title]).toEqual([0, 1, 'schema work'])
-})
-
-async function changedWorker(part: string) {
-  const mod = testMod(inbox, {
-    projectRoot: project,
-    files: { [deliveringSince]: '2026-10-01T00:00:00.000Z\n', ...files, ...stored(question([{ session: 'worker' }])) },
-    sessions: [{ id: 'test-session', title: 'php#', isRunning: true }, { id: 'worker', title: 'schema work', isRunning: true }],
-    providers: [{ name: 'cmod/Sessions', mod: 'cmod', methods: {} }],
-  })
-  const tick = ticking(mod)
-  await mod.start()
-  await tick()
-  const data = { id: 'worker', title: 'billing work', project, isRunning: true, metadata: {} }
   const reads = () => mod.calls.filter(({ call, args }) => call === 'cmod.call' && ['cmod:session', 'cmod:sessions'].includes((args[0] as { readonly method: string }).method)).length
   const before = reads()
-  mod.providers[0].tell('Change', { session: SessionId.parse('worker'), part, data } as never)
-  await mod.settle()
-  return { reads: reads() - before, title: mod.state.memory.senders['worker']?.title }
-}
 
-test('a session Change that carries the session renames it with no session read', async () => {
-  expect(await changedWorker('title')).toEqual({ reads: 0, title: 'billing work' })
+  for (const part of ['title', 'title', 'title', 'running', 'running', 'metadata', 'metadata', 'indexed', 'indexed']) mod.providers[0].tell('Change', { session: SessionId.parse('worker'), part } as never)
+  await mod.settle()
+
+  expect(reads() - before).toBe(0)
 })
 
-test("a rename cmod's index makes reaches the inbox from the Change alone", async () => {
-  expect(await changedWorker('indexed')).toEqual({ reads: 0, title: 'billing work' })
+test('a session renamed in sessions.json shows its new name on its item', async () => {
+  const mod = tested({ sessions: [{ id: 'worker', title: 'schema work', isRunning: true }], files: { ...stored(question([{ session: 'worker' }])), [sessionsPath]: sessionsFile({ worker: { title: 'schema work', isRunning: true } }) } })
+  const tick = ticking(mod)
+  await mod.start()
+  await tick()
+
+  await written(mod, sessionsPath, sessionsFile({ worker: { title: 'billing work', isRunning: true } }))
+  await tick()
+
+  expect(senderIn(mod, loaded(mod, 'courses'), { session: 'worker' }).title).toBe('billing work')
+})
+
+test('a missing sessions.json moves no item to the Archive and shows no unheard warning', async () => {
+  const mod = tested({ hasSessionsFile: false, files: stored(question([{ session: 'ended' }])) })
+  await mod.type('/inbox')
+  await mod.settle()
+  const shown = [viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]
+
+  await mod.shown.view.select('view', 'needs-you')
+  await mod.shown.view.press('view:courses')
+  await mod.shown.view.input('answer:courses', 'Yes')
+
+  expect(shown).toEqual([['courses'], []])
+  expect(mod.shown.toasts.filter((each) => each.message.startsWith('No running session follows'))).toEqual([])
+})
+
+async function restartedWhileTheProgramIsDown(renewedAgoMs: number) {
+  const mod = tested({ sessions: [{ id: 'worker', title: 'schema work', isRunning: true }], files: { ...stored(question([{ session: 'worker' }])), [sessionsPath]: sessionsFile({ worker: { title: 'schema work', isRunning: false } }, renewedAgoMs) } })
+  const tick = ticking(mod)
+  await mod.start()
+  await tick()
+  return [viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]
+}
+
+test('a session the file marks stopped, starting again while the program is down, keeps its items out of the Archive', async () => {
+  expect(await restartedWhileTheProgramIsDown(41_000)).toEqual([['courses'], []])
+  expect(await restartedWhileTheProgramIsDown(5_000)).toEqual([[], ['courses']])
 })
 
 test("this session's own revision and withdrawal never come back to it, and another session's revision arrives as a note", async () => {
@@ -1640,7 +1657,7 @@ test('a note on an item the browser answered meanwhile is refused with a warning
 })
 
 test('an item whose sessions all ended opens from the Archive, and an answer nobody is running to hear stays with the item, and the user is told', async () => {
-  const mod = tested({ files: stored(question([{ session: 'ended' }])) })
+  const mod = tested({ stopped: ['ended'], files: stored(question([{ session: 'ended' }])) })
   await mod.type('/inbox')
   expect((await mod.shown.view.lines()).some((line) => line.includes('✓ Inbox zero'))).toBe(true)
   await mod.shown.view.select('view', 'archive')
@@ -1697,7 +1714,8 @@ test('a long title gives an id cut between words, and a repeated title a numbere
 
 test("an item stores only its session's id, and read names the session by its title and color now, never the title stored when it was filed", async () => {
   const filedEarlier = { ...question([{ session: 'renamed', title: 'propose mod', color: 'red' } as Author]), id: 'courses' }
-  const mod = testMod(inbox, { projectRoot: project, files: { ...files, ...stored(filedEarlier) }, sessions: [{ id: 'test-session', title: 'php#', color: 'cyan', isRunning: true }, { id: 'renamed', title: 'inbox web view', color: 'green' }] })
+  const known: readonly FakeSession[] = [{ id: 'test-session', title: 'php#', color: 'cyan', isRunning: true }, { id: 'renamed', title: 'inbox web view', color: 'green' }]
+  const mod = testMod(inbox, { projectRoot: project, files: { ...files, ...stored(filedEarlier), [sessionsPath]: sessionsFileOf(known) }, sessions: known })
   mod.fakes.process.run = async (argv) => ({ exitCode: 0, stdout: argv[0] === 'git' ? gitOutput(argv) : '[]', stderr: '', isStdoutTruncated: false, isStderrTruncated: false })
   await mod.callTool('ask_question', { title: 'Do we want paid courses?', why: 'It decides the schema' })
   const answer = await mod.callTool('read', {})
