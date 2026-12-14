@@ -139,7 +139,7 @@ th { text-align: left; padding: 0 1rem 0.25rem 0; } td { padding: 0 1rem 0.125re
     <div class="nav__brand"><span class="nav__dot"></span>Tasks</div>
     <div class="nav__group" id="views"></div>
     <div class="nav__group"><div class="nav__heading">Projects</div><div id="projects" class="nav__group"></div></div>
-    <div class="nav__foot">Real data, read once at start. Changes stay in this demo. <kbd>c</kbd> new · <kbd>j</kbd><kbd>k</kbd> move · <kbd>s</kbd> status · <kbd>a</kbd> assign · <kbd>1</kbd>–<kbd>6</kbd> set · <kbd>/</kbd> search</div>
+    <div class="nav__foot">Real issues, sessions, and progress, read once at start. Every task call is a cmod/Board call, answered here in memory. <kbd>c</kbd> new · <kbd>j</kbd><kbd>k</kbd> move · <kbd>s</kbd> status · <kbd>a</kbd> assign · <kbd>1</kbd>–<kbd>6</kbd> set · <kbd>/</kbd> search</div>
   </nav>
   <section class="list">
     <div class="bar">
@@ -186,6 +186,28 @@ const ago = (iso) => { const s = (Date.now() - new Date(iso)) / 1000; return s <
 const keyOf = (task) => `${task.project.replace(/[^a-z]/gi, '').slice(0, 3).toUpperCase()}-${task.number}`
 
 let state = { tasks: [], sessions: [], progress: {}, projects: [] }
+const projects = ['php-sharp', 'cmod', 'dent', 'constructor', 'anyhost', 'claude-inbox']
+const shown = ['project', 'number', 'github']
+
+// Every task call is a cmod call: the inbox program forwards POST /rpc to cmod serve unchanged.
+let rpcId = 0
+async function rpc(method, ...params) {
+  const answer = await (await fetch('/rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params }) })).json()
+  if (answer.error) { toast(answer.error.message); throw new Error(answer.error.message) }
+  return answer.result
+}
+
+// Linear's status for a Board task, as the design's table maps them.
+function statusOf(board) {
+  const { state, assignee } = board.task
+  if (state === 'claimed') return 'active'
+  if (state === 'blocked') return 'you'
+  if (state === 'completed') return 'done'
+  if (state === 'cancelled' || state === 'failed') return 'canceled'
+  return assignee === null ? 'backlog' : 'todo'
+}
+const viewOf = (board) => ({ id: board.id, number: board.labels.number ?? '', project: board.labels.project ?? '', title: board.text, body: board.body, status: statusOf(board), labels: Object.keys(board.labels).filter((key) => !shown.includes(key)), assignee: board.task.assignee, updatedAt: board.at, url: board.labels.github ?? null, comments: board.replies.map((r) => ({ by: r.by, at: r.at, text: r.text })), blockedBy: board.task.blocked?.reason ?? null })
+const replace = (board) => { const view = viewOf(board); const at = state.tasks.findIndex((t) => t.id === view.id); if (at === -1) state.tasks.unshift(view); else state.tasks[at] = view; return view }
 let view = { kind: 'status', value: 'you' }
 let selected = null
 let open = null
@@ -218,7 +240,7 @@ function drawNav() {
 }
 
 function rowHtml(task) {
-  const who = task.assignee ? sessionOf(task.assignee) : null
+  const who = task.assignee === 'jordan' ? { title: 'Jordan' } : task.assignee ? sessionOf(task.assignee) : null
   return `<div class="row" role="option" data-id="${task.id}" aria-selected="${selected === task.id}">${icon(task.status)}<span class="row__key">${keyOf(task)}</span><span class="row__title">${esc(task.title)}</span><span class="row__labels">${task.labels.slice(0, 2).map((l) => `<span class="chip">${esc(l)}</span>`).join('')}</span>${who ? `<span class="avatar avatar--agent" title="${esc(who.title)}">${esc(initials(who.title))}</span>` : '<span class="avatar" title="Unassigned">·</span>'}<span class="row__age">${ago(task.updatedAt)}</span></div>`
 }
 
@@ -269,8 +291,9 @@ function openTask(id) {
     <div class="detail__title" contenteditable="true" id="title">${esc(task.title)}</div>
     <div class="props">
       <span class="props__name">Status</span><div class="statusmenu">${statuses.map((s, i) => `<button data-status="${s.id}" aria-pressed="${task.status === s.id}" title="Press ${i + 1}">${icon(s.id)}${s.name}</button>`).join('')}</div>
-      <span class="props__name">Assignee</span><select class="select" id="assignee"><option value="">Unassigned</option>${state.sessions.map((s) => `<option value="${s.id}" ${task.assignee === s.id ? 'selected' : ''}>${esc(s.title)} · ${esc(s.project)}</option>`).join('')}</select>
+      <span class="props__name">Assignee</span><select class="select" id="assignee"><option value="">Unassigned</option><option value="jordan" ${task.assignee === 'jordan' ? 'selected' : ''}>Jordan</option>${state.sessions.map((s) => `<option value="${s.id}" ${task.assignee === s.id ? 'selected' : ''}>${esc(s.title)} · ${esc(s.project)}</option>`).join('')}</select>
       <span class="props__name">Project</span><span>${esc(task.project)}</span>
+      ${task.blockedBy ? `<span class="props__name">Waits on</span><span>${esc(task.blockedBy)}</span>` : ''}
       <span class="props__name">Labels</span><span class="row__labels" style="flex-wrap:wrap">${task.labels.map((l) => `<span class="chip">${esc(l)}</span>`).join('') || '<span style="color:var(--faint)">None</span>'}</span>
     </div>
     ${who && state.progress[who.id] ? `<div><div class="section__name">Progress · ${esc(who.title)}</div>${blocksHtml(state.progress[who.id])}</div>` : ''}
@@ -293,12 +316,28 @@ function openTask(id) {
 function closeTask() { open = null; document.getElementById('app').dataset.detail = 'false' }
 
 async function patch(id, change, message) {
-  const updated = await (await fetch(`/api/tasks/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) })).json()
-  Object.assign(state.tasks.find((t) => t.id === id), updated)
+  let board
+  if ('assignee' in change) board = await rpc('cmod/Board.tasksAssign', null, id, change.assignee)
+  if ('title' in change) board = await rpc('cmod/Board.edit', null, id, change.title)
+  if ('comment' in change) board = await rpc('cmod/Board.reply', null, id, { text: change.comment })
+  replace(board)
   toast(message); drawNav(); drawRows()
   if (open === id && !('comment' in change)) openTask(id)
 }
-const setStatus = (id, status) => patch(id, { status }, `Moved to ${statuses.find((s) => s.id === status).name}`)
+async function setStatus(id, status) {
+  const task = state.tasks.find((t) => t.id === id)
+  let board
+  if (task.status === 'you' && status !== 'you') await rpc('cmod/Board.tasksUnblock', null, id)
+  if (status === 'backlog') { await rpc('cmod/Board.tasksUnblock', null, id); board = await rpc('cmod/Board.tasksAssign', null, id, null) }
+  if (status === 'todo') { await rpc('cmod/Board.tasksUnblock', null, id); board = await rpc('cmod/Board.tasksAssign', null, id, task.assignee ?? 'jordan') }
+  if (status === 'active') board = await rpc('cmod/Board.tasksClaim', task.assignee ?? 'jordan', id)
+  if (status === 'you') board = await rpc('cmod/Board.tasksBlock', null, id, 'Waits on your answer.', { kind: 'person' })
+  if (status === 'done') board = await rpc('cmod/Board.tasksComplete', null, id)
+  if (status === 'canceled') board = await rpc('cmod/Board.tasksCancel', null, id, 'Canceled by Jordan.')
+  replace(board)
+  toast(`Moved to ${statuses.find((s) => s.id === status).name}`); drawNav(); drawRows()
+  if (open === id) openTask(id)
+}
 
 let toastTimer
 function toast(text) { const t = document.getElementById('toast'); t.textContent = text; t.dataset.shown = 'true'; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.dataset.shown = 'false'), 1600) }
@@ -328,8 +367,10 @@ document.getElementById('newTask').onclick = showCreate
 document.getElementById('createCancel').onclick = hideCreate
 document.getElementById('createForm').onsubmit = async (e) => {
   e.preventDefault()
-  const task = await (await fetch('/api/tasks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: document.getElementById('createTitle').value, body: document.getElementById('createBody').value, project: document.getElementById('createProject').value, assignee: document.getElementById('createAssignee').value || null, status: 'todo' }) })).json()
-  state.tasks.unshift(task); hideCreate(); view = { kind: 'project', value: task.project }; selected = task.id; draw(); openTask(task.id); toast('Task created')
+  let board = await rpc('cmod/Board.tasksCreate', null, 'inbox-tasks', { text: document.getElementById('createTitle').value, body: document.getElementById('createBody').value, labels: { project: document.getElementById('createProject').value } })
+  const assignee = document.getElementById('createAssignee').value
+  if (assignee) board = await rpc('cmod/Board.tasksAssign', null, board.id, assignee)
+  const task = replace(board); hideCreate(); view = { kind: 'project', value: task.project }; selected = task.id; draw(); openTask(task.id); toast('Task created')
 }
 document.getElementById('createForm').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) document.getElementById('createForm').requestSubmit(); if (e.key === 'Escape') hideCreate() }
 document.getElementById('search').oninput = (e) => { filter = e.target.value.toLowerCase(); drawRows() }
@@ -348,7 +389,12 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'a' && selected) { e.preventDefault(); openTask(selected); document.getElementById('assignee')?.focus() }
 })
 
-fetch('/api/state').then((r) => r.json()).then((loaded) => { state = loaded; if (!state.tasks.some((t) => t.status === 'you')) view = { kind: 'all', value: '' }; draw() })
+Promise.all([rpc('cmod/Board.tasksList', null, { channel: 'inbox-tasks' }), rpc('cmod/Sessions.sessions'), fetch('/api/progress').then((r) => r.json())]).then(([list, sessions, progress]) => {
+  state = { tasks: list.tasks.map(viewOf), sessions, progress, projects }
+  if (list.unreached?.length) toast(`Not reached: ${list.unreached.join(', ')}`)
+  if (!state.tasks.some((t) => t.status === 'you')) view = { kind: 'all', value: '' }
+  draw()
+})
 </script>
 </body>
 </html>
