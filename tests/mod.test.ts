@@ -636,6 +636,18 @@ test('a filing tool answers only after the Inbox view opened its item, so a pres
   expect(mod.state.session.viewing).not.toBe(viewed)
 })
 
+test('a filing tool answers with the item while Claude Code holds the Inbox page back, and the item waits in the inbox', async () => {
+  const mod = tested()
+  await mod.start()
+  mod.fakes.ui.openPart = async () => ({ isHeld: true })
+
+  const answer = await mod.callTool('ask_question', { title: 'Do we want courses?', why: 'It decides the schema' })
+  const item = itemsIn(mod).at(-1)
+
+  expect(['result' in answer && JSON.stringify(answer.result).includes(`/items/${item?.id}`), mod.state.session.viewing ?? null]).toEqual([true, item?.id ?? ''])
+  expect(() => mod.shown.page.id).toThrow('No page of inbox shows')
+})
+
 test('one press opens a Problem a revision left unchanged, with its whole Solution and its code drawings', async () => {
   const mod = tested()
   await filed(mod, 'ask_question', { title: 'Do we want courses?', why: 'It decides the schema' })
