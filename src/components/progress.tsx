@@ -127,6 +127,49 @@ function BlockRows({ block, columns }: { readonly block: Block; readonly columns
   }
 }
 
+const headlineBar = 10
+
+export function Headline({ block }: { readonly block: Block }): JSX.Element {
+  if ('preset' in block) {
+    if (block.preset === 'steps') return <Text wrap="truncate-end">{[block.label, `${block.steps[block.current] ?? 'done'}, step ${Math.min(block.current + 1, block.steps.length)} of ${block.steps.length}`].filter((each) => each !== undefined).join(' ')}</Text>
+    return <Text wrap="truncate-end">{[block.label, `${block.tasks.filter((task) => task.state === 'done').length} of ${block.tasks.length} done`].filter((each) => each !== undefined).join(' ')}</Text>
+  }
+  switch (block.kind) {
+    case 'bar':
+      return (
+        <Box columnGap={1}>
+          <Text bold wrap="truncate-end">
+            {block.label}
+          </Text>
+          <Progress value={(block.done / block.total) * 100} {...(block.tone === undefined ? {} : { tone: block.tone })} width={headlineBar} />
+          <Text>{`${block.done} of ${block.total}`}</Text>
+        </Box>
+      )
+    case 'metric':
+      return <MetricRow metric={block} />
+    case 'chart':
+      return (
+        <Text wrap="truncate-end">
+          <Text bold>{block.label}</Text> <Text {...toneLook(block.tone)}>{sparkline(block.points)}</Text> {measured(block.points.at(-1) ?? 0, block.unit)}
+        </Text>
+      )
+    case 'checklist':
+      return (
+        <Text wrap="truncate-end" {...toneLook(block.tone)}>
+          <Text bold>{block.label}</Text> {`${block.items.filter((item) => item.done).length} of ${block.items.length}`}
+        </Text>
+      )
+    case 'note':
+      return (
+        <Text wrap="truncate-end" {...toneLook(block.tone)}>
+          {block.text}
+        </Text>
+      )
+    case 'table':
+      return <Text wrap="truncate-end" {...toneLook(block.tone)}>{`${block.label ?? block.columns.join(', ')}: ${block.rows.length} ${block.rows.length === 1 ? 'row' : 'rows'}`}</Text>
+  }
+}
+
 export function ProgressBlocks({ blocks, columns, now }: { readonly blocks: readonly Stamped[]; readonly columns: number; readonly now: number }): JSX.Element {
   return (
     <Box flexDirection="column">

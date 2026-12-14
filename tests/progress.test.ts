@@ -2,7 +2,7 @@ import { expect, setSystemTime, test } from 'bun:test'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { defineMod, ToolCall, ToolGroup, ToolResult, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
+import { BelowPrompt, defineMod, ToolCall, ToolGroup, ToolResult, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod } from '../node_modules/@cmodjs/core/testing.js'
 import { chartSource, metricTone, sparkline, type Block } from '../src/progress.js'
 import { inbox } from '../src/mod.js'
@@ -112,6 +112,17 @@ test('each block shows how long ago it was set, and a block set again starts its
   expect(mod.state.memory.progress?.blocks.map((each) => [each.key, each.at])).toEqual([['tests', '2026-12-14T22:07:00.000Z'], ['blocked', '2026-12-14T22:00:00.000Z']])
   expect(lines.find((line) => line.includes('130 of 164'))).toContain('5m')
   expect(lines.find((line) => line.includes("Bun's stream stalls"))).toContain('12m')
+})
+
+test('the row below the prompt shows the first progress block and how many more there are, and nothing without progress', async () => {
+  const { mod } = tested()
+  const before = await mod.lines(BelowPrompt)
+
+  await mod.callTool('progress', { blocks: [bar, note, steps] })
+  const row = (await mod.lines(BelowPrompt)).find((line) => line.includes('Tests'))
+
+  expect(before.some((line) => line.includes('more'))).toBe(false)
+  expect(row).toMatch(/Tests .*121 of 164 .*\+2 more/)
 })
 
 test('a block with no key is keyed by its label, else by its kind and its place among blocks of that kind, and an empty call clears every block', async () => {

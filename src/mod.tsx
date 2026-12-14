@@ -23,6 +23,7 @@ import { inboxTools } from './tools.js'
 import { goalWidget } from './widgets/goal.js'
 import { sessionsWidget } from './widgets/sessions.js'
 import { taskWidget } from './widgets/task.js'
+import { progressWidget } from './widgets/progress.js'
 import { waitingWidget } from './widgets/waiting.js'
 
 const titleOf = (item: Item) => contentOf(item).title
@@ -115,6 +116,7 @@ export const inbox = defineMod({
     mod.widgets.add(watched(waitingWidget(open)))
     mod.widgets.add(watched(goalWidget(openTasks)))
     mod.widgets.add(watched(taskWidget(openTasks)))
+    mod.widgets.add(watched(progressWidget(openTasks)))
     mod.widgets.add(watched(sessionsWidget))
     mod.hotkeys.toggle.onPress(() => toggle(mod))
     mod.hotkeys.tasks.onPress(() => toggleView(mod, tasks, openTasks))
