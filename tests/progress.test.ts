@@ -278,12 +278,14 @@ test('every other tool and an expanded progress call draw as many rows as Claude
   expect(await rows(mod)).not.toContain(0)
 })
 
-test('a group that holds a progress call draws as Claude Code draws it unfolded, and any other group as it was', async () => {
+test('a group of only progress calls draws no row, ctrl+o still shows it, and a group with other calls draws as it was, never unfolded', async () => {
   const { mod } = tested()
   const claudeCode = unstyled()
   const call = (tool: string) => ({ tool_use_id: 'toolu_1', tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false })
   const group = (tools: readonly string[], isExpanded: boolean) => ({ calls: tools.map(call), isActive: false, isExpanded })
 
-  expect(await mod.lines(ToolGroup, group(['Read', 'mcp__inbox__progress'], false))).toEqual(await claudeCode.lines(ToolGroup, group(['Read', 'mcp__inbox__progress'], true)))
+  expect(await mod.lines(ToolGroup, group(['mcp__inbox__progress', 'mcp__inbox__progress'], false))).toEqual([])
+  expect(await mod.lines(ToolGroup, group(['mcp__inbox__progress'], true))).toEqual(await claudeCode.lines(ToolGroup, group(['mcp__inbox__progress'], true)))
+  expect(await mod.lines(ToolGroup, group(['Read', 'mcp__inbox__progress'], false))).toEqual(await claudeCode.lines(ToolGroup, group(['Read', 'mcp__inbox__progress'], false)))
   expect(await mod.lines(ToolGroup, group(['Read', 'Grep'], false))).toEqual(await claudeCode.lines(ToolGroup, group(['Read', 'Grep'], false)))
 })

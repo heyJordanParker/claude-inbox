@@ -125,6 +125,6 @@ export const inbox = defineMod({
     mod.styles.add({ kind: List, render: (current, props) => <LinkedBlock props={props} onOpen={(id) => linked(current, id)} /> })
     mod.styles.add({ kind: ToolCall, render: (_, props) => <UnlessProgress {...props} /> })
     mod.styles.add({ kind: ToolResult, render: (_, props) => <UnlessProgress {...props} /> })
-    mod.styles.add({ kind: ToolGroup, render: (_, { calls, Default }) => (calls.some((call) => call.tool === progressTool) ? <Default isExpanded /> : <Default />) })
+    mod.styles.add({ kind: ToolGroup, render: (_, { calls, isExpanded, Default }) => (!isExpanded && calls.every((call) => call.tool === progressTool) ? <Box /> : <Default />) })
   },
 })

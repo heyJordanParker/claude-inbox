@@ -14,6 +14,10 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 - An item no longer shows a file an agent stored on the Board. An idea that links one with `attachment:` is refused, and the browser inbox serves no Board file.
 
+### Fixed
+
+- An agent's progress update no longer shows as an `inbox - progress (MCP)` row in the chat. The inbox no longer unfolds a group of tool calls to hide it, because each row of an unfolded group draws in full. Pressing ctrl+o still shows every call.
+
 ## [0.10.25] - 2026-12-14
 
 ### Fixed
