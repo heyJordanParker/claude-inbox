@@ -1,172 +1,226 @@
-# Jordan's persistent progress area
+# Task tracking and the progress area, in Herdr and the web view
 
-Design for jarvis, 2026-12-14. Nothing is built.
+Design for jarvis, revision 2, 2026-12-14. Nothing is built. The demo is a throwaway.
 
-Jordan's request, 2026-11-20: "I'll want agents to have a scriptable area (with primitives & presets) that they can use to show persistent progress without spaming the chat." Restated today: one persistent place where agents draw their charts, bars, and whatever else he needs to see.
+Jordan asked for two things, and this design covers both:
+1. **Task tracking for every project, in place of GitHub Issues.** His words to jarvis today: "gh issues are not ideal for fast communication & I want to lean into our board & inbox and make those actually useful and useable by me & through herdr & the web view (with NICE UI, not the shitty cmod bullshit ones that have been WIP for forever)".
+2. **The progress area.** 2026-11-20: "a scriptable area (with primitives & presets) that they can use to show persistent progress without spaming the chat".
 
-## 1. Triage, proven by runs
+## The demo Jordan opens
 
-### Does a `progress` call draw today?
+A running demo in the throwaway worktree `/Users/jordan/Developer/claude-inbox-tracker-demo`, branch `demo/tracker`, never pushed:
 
-**Browser app: yes, in the session's Tasks tab.** agent-browser opened cmod's browser app on 127.0.0.1:55171, pressed the php# session, then Tasks. The tab draws php#'s four bars and its note, set at 15:28Z. Screenshot: [browser-app-tasks.png](evidence/browser-app-tasks.png).
+```sh
+cd /Users/jordan/Developer/claude-inbox-tracker-demo && bun demo/server.ts
+# then open http://127.0.0.1:4517
+```
 
-**Claude Code Sidebar: the view draws the blocks, and I have no screenshot.**
-- `cmod ui draw 345d8519… inbox tasks` returns php#'s blocks ("All issues", "0.15.0 landed", the note).
-- `cmod ui draw 53959cac… inbox tasks` returns this session's blocks after this session called `progress`.
-- `cmod ui open 53959cac… inbox tasks`, then `cmod terminal screen 53959cac…`, printed the chat with no Sidebar in it, twice. `cmod sessions read surfaces` names only `terminal`. So the open did not show the Sidebar on the screen cmod reads, and I have not found why.
-- A throwaway session would need its progress file in Jordan's real data folder, which tests may never write.
+It runs now on 127.0.0.1:4517. At start it reads real data once:
+- 136 open GitHub issues of 6 repositories: php-sharp 60 (78 open in all, the demo reads 60), dent 60 (80 open), constructor 13, cmod 3, anyhost 0, claude-inbox 0.
+- The 35 running sessions from `cmod sessions list --running`.
+- The 3 stored progress files.
 
-**No widget exists.** `cmod ui list widgets 345d8519…` lists inbox's `waiting`, `goal-summary`, `active-task`, and `sessions`, and no progress widget. php# said its "progress widget was live", and the creator-income-blueprint loop's `LOOP.md` calls it "the inbox `progress` widget". Both name a part that does not exist.
+Every change Jordan makes stays in the demo's memory. It writes nothing to GitHub, the Board, or the inbox's data folder.
 
-### Every defect, with its root cause
+What Jordan can do in it:
+- Read **Needs you** first: 19 tasks wait on him (the `needs-info` issues).
+- Move with <kbd>j</kbd> <kbd>k</kbd>, open with <kbd>Enter</kbd>, set a status with <kbd>s</kbd> or <kbd>1</kbd> to <kbd>6</kbd>, assign an agent with <kbd>a</kbd>, create with <kbd>c</kbd>, filter with <kbd>/</kbd>, close with <kbd>Esc</kbd>.
+- Comment to the agent on a task, and rename it in place.
+- Open **Agents**: each working session's tasks and its progress blocks, with each block's age.
+- Pick a project to see only its open tasks.
 
-**D1. Agents print progress in the chat, hundreds of times a day.**
-- `cmod sessions search '<progress' --every-project --since 3d --json`, counting only replies: 601 replies in 42 sessions. In the last 24 hours: 328 replies in 19 sessions.
-- The top four: PHP# speed lane builder 130, php# 129, dent -> php# migrator 116, and a fourth session 82.
-- php# set its progress at 15:28Z and still printed the same bars in its reply at 16:57Z: `**All issues** <progress value="94" max="100"></progress> 94%: 1076 of 1154 closed`. Its stored progress at 16:57Z is 89 minutes old.
-- Cause 1, a conflicting instruction: cmod's `rules/replies.md`, loaded in every session, says "Mark … progress with `<progress>`", with the example `Tests <progress value="12" max="40" …> 12/40`. It tells every agent to draw progress in its replies.
-- Cause 2, project hooks and prompts: php-sharp's `.claude/hooks/maintain_tick.py` builds the scoreboard each tick as `<progress>` lines "the reply draws". The creator-income-blueprint loop printed its scoreboard in replies until its commit 2b8815598 (17:31 local today) moved it to the inbox's progress. That project's `transcript.py` still maps "Only a `Cass tick` reply holds the bar block".
+Screenshots, kept out of the public repository: `/Users/jordan/Developer/claude-inbox-tracker-demo/evidence/needs-you.png`, `task-open.png`, `agents.png`.
 
-**D2. Almost no agent knows the tool exists.**
-- In the last 3 days, 2 sessions called `progress` (php# and dent -> php# migrator), out of 35 running now. The data folder holds only their 2 files, and nothing deletes progress files.
-- Cause: the only instruction is the `progress` tool's own description. [inbox.md](/Users/jordan/Developer/claude-inbox/rules/inbox.md), the rule every session loads, names `propose`, `plan`, `start`, and `wait`, and never `progress`. Claude Code defers the inbox's tools, so an agent sees only the name `mcp__inbox__progress` until it searches for it. This session's tool list shows it deferred.
+## 1. Triage: what Jordan sees today
 
-**D3. The progress shows only where Jordan does not look.**
-- The blocks draw only in the session's own Tasks view. The `tasks` hotkey starts unbound. Nothing draws them below the prompt, in the Dashboard, or across sessions.
-- With 35 sessions running, Jordan opens 35 Tasks views to read them. There is no one place.
-- Cause: the 2026-11-22 design put progress inside the Tasks view and added no widget.
+### In Herdr
 
-**D4. The `progress` call itself draws in the chat.**
-- After this session called `progress`, `cmod terminal screen` shows `⏺ inbox - progress (MCP)(blocks: [{"preset":"steps",…` with the whole JSON. Capture: [sidebar-screen.txt](evidence/sidebar-screen.txt).
-- `tests/progress.test.ts` asserts the inbox's `ToolCall` style draws nothing for it, and that test passes. So the style holds in `testMod` and fails in a live session.
-- Root cause not found yet. Slice 5 finds it first.
+`herdr-app shot` at 19:00 local: `/Users/jordan/Developer/claude-inbox-tracker-demo/evidence/herdr-now.png`.
+- anyhost's sidebar lists projects with counts, then each session's card: project, title, a state pill such as "Tasks running 11m" or "Working 24m", and its last reply line.
+- Nothing in Herdr shows a task list, a task's state, what needs Jordan, or any progress.
+- cmod draws a session's views in Herdr only through its own `cmod` Herdr mod, an overlay window of 360 by 600 that draws cmod views (`~/.config/herdr-app/mods/cmod/mod.json`). Those are the cmod views Jordan named as the thing to avoid.
 
-**D5. A command's update wipes the agent's other blocks.**
-- Each call replaces every block. Run in a scratch folder: `inbox progress --session s1` with an Issues bar and a note, then `inbox progress --session s1` with a Tests bar. The file holds only the Tests bar.
-- So a test run that reports its count erases the release steps the agent set, unless the command knows and resends every block.
-- Cause: `setProgress` in [progress.ts](/Users/jordan/Developer/claude-inbox/src/progress.ts) takes the whole list. Blocks have no key.
+### In the web view
 
-**D6. The primitives cannot say what agents need, so they bend `bar`.**
-- dent -> php# migrator's stored blocks hold 8 bars with total 100 used as gauges, such as "Change failure %" at 83 of 100 and "Idle time % (Commerce 33%, Foundation 87% idle)" at 0 of 100, with the data inside the label.
-- There is no metric with a target, no chart of a value over time, and no color: a failing gauge draws the same orange as a passing one.
-- Cause: the schema has `bar`, `checklist`, `note`, `table`, and the `steps` and `tasks` presets only.
+cmod's browser app on 127.0.0.1:55171, session php#, Tasks tab: `/Users/jordan/Developer/claude-inbox-tracker-demo/evidence/browser-app-tasks.png`.
+- The tab draws php#'s progress: four bars and a note.
+- It says "No goal yet" and "No tasks yet". php# tracks its work in 78 open GitHub issues instead.
 
-**D7. Nothing says how old a block is.** The view draws no time, so php#'s 15:28Z bars look current at 18:50. A stopped session's file stays forever.
+### In Claude Code's Sidebar
 
-### Why agents still print bars in the chat
+- `cmod ui draw 345d8519… inbox tasks` returns php#'s blocks, so the view draws.
+- `cmod ui open <session> inbox tasks` prints `null` and shows no Sidebar. Tried in two terminals: this session's, a Herdr pane, and a throwaway `claude` in a tuistory pseudo-terminal outside Herdr (session 7bbe4e74, ended and deleted after). In neither did `cmod terminal screen` or `tuistory snapshot` show a Sidebar.
+- So the cause is not Herdr and not the inbox's view. It is in cmod's `ui open`, the path that tells Claude Code to show its Sidebar. The Sidebar screenshot with progress needs a throwaway session with its own data folder, which is `cmod try`, refused for a service mod until cmod's C10.
 
-All three of Jarvis's causes, and one more:
-- **Missing instruction:** D2. No always-loaded rule names the tool.
-- **Conflicting instruction:** D1. cmod's reply rules teach `<progress>` in replies, and projects wrote their own scoreboards into replies.
-- **Missing primitives:** D6. A scoreboard of gauges with targets and trends fits in a reply's `<progress>` and `<mark>` tags, and does not fit the tool's blocks.
-- **Not seen:** D3. An agent that set progress has no sign Jordan reads it, and Jordan does not see it, so he keeps asking in the chat.
+### The gaps, each with its root cause
 
-## 2. The Capability and the UX
+**G1. No list of tasks across sessions or projects exists, so agents use GitHub Issues.**
+- Board tasks carry a `session` label, and the only place that lists them is that one session's Tasks view.
+- `cmod board tasks --state <each state> --json` returns 0 tasks in every state on this computer. php-sharp holds 78 open GitHub issues, dent 80, and constructor 13.
+- Cause: the inbox built task tracking as a per-session checklist (2026-11-22). GitHub Issues is the only system the agents have with a cross-project list, labels, comments, and links.
 
-Jordan sees every agent's progress without asking and without scrolling the chat:
-- **Below the prompt of each session**, one row: the session's first block, such as `Release 3.1.5 ▸ Jordan's go ███████░░░ 4 of 7`, and `+4 more`. A press opens the Tasks view.
-- **On each session's card in anyhost's sidebar**, the same one row, so the list of sessions is the one place for every agent.
-- **In the Tasks view**, in Claude Code's Sidebar, the browser app, and anyhost's session panel, every block, each with its age.
-- **Never in the chat.** A reply holds no progress bar, and the tool call draws nothing.
+**G2. Nothing shows Jordan what needs him across projects.** The inbox's items do, for proposals and questions. A task waiting on Jordan shows only inside its session's Tasks view. Cause: same as G1.
 
-The mock, [mock.html](mock.html), draws all three places. Press a card to switch sessions. Screenshots: [mock-migrator.png](evidence/mock-migrator.png), [mock-php.png](evidence/mock-php.png).
+**G3. Herdr draws none of it.** Cause: the inbox has no Herdr client. Its parts reach Herdr only as cmod views in cmod's overlay.
 
-## 3. One Owner: the inbox
+**G4. `cmod ui open` shows no Sidebar** (above). Cause in cmod.
 
-The inbox owns the progress area: the blocks, their store, the tool, the command, the widget, and the Tasks view's Progress section. The inbox already owns everything an agent brings Jordan, its items and its tasks, and progress is the third thing of that kind.
+**G5. `cmod board tasks tasks` cannot list the inbox's channel.** The channel is named `tasks`, which collides with the subcommand: `cmod board: cmod board tasks has no command tasks.` Cause: the inbox's channel name.
 
-Every overlap:
-- **cmod widgets and views** are the parts the inbox draws through. cmod owns the elements, `Progress` with `sections` and tones, `Svg`, and `fallback`, and owns nothing of the progress.
-- **cmod's reply rules** teach `<progress>` in replies (D1). cmod owns that rule. The inbox asks cmod, through jarvis, to drop "progress with `<progress>`" from `rules/replies.md`. A `<progress>` bar in a one-off report stays legitimate in cmod's renderer. Only the rule that teaches it goes.
-- **cmod Goal**: the goal text lives in the session's cmod metadata, and the `goal-summary` widget draws it. Progress does not go into metadata. Metadata changes reach every Sessions listener, and a command that updates a bar every few seconds would bring back the read storm v0.10.25 removed. Progress stays in the inbox's data folder, where only `fs.onChange` on that one file hears it.
-- **cmod Board**: tasks are Board tasks, and the `tasks` preset draws a checklist an agent writes by hand. The Board is the one place for tasks, so the `tasks` preset goes (slice 3), and the Tasks view's task list is the checklist.
-- **anyhost's sidebar** is where Jordan reads it. anyhost owns the cards and the panel, and draws the inbox's `progress` widget on each card through cmod/UI, as it will draw any mod's part once its extension point lands. anyhost owns nothing of the progress.
+**Progress defects**, accepted as evidence in revision 1:
+- **D1.** 601 replies in 42 sessions held `<progress>` bars in 3 days, 328 replies in 19 sessions in the last 24 hours. Causes: cmod's `rules/replies.md` teaches `<progress>` in replies. php-sharp's `maintain_tick.py` builds reply bars each tick. creator-income-blueprint's loop printed them until 17:31 today.
+- **D2.** 2 of 35 running sessions call `progress`. Cause: `rules/inbox.md` never names the deferred tool.
+- **D3.** Progress shows only in a session's own Tasks view.
+- **D4.** The `progress` call draws in full in the chat, while its `testMod` test passes.
+- **D5.** `inbox progress` replaces every block, reproduced in a scratch folder.
+- **D6.** No metric, chart, or tone, so agents bend `bar` into gauges of 100.
+- **D7.** No block shows its age.
 
-Why not cmod as the Owner: cmod is the host, the VS Code of this system, and VS Code leaves a feature such as test results to the extension that runs the tests. Why not anyhost: anyhost draws what mods give it, and Claude Code's Sidebar and the browser app need the same blocks with no anyhost.
+## 2. One Owner per Capability
 
-## 4. The Precedent: Buildkite annotations
+**Task tracking: the inbox.** The inbox already owns what agents bring Jordan: proposals, questions, reports, and the progress area. Linear, the Precedent below, is one product that holds issues, the inbox of what needs you, and project progress, so one Owner keeps them in one list and one set of keys.
 
-The progress area copies Buildkite's build annotations whole. Buildkite is the CI system whose jobs report persistent status beside a build's log, instead of in it, which is this Problem with a job in the place of an agent.
+**The progress area: the inbox**, as accepted in revision 1.
 
-Each part of Buildkite's system, and the inbox's copy of it:
+**Storage and the agents' work queue: cmod's Board.** Tasks stay Board tasks, as today. The Board is the inbox's database, and cmod keeps its own Capability, handing work to sessions: claim, lease, assign, and `cmod sessions start --task`.
+
+**anyhost's cards: anyhost.** anyhost owns the session cards and the sidebar in Herdr. Each card will show the session's Needs-you count and the first block of its progress, which anyhost reads from the inbox program's API (section 5). No decision of Jordan's is needed: anyhost owns its cards either way.
+
+**Herdr's tracker pane: the inbox.** The inbox ships a Herdr mod, as anyhost ships `herdr/anyhost`, and anyhost's sidebar opens it.
+
+What each one deletes:
+- **The inbox deletes** the task list of its per-session Tasks view (the tracker replaces it), the `tasks` progress preset (no stored file uses it), and the per-session `inbox progress` replace-all (D5).
+- **Projects delete** GitHub Issues as the way agents and Jordan track internal work. php-sharp, dent, and constructor import their open issues once (slice T5). GitHub Issues stays for outside contributors.
+- **cmod deletes** `<progress>` from `rules/replies.md`. cmod keeps the Board, its claim and lease queue, and its views. The inbox stops drawing its tracker as cmod views.
+- **anyhost deletes** nothing.
+
+Overlaps named:
+- **cmod Board's own inbox** (`cmod board inbox`) is each agent profile's mail. The claude inbox is Jordan's. They share a word and nothing else.
+- **cmod Goal**: the goal text stays in session metadata, drawn by the `goal-summary` widget. The tracker shows it on the agent's card.
+- **cmod widgets and views** stay for what draws inside Claude Code's Sidebar: the one progress row below the prompt.
+
+## 3. Precedents
+
+**Task tracking copies Linear whole.** Linear is the leader for fast, keyboard-first issue tracking, and since 2025 it assigns issues to agents (Linear for Agents), which is this system's shape.
+
+The parts copied:
+- Statuses in groups: Backlog, Todo, In Progress, In Review, Done, Canceled, each with Linear's circle icon.
+- The Inbox view of what needs you, My Issues, and a view per project.
+- Keys: <kbd>c</kbd> create, <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> open, <kbd>s</kbd> status, <kbd>a</kbd> assign, <kbd>/</kbd> filter, <kbd>Esc</kbd> close, <kbd>⌘</kbd><kbd>Enter</kbd> send.
+- A detail pane beside the list with properties, description, and activity with comments.
+- Agents as assignees, whose activity shows on the issue.
+- Blocked-by relations, which the Board's `needs` already holds.
+
+Departures, each with its reason:
+- **In Review is named "Needs you".** It is Jordan's word, and the tasks in it wait on his answer, not on a code review.
+- **No teams, cycles, estimates, or priorities.** One person reviews, and the agents work continuously, so a cycle has nothing to plan.
+- **Stored on cmod's Board, not Linear's servers.** Sessions, the Board, and progress live on Jordan's computers and reach Herdr without a network round trip. Linear itself was rejected for the same reason: it draws nothing in Herdr, and every agent would reach it over the internet.
+- **An agent's progress shows on its card.** Linear shows agent activity as a timeline on the issue. Here the Buildkite blocks (below) show the agent's current state, because Jordan asked for a persistent area, not a log.
+
+**The progress area copies Buildkite annotations whole**, accepted in revision 1:
 
 ```text
 Buildkite                                        Inbox
-build's annotation area, above the log       ->  session's progress, beside the chat
+build's annotation area, above the log       ->  agent's progress, on its card and its task
 buildkite-agent annotate <body>              ->  inbox progress <key> '<block JSON>'
-  --context <key>, from any running step           from any running command, the session
-                                                   read from CLAUDE_CODE_SESSION_ID
+  --context <key>, from any running step           from any running command, session from
+                                                   CLAUDE_CODE_SESSION_ID
 --context replaces that key, keeps the rest  ->  <key> replaces that block, keeps the rest (D5)
---style success|info|warning|error           ->  tone: success|info|warning|critical (cmod's tones)
---append adds to that annotation             ->  --append adds chart points, table rows, checklist items
+--style success|info|warning|error           ->  tone: success|info|warning|critical
+--append adds to that annotation             ->  --append adds chart points, rows, items
 annotation remove --context <key>            ->  inbox progress <key> --remove
 shown in the order first made                ->  shown in the order first set, the first is the headline
 REST API annotations endpoint                ->  progress tool: { blocks: [{ key, ... }], remove?: [key] }
 ```
 
-Deviations:
-- Buildkite's body is Markdown. The inbox's body is a typed block, because in the inbox an agent never writes a format, `src/schemas.ts` is the format, and a malformed block is refused with its reason.
-- Buildkite shows no age. Each block shows its age, because an agent's session outlives a build by days (D7).
+Departures: the body is a typed block, because in the inbox an agent never writes a format. Each block shows its age (D7).
 
-## 5. Primitives and presets
+Primitives: `bar`, `metric` (value, unit, target, better higher or lower, toned by the miss), `chart` (points, an `Svg` line in the web view and Herdr, a `▇▆▄▃▂▁` sparkline in the terminal), `checklist`, `note`, `table`. Presets: `steps`, and `tests` (passed, failed, skipped, as green and red sections).
 
-Every block has `key`, an optional `label`, and an optional `tone`. The kinds:
+## 4. The UX Jordan gets
 
-**Primitives**
-- `bar`: `done` of `total`. `Progress` with its tone.
-- `metric`: `value`, `unit`, `target`, `better: 'higher' | 'lower'`. Draws `98%  Batch lead time  target ≥ 95%`, green when the target is met and yellow or red by how far it misses. Replaces the 0-of-100 bars of D6.
-- `chart`: `points`, `unit`, an optional `target`, and `better`. The browser app, the desktop app, and anyhost draw an `Svg` line with the target dashed. The terminal draws its `fallback`, a sparkline row `▇▆▄▃▂▁ 62.7 s, target 30 s`. `--append` adds a point, so a command charts each run with one call.
-- `checklist`, `note`, `table`: as today, with `tone` and `--append`.
+**In the web view**, the inbox program's own web app, the one that draws the inbox today, gains the tracker as the demo draws it:
+- The nav: Needs you, In progress, Agents, All open, Done, then each project with its open count.
+- The list grouped by status, with key, title, labels, assignee, and age.
+- The detail pane with status, assignee, project, labels, the assigned agent's progress, the description, and the activity with a comment box.
 
-**Presets**
-- `steps`: as today.
-- `tests`: `passed`, `failed`, `skipped`. A `Progress` with green and red `sections`, and `801 passed · 1 failed · 0 skipped`. Every agent runs tests, and today each one hand-builds this from a bar.
-- `tasks` goes: the Board's tasks draw above the Progress section in the same view. Neither stored progress file uses it.
+**In Herdr**:
+- anyhost's card for each session gains one row: its Needs-you count and its first progress block, such as `Release 3.1.5 ▸ Jordan's go ███████░░░ 4 of 7`.
+- anyhost's sidebar gains a Tasks entry with the Needs-you count. It opens the inbox's Herdr pane, which draws the same list, detail, and keys as the web view, in Herdr's own controls.
 
-## 6. A long-running command updates without a tool call
+**In Claude Code**: one row below the prompt, the session's first progress block and `+N more`. It is a cmod widget, the only part that stays a cmod part.
 
-A command run by the agent's Bash tool inherits `CLAUDE_CODE_SESSION_ID`, checked in this session's shell. So a test script, a loop's tick, or a deploy runs:
+**In the chat**: no progress, ever. A comment Jordan writes on a task reaches the assigned session as a prompt, the way an inbox answer does today.
 
-```sh
-inbox progress tests '{"preset":"tests","passed":801,"failed":1,"skipped":0}'
-inbox progress suite '{"kind":"chart","label":"PHP test suite","unit":"s","points":[62.7]}' --append
-inbox progress tests --remove
+## 5. Architecture once it lands
+
+```text
+claude-inbox/
+├── cli/src/server.ts*          <- the inbox program, the one API every client reads
+│   ├── GET  /api/tasks         <- every session's Board tasks, with project and status
+│   ├── POST /api/tasks         <- Jordan creates a task, stored on the Board
+│   ├── PATCH /api/tasks/:id    <- status, assignee, title, comment
+│   ├── GET  /api/progress      <- every session's keyed blocks
+│   └── GET  /api/events        <- one stream of changes, as anyhost's shell stream
+├── cli/src/app/*               <- the web view: the tracker, as the demo draws it
+├── herdr/inbox/                <- added, the Herdr pane, same API and keys
+├── src/progress.ts*            <- keyed blocks, tone, metric, chart, tests preset
+├── src/widgets/progress.tsx    <- added, the one row below the prompt
+├── src/tasks.ts*               <- channel renamed from `tasks`, project label added
+└── rules/inbox.md*             <- names `progress` and the tracker, never `gh issue create`
 ```
 
-Each call writes the one key and leaves the agent's other blocks. The mod hears the file change and redraws the widget and the view. The agent spends no tool call and no tokens on the update.
+The inbox program already runs on each computer and already reads every session (sessions.json). So the web view, the Herdr pane, and anyhost's cards read one API, and none reads the Board or the progress files itself.
 
-## 7. How every agent learns it, so none prints progress in the chat
+## 6. How every agent learns it
 
-1. **A rule every session loads.** [inbox.md](/Users/jordan/Developer/claude-inbox/rules/inbox.md) gains one Rule, which names the deferred tool so the agent loads it:
-   > ### Keep progress in `mcp__inbox__progress`, never in a reply
-   > Set each bar, metric, chart, or step list once by its key, and update only that key. A command updates it with `inbox progress <key> '<block JSON>'`.
-2. **A check at the moment of the mistake.** A rulebook rule on agent replies, shipped with the inbox, refuses a reply that holds a `<progress` tag or a run of 5 or more `█░▓▒` characters, with "Put it in mcp__inbox__progress under a key. Jordan sees it below the prompt." Its test is the real reply b0c1aad3 sent at 14:43 local today.
-3. **The conflicting rules go.** cmod drops `<progress>` from `rules/replies.md` (through jarvis). jarvis tells php-sharp's Owner that `maintain_tick.py` builds reply bars each tick, and the creator-income-blueprint Owner that `transcript.py` still maps the bar block to replies. Both move to `inbox progress <key>`.
-4. **The agent sees it is read.** The widget below the prompt draws the agent's first block in its own session, so the agent and Jordan see the same row.
+1. `rules/inbox.md` names the deferred tools, so an agent loads them:
+   > ### Track work as inbox tasks, never GitHub issues
+   > Plan each task with `mcp__inbox__plan`, and `wait` on Jordan through it. Show progress with `mcp__inbox__progress` under a key, never in a reply.
+2. A rulebook reply rule refuses a reply with a `<progress` tag or a run of 5 or more `█░▓▒` characters, pointing to `mcp__inbox__progress`. Its test is b0c1aad3's real reply from 14:43 local today.
+3. A rulebook command rule refuses `gh issue create` in a project that imported its issues (slice T5), pointing to `mcp__inbox__plan`.
+4. jarvis routes, once this design is accepted: cmod drops `<progress>` from `rules/replies.md` and fixes `ui open` (G4). php-sharp's `maintain_tick.py` and creator-income-blueprint's `transcript.py` move their bars to `inbox progress`.
 
-## 8. Slices, each with its red test
+## 7. Slices, each with its red test first
 
-Each red test fails on today's code, then passes.
+Each red test fails on today's code, then passes. Order: T1, P1, and L1 first, since the rest read their API.
 
-1. **Agents learn the tool.** The rule in `rules/inbox.md` and the rulebook reply rule.
-   - Red: the rulebook rule's test, "a reply with a `<progress>` scoreboard is refused with a pointer to mcp__inbox__progress", built from b0c1aad3's 14:43 reply. Today the reply passes.
-   - Live: a throwaway session in a scratch folder asked to "run the tests and show me progress" calls `progress`, and its reply holds no bar.
-2. **Keyed blocks.** `key` on every block, `remove`, the command's `<key>`, `--remove`, and `--append`. Fixes D5.
-   - Red: `tests/progress.test.ts`, "a command's update to the tests block keeps the agent's other blocks". Today the file holds only the Tests block.
-   - Red: "a removed key takes only its block away".
-3. **Primitives.** `metric`, `chart`, the `tests` preset, `tone`, and each block's age. The `tasks` preset goes. Fixes D6 and D7.
-   - Red: "a metric that misses its target draws in the critical tone", through `cmod ui draw --surface browser` element data.
-   - Red: "a chart draws an Svg with a sparkline fallback in the terminal", by `testMod` lines showing `▇▆▄▃▂▁`.
-4. **The one row below the prompt and in the Dashboard.** An inbox `progress` widget in `belowPrompt` and `dashboard`, drawing the first block and `+N more`, and opening the Tasks view on a press. The `sessions` widget's rows gain each session's first block. Fixes D3 for Claude Code and the browser app.
-   - Red: "the progress widget draws the first block below the prompt", `testMod` `lines(BelowPrompt)`.
-   - Live: `cmod ui list widgets` lists `inbox/progress`, and the browser app's Dashboard shows the row, screenshot.
-5. **The call draws nothing in the chat.** Find why the `ToolCall` style that passes in `testMod` draws the whole call live (D4), and fix it there.
-   - Red: a live check that calls `progress` in a throwaway session and reads `cmod terminal screen`, which today holds `inbox - progress (MCP)`.
-6. **anyhost's cards.** anyhost draws `inbox/progress` on each card once its extension point lands. anyhost owns this slice and its red test. The inbox ships nothing for it beyond slice 4.
+**T1. One task API across sessions.** The program lists every session's Board tasks with a project label, and creates and changes them.
+- Red, `cli/tests/server.test.ts`: "GET /api/tasks lists the tasks of two sessions in two projects, grouped by status". Today the route does not exist.
+- Red: "a task Jordan creates in the web view is a Board task the assigned session's `read` lists".
 
-Order: 1 and 2 first, since they stop the chat repetition and the wiped blocks. 3 and 4 next. 5 runs beside them. 6 waits on Jordan's sidebar decision.
+**T2. The web tracker.** The views, list, detail, keys, and comments of the demo, in `cli/src/app`.
+- Red: a live check on a scratch `--data` program: agent-browser presses <kbd>c</kbd>, creates a task, presses <kbd>2</kbd>, and the task shows under In progress. Screenshot.
 
-## What I could not prove
+**T3. The Herdr pane.** `herdr/inbox` draws the same list from `/api/events`.
+- Red: `herdr-app check herdr/inbox` passes, and a test applies an event stream and finds the row moved. Today the folder does not exist.
 
-- The Claude Code Sidebar screenshot (section 1).
-- D4's root cause.
+**T4. Comments reach the agent.** A comment on a task arrives in the assigned session as a prompt.
+- Red, `tests/mod.test.ts`: "a comment Jordan writes on a task reaches its session once".
+
+**T5. Import a project's GitHub issues.** `inbox import <owner/repo>` copies open issues into tasks once, with a link back.
+- Red: "importing two fixture issues makes two Todo tasks with their labels and links".
+
+**P1. Keyed progress blocks** (D5).
+- Red, `tests/progress.test.ts`: "a command's update to the tests block keeps the agent's other blocks".
+
+**P2. Primitives and age** (D6, D7).
+- Red: "a metric that misses its target draws in the critical tone". "A chart draws an Svg with a sparkline fallback in the terminal".
+
+**P3. The row below the prompt** (D3).
+- Red: "the progress widget draws the first block below the prompt", `testMod` `lines(BelowPrompt)`.
+
+**P4. The call draws nothing in the chat** (D4).
+- Red: a live check that calls `progress` and reads the screen, which today holds `inbox - progress (MCP)`.
+
+**L1. Agents learn it.** The rule and both rulebook rules.
+- Red: "a reply with a `<progress>` scoreboard is refused", from b0c1aad3's reply. "`gh issue create` in an imported project is refused".
+
+**A1. anyhost's cards.** anyhost's slice, with its own red test in anyhost: "a card shows the session's Needs-you count and first progress block from the inbox's `/api/events`".
+
+**G5 rename.** The channel becomes `inbox-tasks`, so `cmod board tasks inbox-tasks` lists it. Red: that command returns the inbox's tasks.
+
+## 8. Not proven
+
+- The Claude Code Sidebar screenshot: G4 and C10 block both ways to take it.
+- D4's root cause: slice P4 finds it before its fix.
