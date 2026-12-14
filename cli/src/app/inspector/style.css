@@ -769,6 +769,11 @@ button.file:hover { background: var(--shade-hover); color: var(--bright); }
 .item-attachment img { display: block; max-width: 100%; max-height: 480px; object-fit: contain; }
 figure.item-attachment { padding: 8px 12px; color: var(--dim); }
 figure.item-attachment p { margin: 0; }
+video.item-attachment { max-height: 480px; }
+a.item-attachment-file { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; color: var(--bright); }
+a.item-attachment-file:hover { background: var(--shade-hover); }
+.item-pdf { display: grid; gap: 8px; max-width: 100%; }
+.item-pdf canvas { display: block; width: 100%; border: 1px solid var(--hairline); }
 .item-line[data-kind='add'] { color: var(--bright); background: var(--shade); }
 .item-line[data-kind='remove'] { color: var(--red); }
 .item-line[data-kind='meta'] { color: var(--faint); }

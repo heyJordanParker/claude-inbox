@@ -822,18 +822,23 @@ export const label = (id: string, put: Record<string, string>, unset: string[]) 
 
 // --- attachments -----------------------------------------------------------------
 
-const objectUrls = new Map<string, Promise<string>>()
+const objectUrls = new Map<string, Promise<{ readonly url: string; readonly blob: Blob }>>()
 
-/** An attachment as a `blob:` URL. The page fetches it through its handle: an `<img>` can't send the page's token. */
-export function attachmentUrl(id: string): Promise<string> {
-  let url = objectUrls.get(id)
-  if (!url) {
-    url = team.download(id).then(async (response) => URL.createObjectURL(await response.blob()))
-    url.catch(() => objectUrls.delete(id))
-    objectUrls.set(id, url)
+/** An attachment as a `blob:` URL with its bytes and type. The page fetches it through its handle: an `<img>` can't send the page's token. */
+export function attachmentFile(id: string): Promise<{ readonly url: string; readonly blob: Blob }> {
+  let file = objectUrls.get(id)
+  if (!file) {
+    file = team.download(id).then(async (response) => {
+      const blob = await response.blob()
+      return { url: URL.createObjectURL(blob), blob }
+    })
+    file.catch(() => objectUrls.delete(id))
+    objectUrls.set(id, file)
   }
-  return url
+  return file
 }
+
+export const attachmentUrl = (id: string): Promise<string> => attachmentFile(id).then((file) => file.url)
 
 /** Saves an attachment under its own name. */
 export async function saveAttachment(attachment: Attachment) {

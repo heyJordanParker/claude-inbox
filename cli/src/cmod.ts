@@ -30,7 +30,7 @@ export const provideInterfaces: Provide = async (board) => {
   return {
     board: provide('cmod/Board', board),
     reply: (thread, given) => connection.call('cmod/Board', 'reply', [person, thread, given]),
-    download: (id) => connection.call('cmod/Board', 'download', [person, id]) as Promise<{ readonly type: string; readonly data: string }>,
+    download: (id) => connection.call('cmod/Board', 'download', [person, id]) as Promise<{ readonly name: string; readonly type: string; readonly data: string }>,
     onDeviceChange: (listener) => void connection.listen('cmod/Devices', 'Change', (payload) => listener((payload as { readonly device: string }).device)),
   }
 }
