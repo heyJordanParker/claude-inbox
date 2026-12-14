@@ -1,10 +1,10 @@
-import { expect, test } from 'bun:test'
+import { expect, setSystemTime, test } from 'bun:test'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineMod, ToolCall, ToolGroup, ToolResult, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod } from '../node_modules/@cmodjs/core/testing.js'
-import type { Block } from '../src/progress.js'
+import { chartSource, metricTone, sparkline, type Block } from '../src/progress.js'
 import { inbox } from '../src/mod.js'
 
 const dataFolder = '/test/home/.local/share/cmod/data/inbox'
@@ -51,6 +51,8 @@ function tested(files: Readonly<Record<string, string>> = {}) {
   return { mod, fileTicked }
 }
 
+const stamped = (blocks: readonly object[]) => blocks.map((each) => ({ ...each, at: expect.any(String) }))
+
 const stored = async (mod: ReturnType<typeof tested>['mod'], session: string) => JSON.parse((await mod.fakes.fs.read?.(`${dataFolder}/progress/${session}.json`)) ?? 'null') as unknown
 
 test('the progress tool sets each block by its key, keeps the blocks it is not given in the order they were first set, and removes only the keys it names', async () => {
@@ -62,12 +64,54 @@ test('the progress tool sets each block by its key, keeps the blocks it is not g
   expect(await mod.callTool('progress', { blocks: [release, blocked] })).toEqual({ result: "Set this session's progress." })
   await mod.callTool('progress', { blocks: [tests] })
   await mod.callTool('progress', { blocks: [{ ...release, current: 2 }] })
-  expect(mod.state.memory.progress?.blocks).toEqual([{ ...release, current: 2 }, blocked, tests])
+  expect(mod.state.memory.progress?.blocks).toEqual(stamped([{ ...release, current: 2 }, blocked, tests]))
 
   await mod.callTool('progress', { blocks: [], remove: ['blocked'] })
-  expect(mod.state.memory.progress?.blocks).toEqual([{ ...release, current: 2 }, tests])
+  expect(mod.state.memory.progress?.blocks).toEqual(stamped([{ ...release, current: 2 }, tests]))
   expect(await stored(mod, 'test-session')).toMatchObject({ session: 'test-session', blocks: [{ ...release, current: 2 }, tests] })
   expect(await mod.fakes.fs.exists?.(`${dataFolder}/changed`)).toBe(false)
+})
+
+test('a metric is critical when it misses its target, success when it meets it, and neutral with no target', async () => {
+  const { mod } = tested()
+  const slow: Block = { kind: 'metric', label: 'p95 latency', value: 42, unit: 'ms', target: 30, better: 'lower' }
+  const covered: Block = { kind: 'metric', label: 'Coverage', value: 91, unit: '%', target: 90, better: 'higher' }
+  const plain: Block = { kind: 'metric', label: 'Bundle', value: 212, unit: 'kB' }
+
+  await mod.callTool('progress', { blocks: [slow, covered, plain] })
+  await mod.hotkey('tasks')
+  const lines = (await mod.shown.view.lines()).join('\n')
+
+  expect([metricTone(slow), metricTone(covered), metricTone(plain)]).toEqual(['critical', 'success', 'neutral'])
+  expect(lines).toMatch(/p95 latency +42 ms +target 30 ms or lower/)
+  expect(lines).toMatch(/Bundle +212 kB/)
+})
+
+test('a chart stores its points, draws them as an Svg line where the app draws Svg, and as a sparkline in the terminal', async () => {
+  const { mod } = tested()
+  const chart: Block = { kind: 'chart', label: 'Suite time', unit: 's', points: [34, 30, 26, 41, 25] }
+
+  await mod.callTool('progress', { blocks: [chart] })
+
+  expect(mod.state.memory.progress?.blocks).toEqual(stamped([{ key: 'Suite time', ...chart }]))
+  expect(sparkline([34, 30, 26, 41, 25])).toBe('▅▃▁█▁')
+  expect(chartSource([0, 10])).toContain('<polyline')
+})
+
+test('each block shows how long ago it was set, and a block set again starts its age over', async () => {
+  const { mod } = tested()
+  setSystemTime(new Date('2026-12-14T22:00:00.000Z'))
+  await mod.callTool('progress', { blocks: [{ key: 'tests', ...bar }, { key: 'blocked', ...note }] })
+  setSystemTime(new Date('2026-12-14T22:07:00.000Z'))
+  await mod.callTool('progress', { blocks: [{ key: 'tests', ...bar, done: 130 }] })
+  setSystemTime(new Date('2026-12-14T22:12:00.000Z'))
+  await mod.hotkey('tasks')
+  const lines = await mod.shown.view.lines()
+  setSystemTime()
+
+  expect(mod.state.memory.progress?.blocks.map((each) => [each.key, each.at])).toEqual([['tests', '2026-12-14T22:07:00.000Z'], ['blocked', '2026-12-14T22:00:00.000Z']])
+  expect(lines.find((line) => line.includes('130 of 164'))).toContain('5m')
+  expect(lines.find((line) => line.includes("Bun's stream stalls"))).toContain('12m')
 })
 
 test('a block with no key is keyed by its label, else by its kind and its place among blocks of that kind, and an empty call clears every block', async () => {
@@ -90,7 +134,7 @@ test('a bar whose done is above its total is refused with the reason, and nothin
 
 test('a block of an unknown kind is refused with the reason, and nothing is stored', async () => {
   const { mod } = tested()
-  const answer = await mod.callTool('progress', { blocks: [{ kind: 'chart', label: 'Tests' }] })
+  const answer = await mod.callTool('progress', { blocks: [{ kind: 'gauge', label: 'Tests' }] })
 
   expect('deny' in answer ? answer.deny : answer).toStartWith('The progress tool input is not valid:')
   expect(mod.state.memory.progress).toBeNull()
@@ -127,7 +171,7 @@ test('a progress folder the mod cannot list leaves every inbox tool working', as
   }
 
   expect(await mod.callTool('progress', { blocks: [note] })).toEqual({ result: "Set this session's progress." })
-  expect(mod.state.memory.progress?.blocks).toEqual([{ key: 'note-1', ...note }])
+  expect(mod.state.memory.progress?.blocks).toEqual(stamped([{ key: 'note-1', ...note }]))
 })
 
 const missingFileTicks = 4
@@ -163,11 +207,11 @@ test("a command's update to the tests block keeps the agent's other blocks, and 
     expect(inboxProgress(data, '--session', 's1', JSON.stringify([release, blocked])).exitCode).toBe(0)
     const updated = inboxProgress(data, '--session', 's1', 'tests', JSON.stringify(bar))
     expect([updated.exitCode, updated.stderr.toString()]).toEqual([0, ''])
-    expect(JSON.parse(readFileSync(join(data, 'progress', 's1.json'), 'utf8')).blocks).toEqual([release, blocked, { key: 'tests', ...bar }])
+    expect(JSON.parse(readFileSync(join(data, 'progress', 's1.json'), 'utf8')).blocks).toEqual(stamped([release, blocked, { key: 'tests', ...bar }]))
 
     const removed = inboxProgress(data, '--session', 's1', 'blocked', '--remove')
     expect([removed.exitCode, removed.stderr.toString()]).toEqual([0, ''])
-    expect(JSON.parse(readFileSync(join(data, 'progress', 's1.json'), 'utf8')).blocks).toEqual([release, { key: 'tests', ...bar }])
+    expect(JSON.parse(readFileSync(join(data, 'progress', 's1.json'), 'utf8')).blocks).toEqual(stamped([release, { key: 'tests', ...bar }]))
   } finally {
     rmSync(data, { recursive: true, force: true })
   }
