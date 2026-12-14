@@ -1,9 +1,9 @@
 # The inbox on cmod's computer views
 
-Revision 3. It names the one system the inbox copies and the title and file of every red test, for jarvis's review. Revision 2 answered jarvis's review of 12:36Z, and each answer names the gap it closes (HL to HQ). Nothing is built.
+Revision 4. It answers jarvis's review of revision 3: one Precedent for the whole design [MC], every fact rerun on `@cmodjs/core@20.20.0` [MD], and the gate on deleting the React app [ME]. Revisions 2 and 3 answered HL to HQ, HT, and HX, and named every red test. Nothing is built.
 
 Facts come from three places:
-- cmod 20.18.19 from npm (`@cmodjs/core@20.18.19`: `runtime/computer.d.ts`, `runtime/web.js`, `ui/elements.js`, `docs/ui.md`).
+- cmod 20.20.0 from npm, the latest at 14:32Z (`@cmodjs/core@20.20.0`: `runtime/computer.d.ts`, `runtime/web.js`, `ui/elements.js`, `docs/index.md`, `docs/ui.md`) [MD].
 - cmod's repository at `79e2df77` (`cli/src/web-page.ts`, `cli/src/web.ts`, `src/sidebar.ts`) and the Claude Code 2.1.346 types it holds (`.claude-plugin/types/claude-code/index.d.ts`).
 - The inbox at `5950f1c`: `cli/src/app/` (8,939 lines), `cli/src/server.ts`, `src/views/`, and `src/mod.tsx`.
 
@@ -15,30 +15,46 @@ The React app, the inbox's web server, and its tailnet address are deleted once 
 
 C1 blocks every slice and went to cmod as message 22386. As shipped, a computer view draws one picture for everyone: `render` gets `{ columns, surface }`, and a press names no viewer (`ComputerViewProps` in `runtime/computer.d.ts`).
 
-## Precedent
+## Precedent [MC]
 
-The inbox copies Microsoft's Adaptive Cards with the Universal Action Model, whole.
-- **One card, drawn by the host.** A bot sends one Adaptive Card, and Teams and Outlook draw it on the desktop, the web, and the phone, each in its own native look. The bot never draws HTML. The inbox's `items` computer view is that card: one tree of cmod elements that cmod's browser app and the Claude Code Sidebar each draw.
-- **Each press names who pressed.** An `Action.Execute` reaches the bot with the user who pressed it, and the bot answers that user with a refreshed card. A press in `items` names its viewer (C1), and the inbox answers that viewer's drawing alone, so two phones never share one open item.
-- **The host owns the Markdown.** Adaptive Cards hands its text to the host's renderer. The inbox hands its ideas to cmod's Markdown, which must draw callouts and tags in the browser as it does in the Sidebar (C5).
-- **What the host does not give, the host adds.** Teams added refresh and per-user views to Adaptive Cards in the host, not in each bot. Every gap below goes to cmod in the same way, and the inbox draws nothing of its own around the view.
+The inbox copies VS Code's extension model, the system its host already copies. cmod's `docs/index.md` says so: "cmod follows VS Code's extension architecture, with a Claude Code session where VS Code has a window", and each app that draws a mod's views, Claude Code, the browser app, and the phone, places them "as each VS Code workbench places an extension's parts" (`docs/ui.md`). VS Code is the leader among the hosts that draw a whole third-party app natively on several clients: the same extension's views draw in VS Code on the desktop, in VS Code for the Web, and in every window of each, and an inbox, a Git client, or a test runner lives there as a whole app, never as one card.
 
-The cmod gaps each name the system cmod could copy for its own part. Those are cmod's to decide, and the inbox's design depends only on what each gap gives.
+What the inbox takes from it, part by part:
+- **The app is a View the host draws.** An extension contributes a View, and each workbench draws it in its own look. The inbox contributes `items`, which the browser app and the Claude Code Sidebar each draw.
+- **Each window gets its own view.** VS Code resolves a view once per window, so each window holds its own `WebviewView` or `TreeView`, with its own selection and scroll, and every event comes from that window's instance. In `items`, each client draws its own place, and each press names its client (C1).
+- **The place survives a reload.** VS Code hands a view its saved state back after a reload (`WebviewViewResolveContext.state`, `setState`), and VS Code for the Web keeps the workspace in the address. The inbox keeps its open item in the address (C2) and its folds and widths in saved state (C6, C7).
+- **The view opens and takes focus on request.** An extension calls `reveal(element, { focus: true })`. A filing opens `items` at its item (C3).
+- **Keys belong to the focused view.** A keybinding's `when` clause scopes a key to the focused view, so arrows and Delete move inside it (C4).
+- **The host renders the Markdown.** An extension hands the workbench a `MarkdownString`, and the workbench renders it and decides which tags it draws (`supportHtml`). The inbox hands cmod its ideas, and cmod draws the callouts and tags (C5).
+- **The split is the host's.** The workbench draws the sash of a `SplitView` and keeps the sizes (C7).
+- **Quick Open reaches into the app.** An extension adds entries to Quick Open with a provider, and the inbox adds its views and projects to ⌘K (C8).
+- **A second instance tests the extension.** The Extension Development Host runs apart from the person's own VS Code, and a live check runs apart from Jordan's cmod (C10).
+
+Where the inbox departs from it, and why:
+- **One program draws every client's view.** VS Code runs an extension host per window, so each window's view has its own process. A cmod computer view comes from one `isService` program per computer, which also owns the inbox's store, its `cmod/Board` provider, and `sessions.json`, so a second copy per client would be a second writer. So the program needs each draw and each press to name its client (C1), where VS Code gets that from the process.
+- **The time zone comes with the viewer.** VS Code for the Web runs a web extension's host in the browser, where `Intl` reads the browser's own zone. The inbox's program runs on the computer, so the phone's zone has to arrive with its viewer (C1's `timeZone`).
+- **The open item, not only the workspace, lives in the address.** VS Code for the Web puts the workspace in its address, and a reload reopens the editors from saved state. An iPhone drops a tab it is not showing, and Back must leave an item for the list, so the inbox needs one history entry per move (C2).
+- **No webview.** A VS Code extension may draw its own HTML in a webview. The Claude Code Sidebar draws only its own elements, so `items` draws cmod elements everywhere, and cmod owns every look.
+- **A push to a phone.** VS Code has no phone client, and its notifications reach only an open window. The inbox's notification on Jordan's phone copies the W3C Push API with WebKit's Declarative Web Push, the way every installable web app reaches a phone (C9), and it waits on Jordan's answer.
 
 ## Facts checked for this design [HO]
 
-The Claude Code Sidebar drops the arrow, Backspace, and Delete keys as `Button` hotkeys. Proven by running:
-- Ran `bun /tmp/inbox-design-checks/hotkey-check.ts`. It passes a `Button` with each hotkey through cmod's Claude Code renderer, `forClaudeCode` from `@cmodjs/core@20.18.19`. It printed `[{"key":"n","hotkey":"n"},{"key":"down","hotkey":null},{"key":"backspace","hotkey":null},{"key":"delete","hotkey":null}]`.
-- So cmod strips every hotkey outside `claudeCodeHotkeys = /^[0-9a-z!-/:-@[-`{-~]$/` (`ui/elements.js`, line 152). The Button draws, and the key does nothing.
+Every fact in this section was run again on `@cmodjs/core@20.20.0` [MD]. Both scripts and their outputs are in `checks/` beside this design, and each takes the core package folder as its argument.
+
+The Claude Code Sidebar drops every arrow, Backspace, Delete, and Escape as a `Button` hotkey. Proven by running:
+- `checks/hotkey-check.ts` passes a `Button` with each hotkey through cmod's Claude Code renderer, `forClaudeCode`. On 20.20.0 it printed `[{"key":"n","hotkey":"n"},{"key":"up","hotkey":null},{"key":"down","hotkey":null},{"key":"left","hotkey":null},{"key":"right","hotkey":null},{"key":"backspace","hotkey":null},{"key":"delete","hotkey":null},{"key":"escape","hotkey":null}]` (`checks/hotkey-check.txt`).
+- So cmod 20.20.0 still strips every hotkey outside `claudeCodeHotkeys = /^[0-9a-z!-/:-@[-`{-~]$/` (`ui/elements.js`, lines 152 and 159). The Button draws, and the key does nothing.
 - Claude Code 2.1.346's own type says the same. `ButtonProps.hotkey` is "One digit, lowercase letter or ASCII punctuation mark … anything else, a space too, is refused."
 - Claude Code also declares a `ui.key` hook. It hears each key pressed in a plugin's pane, spelled `up`, `down`, `left`, `right`, `backspace`, and `delete` (`UiKeyInput`, `ClientKeyEvent`). That is the path cmod has to close C4.
 
-The browser app draws no callout and no `<mark>` in a computer view's Markdown. Proven by running:
-- Ran `bun /tmp/inbox-design-checks/markdown-check.ts`. It draws `> [!NOTE]\n> Read this first.\n\nThe parser <mark>Passed 12/12</mark>.` through `htmlOf` from `@cmodjs/core@20.18.19`. It printed `<blockquote><p>[!NOTE] Read this first.</p></blockquote><p>The parser &#60;mark&#62;Passed 12/12&#60;/mark&#62;.</p>`.
-- So the callout draws as a plain quote, `[!NOTE]` included, and `<mark>` shows as typed text.
-- The reason: `blockHtml` escapes every raw HTML node (`case 'html': return escaped(node.value)`). And `cli/src/web.ts` sends only a session's reply through the session's styles (`callUi('markdown', …)`, line 313), never a computer view's tree.
-- Inbox items hold both. Agents write callouts, `<mark>`, `<details>`, and titled code in ideas, and the Sidebar draws them through cmod's reply styles today (`src/CLAUDE.md`).
+The browser app draws no callout and no `<mark>` in a computer view's Markdown, and it does draw `<details>`. Proven by running:
+- `checks/markdown-check.ts` draws a `[!NOTE]` callout, a `<mark>`, and a `<details>` block through `htmlOf`. On 20.20.0 it printed `<div class="markdown"><blockquote><p>[!NOTE]\nRead this first.</p></blockquote><p>The parser &#60;mark&#62;Passed 12/12&#60;/mark&#62;.</p><details><summary>Evidence</summary><ul><li><p>Ran the suite</p></li></ul></details></div>` (`checks/markdown-check.txt`).
+- So the callout draws as a plain quote, `[!NOTE]` included, and `<mark>` shows as typed text. `<details>` draws, because `markdownHtml` draws it before its HTML escape (`runtime/web.js`, line 502).
+- The reason: `blockHtml` escapes every other raw HTML node (`case 'html'`, `runtime/web.js`, lines 484 and 528). And `cli/src/web.ts` sends only a session's reply through the session's styles (`callUi('markdown', …)`, line 313), never a computer view's tree.
+- Inbox items hold all three. Agents write callouts, `<mark>`, `<details>`, and titled code in ideas, and the Sidebar draws them through cmod's reply styles today (`src/CLAUDE.md`).
 - In the Sidebar, a computer view's tree becomes Claude Code elements through `elementOf` (`src/sidebar.ts`, line 149), the same elements a session view draws. I did not run that path. Slice 5 moves the Sidebar onto it, and its red test draws a callout there.
+
+`ComputerViewProps` on 20.20.0 is still `{ columns, surface }`, and `ComputerView` still has `redraw`, `notify`, and `remove` only (`runtime/computer.d.ts`), so C1 is still open.
 
 `notify` cannot reach Jordan's iPhone:
 - The path, from cmod's code: `ComputerView.notify(text)`, then `cmod/UI` `Notify`, then `cli/src/web.ts` `listen(uiInterface, 'Notify', …)`, which sends `notify` down each open browser-app event stream, then `notify` in `cli/src/web-page.ts`, which calls `new Notification(title, …)` in that tab.
@@ -59,19 +75,19 @@ The browser app keeps no place:
 
 ## cmod gaps
 
-Each gap copies one established system. C1 to C9 copy the web platform and the systems cmod's view design already chose: Adaptive Cards for the drawing contract, and VS Code for the rest.
+Each gap is the part of VS Code's extension model that cmod has not built yet, or a departure the Precedent section names with its reason [MC]. cmod designs each one.
 
 - **C1, the viewer. This blocks slice 1, and it went to cmod as message 22386.**
   - `render` receives `viewer: { client, session?, params? }`, and every press carries the same `client`.
   - `client` is the place an app draws in, the name `cmod/UI` `show` already takes. `session` is set in a session's Sidebar.
-  - Precedent: the Adaptive Cards Universal Action Model. Each `Action.Execute` invoke carries the user who pressed (`from`), and a refresh returns that user's card.
-  - **Added in revision 2 [HN]:** `viewer.timeZone`, the IANA zone of the client: the browser's `Intl.DateTimeFormat().resolvedOptions().timeZone`, and the computer's in a Sidebar. Precedent: the Bot Framework activity every Adaptive Card invoke arrives in carries a `clientInfo` entity with the client's `timezone`.
+  - Precedent: VS Code resolves a view once per window, and every event comes from that window's view [MC]. The departure: one cmod program draws every client, so the client travels with each draw and press.
+  - **Added in revision 2 [HN]:** `viewer.timeZone`, the IANA zone of the client: the browser's `Intl.DateTimeFormat().resolvedOptions().timeZone`, and the computer's in a Sidebar. VS Code for the Web reads the zone in the browser, where its web extensions run, and the inbox's program runs on the computer, so the zone travels with the viewer [MC].
   - This addition went to cmod with C2 to C8.
 - **C2, the place lives in the address. Blocks slice 5 [HM].**
   - The browser app writes the place a tab shows into its address, with one history entry for each move: the session or `computer:<mod>`, the view, and the view's `params`.
   - A view moves a client with `navigate(client, params)`, which pushes an entry, or `replace(client, params)`. A program reads a link to any place, local and tailnet.
   - In a session's Sidebar, the cmod plugin keeps each view's params in the session's state, so a `/reload-plugins` keeps them.
-  - Precedent: the web's History API (`pushState`, `popstate`), as every single-page app router keeps its place in the URL.
+  - Precedent: VS Code for the Web keeps the workspace in its address and hands each view its saved state after a reload [MC]. The departure: the open item goes in the address too, with one entry per move, because an iPhone drops a tab it is not showing and Back must leave the item for the list. cmod writes it with the browser's History API.
 - **C3, opening from a session. Blocks slice 5.** A session's mod opens a computer view in its own Sidebar with `params` and `{ focus }`. A program calls `focus(key)` for one client, as a session view's `focus` does. Precedent: VS Code's `reveal` with `focus`, which cmod's session views already copy.
 - **C4, the keys. Blocks slice 2 in the Sidebar, and the Escape half of slice 2 in the browser [HN].**
   - The Sidebar presses a `Button` whose hotkey is `up`, `down`, `left`, `right`, `backspace`, or `delete`. cmod hears them with Claude Code's `ui.key` hook on its Sidebar pane, and presses the Button that names the key, in place of stripping the hotkey.
@@ -79,7 +95,7 @@ Each gap copies one established system. C1 to C9 copy the web platform and the s
   - Precedent: VS Code's keybindings, which a `when` clause scopes to the focused view.
 - **C5, Markdown in a computer view draws as a session view's does.**
   - The browser app draws GitHub's alerts (`> [!NOTE]` and its four siblings) and the tags cmod's reply styles draw (`<mark>`, `<kbd>`, `<ins>`, `<del>`, `<small>`, `<details>`, `<icon>`, `<header>`, `<progress>`) in `markdownHtml` itself.
-  - Precedent: Adaptive Cards, where the renderer owns its Markdown, as GitHub's renderer draws its own alerts.
+  - Precedent: VS Code's workbench renders an extension's `MarkdownString` itself and decides which tags it draws (`supportHtml`) [MC].
 - **C6, client state that survives a program restart. Blocks slice 5 [HL].**
   - A view saves a small value for a client with `save(client, value)` and reads it back as `viewer.saved` on every draw.
   - The browser app keeps it in `localStorage` per computer view, and a session's Sidebar keeps it in the session's state.
@@ -95,7 +111,7 @@ Each gap copies one established system. C1 to C9 copy the web platform and the s
   - Precedent: VS Code's Quick Open, where an extension's workspace symbol provider adds entries.
 - **C9, a notification on the phone. Blocks slice 7 only [HP].**
   - `notify` reaches a phone through Web Push. The browser app, added to the iPhone's Home Screen, subscribes with `PushManager.subscribe({ userVisibleOnly: true })` over its tailnet HTTPS address. `cmod serve` keeps each subscription and sends each `Notify` to the push service as a Declarative Web Push message with a title and a navigate URL to the place (C2).
-  - Precedent: the W3C Push API (RFC 8030) with WebKit's Declarative Web Push, as every installable web app notifies a phone.
+  - A departure from VS Code, which has no phone client [MC]: it copies the W3C Push API (RFC 8030) with WebKit's Declarative Web Push, as every installable web app notifies a phone.
 
 ## Every Capability of the React app, and what gives it
 
@@ -232,7 +248,7 @@ The slices:
      - Fold a part, end the check's inbox program so the try starts it again, and the fold holds.
      - ⌘K `live` opens the item's project.
 6. **Delete the React app.**
-   - It goes in the release after Jordan marks slice 5's inbox report Done.
+   - It waits on Jordan's go [ME]. Deleting the React app changes what Jordan uses, so jarvis brings him the slice 5 live check results, and the delete is built only after he says go.
    - It deletes `cli/src/app/`, `cli/build.ts`, the HTTP server in `cli/src/server.ts`, `server.json`, `isWebApp`, and the React, `@vercel/board`, `lucide-react`, `react-markdown`, `remark-*`, and `@ui-sdk/react` dependencies.
    - `inbox serve` keeps the store rereads, `repositories.json`, the `cmod/Board` provider, the outbox, the session titles, and the computer view.
    - Red test in `cli/tests/server.test.ts`, **"inbox serve opens no port"**.
@@ -247,6 +263,6 @@ The slices:
 
 - No Capability is dropped. Revision 1's four losses are C6, C7, C8, and one false claim (type-to-focus). Revision 1's two unlisted changes are C1's `timeZone` and C4's `escape`.
 - C1 went to cmod as message 22386, and C2 to C8 with C1's `timeZone` as message 22415. cmod is designing all eight for jarvis, C1 and C2 first.
-- C10 goes to cmod on your OK. C9 waits on Jordan's answer, which jarvis brings.
+- C10 went to cmod as message 22424, which asks cmod to put it in the one design it sends you for C1 to C8. C9 waits on Jordan's answer, which jarvis brings.
 - If cmod shows from its code that it cannot give one of them, that loss goes to Jordan through the inbox as a question, before slice 5.
 - The `items` view is the one producer of the Inbox. From slice 1 until slice 5, the Sidebar shows both its session Inbox tab and the This computer Inbox tab.
