@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { attachmentUrl } from './inspector/board.js'
+import { devicesBack } from './api.js'
 import { changeCounts, changeWords, diagramKindOf, diffOf, diffRowsOf, lineRange, statsOf, treeOf, type Mark, type TreeRow } from '../../../src/items/drawings.js'
-import { projectName, whereLine, type Change, type Drawing } from '../../../src/items/item.js'
+import { projectName, whereLine, type Attachment, type Change, type Drawing } from '../../../src/items/item.js'
 
 export type OpenFile = (path: string, diff: string | undefined) => void
 
@@ -112,6 +114,7 @@ export function DrawingSubject({ drawing, project, onFile }: { readonly drawing:
       </>
     )
   if (drawing.kind === 'diagram') return <span>{diagramKindOf(drawing)}</span>
+  if (drawing.kind === 'attachment') return null
   return <span className="faint">{drawing.language}</span>
 }
 
@@ -143,8 +146,46 @@ export function DrawingView({ drawing, onFile }: { readonly drawing: Drawing; re
   if (drawing.kind === 'diff') return <DiffCode diff={diffOf(drawing)} path={drawing.path} />
   if (drawing.kind === 'table') return <DiffCode diff={diffOf(drawing)} />
   if (drawing.kind === 'diagram') return <Code code={drawing.drawn === '' ? drawing.mermaid : drawing.drawn} label={`${diagramKindOf(drawing)} diagram`} />
+  if (drawing.kind === 'attachment') return <AttachedFile drawing={drawing} />
   if (drawing.language === 'diff') return <Marked rows={diffRowsOf(drawing.code)} label="diff" onFile={onFile} />
   return <Code code={drawing.code} label={`${drawing.language} code`} />
+}
+
+const offline = /^(.+?) (?:is|are) offline, so /
+
+function unreadLine(reason: string): string {
+  const device = offline.exec(reason)?.[1]
+  return device === undefined ? reason : `The file is on ${device}, which is offline. It shows when ${device} is back.`
+}
+
+function AttachedFile({ drawing }: { readonly drawing: Attachment }): ReactNode {
+  const [shown, setShown] = useState<{ readonly url: string } | { readonly error: string } | undefined>(undefined)
+  useEffect(() => {
+    let isCurrent = true
+    const read = () =>
+      attachmentUrl(drawing.file).then(
+        (url) => isCurrent && setShown({ url }),
+        (error: unknown) => isCurrent && setShown({ error: error instanceof Error ? error.message : String(error) }),
+      )
+    void read()
+    devicesBack.addEventListener('back', read)
+    return () => {
+      isCurrent = false
+      devicesBack.removeEventListener('back', read)
+    }
+  }, [drawing.file])
+  if (shown !== undefined && 'url' in shown)
+    return (
+      <a className="item-attachment" href={shown.url} target="_blank" rel="noopener" title={`${drawing.alt} · click to open`}>
+        <img src={shown.url} alt={drawing.alt} />
+      </a>
+    )
+  return (
+    <figure className="item-attachment" data-state={shown === undefined ? 'loading' : 'unread'}>
+      <figcaption>{drawing.alt}</figcaption>
+      {shown !== undefined && <p className="faint">{unreadLine(shown.error)}</p>}
+    </figure>
+  )
 }
 
 export type ShownFile = { readonly id: string; readonly project: string; readonly path: string; readonly diff: string | undefined }

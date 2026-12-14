@@ -45,7 +45,9 @@ export type Diagram = { readonly kind: 'diagram'; readonly mermaid: string; read
 
 export type Example = { readonly kind: 'example'; readonly language: string; readonly code: string }
 
-export type Drawing = FileTree | ApiChange | CodeDiff | TableChange | Diagram | Example
+export type Attachment = { readonly kind: 'attachment'; readonly file: string; readonly alt: string }
+
+export type Drawing = FileTree | ApiChange | CodeDiff | TableChange | Diagram | Example | Attachment
 
 export type Idea = {
   readonly idea: string

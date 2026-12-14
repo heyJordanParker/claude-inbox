@@ -1,6 +1,7 @@
-import { fs, messageOf, process } from '../node_modules/@cmodjs/core/mod.js'
+import { board, fs, messageOf, process } from '../node_modules/@cmodjs/core/mod.js'
 import { declarationsOf } from './declarations.js'
 import { drawnDiagram } from './items/drawings.js'
+import { mostAttachments } from './schemas.js'
 import type { Change, Content, Declaration, Drawing, Idea, Problem, Shipped, Solution } from './items/item.js'
 
 export type DeclaredDrawing =
@@ -8,7 +9,7 @@ export type DeclaredDrawing =
   | { readonly kind: 'api'; readonly path: string; readonly changes: readonly { readonly name: string; readonly change: Change; readonly signature?: string; readonly note: string }[] }
   | { readonly kind: 'diff'; readonly path: string; readonly old: string; readonly new: string }
   | { readonly kind: 'diagram'; readonly mermaid: string }
-  | Extract<Drawing, { kind: 'table' | 'example' }>
+  | Extract<Drawing, { kind: 'table' | 'example' | 'attachment' }>
 
 export type DeclaredIdea = Omit<Idea, 'drawing'> & { readonly drawing?: DeclaredDrawing }
 
@@ -63,6 +64,8 @@ export async function completeContent(content: DeclaredContent, project: string)
     ...(drawing === undefined ? {} : { drawing: await completeDrawing(drawing, reader, `${where} › ${rest.title}`, refusals, true) }),
   })
   const completed = await completeKind(content, problem, solution, shipped)
+  const attached = JSON.stringify(completed).split('"kind":"attachment"').length - 1
+  if (attached > mostAttachments) refusals.push(`It holds ${attached} attachment drawings, and an item holds at most ${mostAttachments}, the most one Board message carries.`)
   if (refusals.length > 0) throw new Error(`The inbox refused it:\n${refusals.map((line) => `- ${line}`).join('\n')}`)
   return completed
 }
@@ -139,6 +142,10 @@ function fileRefusal(path: string, change: Change, exists: boolean, isDone: bool
 
 async function completeDrawing(drawing: DeclaredDrawing, code: ReturnType<typeof codeReader>, where: string, refusals: string[], isDone: boolean): Promise<Drawing> {
   const refuse = (reason: string | undefined) => void (reason === undefined ? undefined : refusals.push(`${where}: ${reason}`))
+  if (drawing.kind === 'attachment') {
+    await board.download(drawing.file).catch((error: unknown) => refuse(`the attachment ${drawing.file} cannot be read from the Board: ${messageOf(error)} Store the file with \`cmod board upload <path>\` and give the id it prints.`))
+    return drawing
+  }
   if (drawing.kind === 'files') {
     const files = await inOrder(drawing.files, async (file) => {
       refuse(fileRefusal(file.path, file.change, await code.exists(file.path), isDone))

@@ -203,10 +203,12 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   let writtenSessions: string | undefined
   let writing: Promise<void> = Promise.resolve()
 
-  const broadcast = (changed: Changed): void => {
-    const frame = `event: changed\ndata: ${JSON.stringify({ ...changed, items: changed.items.map(summaryOf), senders })}\n\n`
+  const told = (event: string, data: unknown): void => {
+    const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
     for (const stream of streams) stream.enqueue(frame)
   }
+
+  const broadcast = (changed: Changed): void => told('changed', { ...changed, items: changed.items.map(summaryOf), senders })
 
   const namedSessions = (): Set<string> => new Set([...items.values()].flatMap(sessionsOf))
 
@@ -465,7 +467,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     const [, attachment] = attachmentRoute.exec(pathname) ?? []
     if (attachment !== undefined && request.method === 'GET') {
       if (provided === undefined) throw new Refusal(503, 'inbox serve is not connected to cmod serve, so it holds no Board file.')
-      const file = await provided.download(decodeURIComponent(attachment))
+      const file = await provided.download(decodeURIComponent(attachment)).catch((error: unknown) => Promise.reject(new Refusal(502, reasonOf(error))))
       return new Response(Buffer.from(file.data, 'base64'), { headers: { 'content-type': file.type, 'cache-control': 'private, max-age=31536000, immutable' } })
     }
     if (pathname === '/api/rpc' && request.method === 'POST') return json(200, await forwarded(cmodCall, await bodyOf(request)))
@@ -522,7 +524,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   provide?.(board).then(
     (given) => {
       provided = given
-      given.onDeviceChange((device) => outbox.deviceBack(device).catch((error: unknown) => console.error(`inbox serve could not resend the answers kept for ${device}:`, error)))
+      given.onDeviceChange((device) => (told('device', { device }), outbox.deviceBack(device)).catch((error: unknown) => console.error(`inbox serve could not resend the answers kept for ${device}:`, error)))
     },
     (error: unknown) => console.error('inbox serve could not provide cmod/Board, so the Board holds no inbox thread:', error),
   )

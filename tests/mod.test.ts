@@ -9,6 +9,7 @@ import { revisedSince } from '../src/items/tree.js'
 import { itemLinks } from '../src/links.js'
 import { inbox } from '../src/mod.js'
 import { inView, type ViewId } from '../src/items/board.js'
+import { fakeBoard } from './board.js'
 
 const project = '/work'
 
@@ -74,13 +75,14 @@ function sessionsFileOf(listed: readonly FakeSession[], stopped: readonly string
   return sessionsFile({ ...Object.fromEntries(stopped.map((id) => [id, { title: '', isRunning: false }])), ...sendersOf(listed.map((each) => ({ id: each.id, title: each.title ?? '', ...(each.color === undefined ? {} : { color: each.color }), project, isRunning: each.isRunning === true }))) })
 }
 
-function tested(options: { readonly sessions?: readonly FakeSession[]; readonly files?: Record<string, string>; readonly heard?: Heard; readonly isFirstStart?: true; readonly stopped?: readonly string[]; readonly hasSessionsFile?: false } = {}) {
+function tested(options: { readonly sessions?: readonly FakeSession[]; readonly files?: Record<string, string>; readonly heard?: Heard; readonly isFirstStart?: true; readonly stopped?: readonly string[]; readonly hasSessionsFile?: false; readonly board?: ReturnType<typeof fakeBoard> } = {}) {
   const listed: readonly FakeSession[] = [{ id: 'test-session', title: 'php#', isRunning: true }, { id: 'planner', title: 'schema planning' }, ...(options.sessions ?? [])]
   const mod = testMod(inbox, {
     projectRoot: project,
     files: { ...(options.isFirstStart === true ? {} : { [deliveringSince]: '2026-10-01T00:00:00.000Z\n' }), ...files, ...(options.hasSessionsFile === false ? {} : { [sessionsPath]: sessionsFileOf(listed, options.stopped) }), ...options.files },
     sessions: listed,
     state: options.heard === undefined ? {} : { session: { heard: options.heard } },
+    ...(options.board === undefined ? {} : { providers: [options.board.provider] }),
   })
   mod.fakes.process.run = async (argv) => ({ exitCode: 0, stdout: argv[0] === 'git' ? gitOutput(argv) : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false })
   mod.fakes.process.spawn = () => serving('127.0.0.1:4800')
@@ -276,6 +278,32 @@ test('a Solution that is only prose is refused, a screen sketch is not a drawing
   expect(await refusal(mod, 'propose', { ...proposal, problems: [{ ...proposal.problems[0], solution: prose }] })).toContain('Drop the rule: shows nothing')
   expect(await refusal(mod, 'propose', withIdeas([{ idea: 'The page says so.', drawing: { kind: 'screen', screen: 'the Inbox page', sketch: 'Nothing waits for you' } }]))).toContain('drawing')
   expect((await filed(mod, 'propose', withIdeas([{ idea: 'The page says so.', drawing: example }]))).kind).toBe('proposal')
+})
+
+test('an attachment drawing shows a file the Board holds, stored as the Markdown image every cmod Client draws, and one the Board does not hold is refused with the reason', async () => {
+  const board = fakeBoard()
+  const mod = tested({ board })
+  const shot = await board.methods.upload?.('test-session', { data: Buffer.from('png bytes').toString('base64'), name: 'list.png', type: 'image/png' })
+  const attached = { kind: 'attachment', file: shot?.id, alt: 'The inbox list at 1440 by 900, with 12 cards.' }
+
+  const refused = await refusal(mod, 'propose', withIdeas([...solution.ideas, { idea: 'The list fits 12 cards.', drawing: { ...attached, file: '6649fe37-gone' } }]))
+  const item = await filed(mod, 'propose', withIdeas([...solution.ideas, { idea: 'The list fits 12 cards.', drawing: attached }]))
+
+  expect(refused).toContain('6649fe37-gone')
+  expect(refused).toContain('cmod board upload')
+  expect(contentOf(item)?.kind === 'proposal' && contentOf(item)?.problems[0]?.solution?.ideas.at(-1)).toEqual({ idea: 'The list fits 12 cards.', drawing: attached })
+  expect(await fileText(mod, `${itemsFolder}/${item.id}.md`)).toContain(`The list fits 12 cards.\n\n![The inbox list at 1440 by 900, with 12 cards.](attachment:${shot?.id})`)
+})
+
+test('an item revision holds at most 10 attachments, the most one Board message carries, and an alt holds no square bracket', async () => {
+  const board = fakeBoard()
+  const mod = tested({ board })
+  const shot = await board.methods.upload?.('test-session', { data: Buffer.from('png bytes').toString('base64'), name: 'list.png', type: 'image/png' })
+  const attachedIdea = (alt: string) => ({ idea: 'The list fits 12 cards.', drawing: { kind: 'attachment', file: shot?.id, alt } })
+
+  expect(await refusal(mod, 'propose', withIdeas([...solution.ideas, ...Array.from({ length: 11 }, (_, n) => attachedIdea(`Shot ${n + 1}.`))]))).toContain('at most 10')
+  expect(await refusal(mod, 'propose', withIdeas([...solution.ideas, attachedIdea('The [inbox] list.')]))).toContain('alt')
+  expect((await filed(mod, 'propose', withIdeas([...solution.ideas, ...Array.from({ length: 10 }, (_, n) => attachedIdea(`Shot ${n + 1}.`))]))).kind).toBe('proposal')
 })
 
 test('a list of four items is accepted, one of five is refused, and two short lists in one idea are each counted alone', async () => {

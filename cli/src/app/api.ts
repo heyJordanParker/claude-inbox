@@ -80,6 +80,8 @@ async function readEvents(project: string | null, signal: AbortSignal, onEvent: 
   }
 }
 
+export const devicesBack = new EventTarget()
+
 export type Following = { readonly stop: () => void; readonly resync: () => void }
 
 export function follow(
@@ -92,7 +94,11 @@ export function follow(
 ): Following {
   const stopping = new AbortController()
   let reopening = new AbortController()
-  const heard = (name: string, data: unknown): void => (name === 'listed' ? handlers.onListed(data as Listed) : handlers.onChanged(data as ChangedEvent))
+  const heard = (name: string, data: unknown): void => {
+    if (name === 'listed') handlers.onListed(data as Listed)
+    if (name === 'changed') handlers.onChanged(data as ChangedEvent)
+    if (name === 'device') devicesBack.dispatchEvent(new Event('back'))
+  }
   void (async () => {
     let failures = 0
     let downSince: number | undefined

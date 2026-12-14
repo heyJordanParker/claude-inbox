@@ -1,11 +1,13 @@
 import { renderMermaidASCII } from '../../node_modules/beautiful-mermaid/src/ascii/index.ts'
-import type { ApiChange, Change, CodeDiff, Diagram, Drawing, FileTree, TableChange } from './item.js'
+import type { ApiChange, Attachment, Change, CodeDiff, Diagram, Drawing, FileTree, TableChange } from './item.js'
 
-const kinds: Readonly<Record<Drawing['kind'], string>> = { files: 'Files', api: 'API', diff: 'Diff', table: 'Data', diagram: 'Diagram', example: 'Example' }
+const kinds: Readonly<Record<Drawing['kind'], string>> = { files: 'Files', api: 'API', diff: 'Diff', table: 'Data', diagram: 'Diagram', example: 'Example', attachment: 'Attachment' }
 
 export const changeWords: Readonly<Record<Change, string>> = { add: 'added', edit: 'edited', remove: 'removed' }
 
 const diagramKinds: Readonly<Record<string, string>> = { graph: 'flowchart', flowchart: 'flowchart', sequenceDiagram: 'sequence', stateDiagram: 'state', 'stateDiagram-v2': 'state', classDiagram: 'class', erDiagram: 'entities', 'xychart-beta': 'chart' }
+
+export const attachedMarkdown = (drawing: Attachment): string => `![${drawing.alt}](attachment:${drawing.file})`
 
 export function kindOf(drawing: Drawing): string {
   return kinds[drawing.kind]
@@ -26,6 +28,7 @@ export function drawingLabel(drawing: Drawing): string {
   if (drawing.kind === 'diff') return `Diff: ${drawing.path}:${drawing.startLine}`
   if (drawing.kind === 'table') return `Data: ${drawing.table}`
   if (drawing.kind === 'diagram') return 'Diagram'
+  if (drawing.kind === 'attachment') return `Attachment: ${drawing.alt}`
   return `Example: ${drawing.language}`
 }
 

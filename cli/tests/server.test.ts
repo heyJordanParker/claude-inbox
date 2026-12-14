@@ -866,6 +866,29 @@ test("GET /api/attachments/<id> answers a Board file's bytes with its type, so a
   expect([response.status, response.headers.get('content-type'), await response.text()]).toEqual([200, 'image/png', 'png of 6649fe37-f812'])
 })
 
+test('a device that comes back tells every open tab, so an attachment held on it while it was offline draws again', async () => {
+  const provider = boardProvider()
+  const { call } = await started({ provide: provider.provide })
+  await provider.board
+  const said = await watched(call)
+  await said('event: listed')
+
+  await provider.deviceChanged('devbox')
+
+  await said('event: device\ndata: {"device":"devbox"}')
+})
+
+test("an attachment the Board cannot read answers the Board's reason, so the page says which computer holds it", async () => {
+  const provider = boardProvider()
+  const offline = { ...provider, provide: (async (methods) => ({ ...(await provider.provide(methods)), download: async (id: string) => Promise.reject(new Error(`devbox is offline, so ${id} takes no download until it returns.`)) })) as Provide }
+  const { call } = await started({ provide: offline.provide })
+  await provider.board
+
+  const response = await call('/api/attachments/6649fe37-f812')
+
+  expect([response.status, await response.json()]).toEqual([502, { error: 'devbox is offline, so 6649fe37-f812 takes no download until it returns.' }])
+})
+
 async function boardServed() {
   const provider = boardProvider()
   const started_ = await started({ provide: provider.provide })
