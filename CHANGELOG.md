@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.19] - 2026-12-14
+
+### Fixed
+
+- An agent's filing or revision answers once the inbox has opened the item, so the Sidebar never jumps back to the inbox after you open something else. If the inbox cannot open, the agent still gets its answer and the Log says why.
+
 ## [0.10.18] - 2026-12-14
 
 ### Fixed

@@ -628,7 +628,7 @@ test('a filing tool answers only after the Inbox view opened its item, so a pres
   const item = await filed(mod, 'propose', proposal)
   await mod.shown.view.press('next')
   const viewed = mod.state.session.viewing
-  const revising = mod.callTool('revise', { id: item.id, proposal })
+  const revising = mod.callTool('revise', { id: item.id, proposal: { ...proposal, goal: 'Enums ship with every case handled' } })
 
   await revising
 
