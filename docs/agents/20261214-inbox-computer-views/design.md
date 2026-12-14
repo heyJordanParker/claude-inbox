@@ -1,6 +1,6 @@
 # The inbox on cmod's computer views
 
-Revision 2. It answers jarvis's review of 12:36Z, and each answer names the gap it closes (HL to HQ). Nothing is built.
+Revision 3. It names the one system the inbox copies and the title and file of every red test, for jarvis's review. Revision 2 answered jarvis's review of 12:36Z, and each answer names the gap it closes (HL to HQ). Nothing is built.
 
 Facts come from three places:
 - cmod 20.18.19 from npm (`@cmodjs/core@20.18.19`: `runtime/computer.d.ts`, `runtime/web.js`, `ui/elements.js`, `docs/ui.md`).
@@ -14,6 +14,16 @@ Jordan reads and answers his inbox in one place, cmod's browser app, from the Ma
 The React app, the inbox's web server, and its tailnet address are deleted once that view gives every Capability the React app gives. No Capability is dropped. Each one the shipped computer views cannot give is a cmod gap below, with its Precedent.
 
 C1 blocks every slice and went to cmod as message 22386. As shipped, a computer view draws one picture for everyone: `render` gets `{ columns, surface }`, and a press names no viewer (`ComputerViewProps` in `runtime/computer.d.ts`).
+
+## Precedent
+
+The inbox copies Microsoft's Adaptive Cards with the Universal Action Model, whole.
+- **One card, drawn by the host.** A bot sends one Adaptive Card, and Teams and Outlook draw it on the desktop, the web, and the phone, each in its own native look. The bot never draws HTML. The inbox's `items` computer view is that card: one tree of cmod elements that cmod's browser app and the Claude Code Sidebar each draw.
+- **Each press names who pressed.** An `Action.Execute` reaches the bot with the user who pressed it, and the bot answers that user with a refreshed card. A press in `items` names its viewer (C1), and the inbox answers that viewer's drawing alone, so two phones never share one open item.
+- **The host owns the Markdown.** Adaptive Cards hands its text to the host's renderer. The inbox hands its ideas to cmod's Markdown, which must draw callouts and tags in the browser as it does in the Sidebar (C5).
+- **What the host does not give, the host adds.** Teams added refresh and per-user views to Adaptive Cards in the host, not in each bot. Every gap below goes to cmod in the same way, and the inbox draws nothing of its own around the view.
+
+The cmod gaps each name the system cmod could copy for its own part. Those are cmod's to decide, and the inbox's design depends only on what each gap gives.
 
 ## Facts checked for this design [HO]
 
@@ -193,27 +203,29 @@ The slices:
 0. **cmod: C1, with `timeZone`, and C10.**
 1. **The `items` computer view in the browser: the list, the item, the answers, the notes, the picked rows, and the file view.**
    - Needs C1. The React app and every link stay as they are.
-   - Red test: two clients draw `items`. Client A presses a row. A's drawing holds the item's title, and B's still holds the list. A presses Approve, and the person file holds `approve` at A's revision.
+   - Red test in `cli/tests/items-view.test.ts`, **"a row one client presses opens the item in that client alone, and its Approve answers the revision that client sees"**: two clients draw `items`. Client A presses a row. A's drawing holds the item's title, and B's still holds the list. A presses Approve, and the person file holds `approve` at A's revision.
    - Live, on the check's cmod: the phone viewport opens This computer, Inbox, opens `Live check`, and answers it. The check's person file holds the answer. Then the read-only tailnet check on Jordan's browser app.
 2. **The room: Snooze, Remove, Mark unread, Keep unread, and the arrow, Backspace, Delete, and Escape keys.**
    - The browser part needs C1. The Sidebar and Escape parts need C4.
-   - Red test: `delete` writes `removedAt`, and the client draws the next unread. Snooze for 3 hours from a client in `Asia/Tokyo` writes `snoozedUntil` 3 hours on. Until tomorrow writes 09:00 Tokyo time.
+   - Red tests in `cli/tests/items-view.test.ts`:
+     - **"Delete removes the open item and opens the next unread one"**: `delete` writes `removedAt`, and the client draws the next unread.
+     - **"a snooze until tomorrow wakes at 09:00 in the client's own time zone"**: Snooze for 3 hours from a client in `Asia/Tokyo` writes `snoozedUntil` 3 hours on. Until tomorrow writes 09:00 Tokyo time.
    - Live, on the check's cmod: in the phone viewport, Snooze takes `Live check` out of Unread, and Snoozed lists it.
 3. **Finding: the list Select, the project Select, and the Contains search.**
-   - Red test: typing `billing` leaves only the item whose title holds it.
+   - Red test in `cli/tests/items-view.test.ts`, **"the Contains search lists only the items whose title holds the typed words"**: typing `billing` leaves only the item whose title holds it.
    - Live, on the check's cmod: the phone viewport finds `Live check` by its title and by its project.
 4. **A Banner for a failed answer.**
-   - Red test: an answer to a revision that moved on draws the refusal's words in that client's Banner, and in no other client's.
+   - Red test in `cli/tests/items-view.test.ts`, **"an answer to a revision that moved on shows the refusal in the answering client's Banner alone"**: the Banner holds the refusal's words in that client's drawing, and in no other client's.
    - Live, on the check's cmod: the try session files `Live check`, then revises it. The phone viewport answers the revision it opened before, and the Banner names the newer one.
 5. **One Inbox.**
    - Needs C2, C3, C4, C5, C6, C7, and C8.
    - The tool answer, Open in browser, and `src/links.tsx` use C2's address. The Sidebar shows `items` as its Inbox tab, and an item this session's agent files opens there unless the person is typing. Folds use C6, widths use C7, and ⌘K lists the views and projects with C8.
    - `mod.views.add(inboxView(...))` and the `file` view are deleted.
    - Red tests:
-     - The tool answer's link is C2's address for the item.
-     - A filing opens `items` in its session's Sidebar at the item.
-     - A callout in an idea draws as a callout in the browser and in the Sidebar.
-     - Folds saved by a client come back after the program restarts.
+     - `tests/mod.test.ts`, **"a filing tool answers with the address that opens the item in cmod's browser app"**: the link is C2's address for the item.
+     - `tests/mod.test.ts`, **"an item this session's agent files opens the Inbox tab at that item"**: a filing opens `items` in its session's Sidebar at the item.
+     - `cli/tests/items-view.test.ts`, **"a callout in an idea draws as a callout in the browser and in the Sidebar"**.
+     - `cli/tests/items-view.test.ts`, **"a fold a client saved comes back after the inbox program restarts"**.
    - Live, on the check's cmod, in the phone viewport:
      - Open the try session's tool-answer link to `Live check`, then press Back to reach the list. Reload, and the list still shows.
      - Open the item again and reload, and the item still shows.
@@ -223,12 +235,12 @@ The slices:
    - It goes in the release after Jordan marks slice 5's inbox report Done.
    - It deletes `cli/src/app/`, `cli/build.ts`, the HTTP server in `cli/src/server.ts`, `server.json`, `isWebApp`, and the React, `@vercel/board`, `lucide-react`, `react-markdown`, `remark-*`, and `@ui-sdk/react` dependencies.
    - `inbox serve` keeps the store rereads, `repositories.json`, the `cmod/Board` provider, the outbox, the session titles, and the computer view.
-   - Red test: `inbox serve` opens no port.
+   - Red test in `cli/tests/server.test.ts`, **"inbox serve opens no port"**.
    - Live: Jordan's old inbox tailnet address answers nothing. The read-only tailnet check draws his Inbox.
 7. **A new item that needs Jordan reaches his phone.**
    - This is new, and slice 6 does not wait on it. It needs C9.
    - `items` calls `notify` with the title when an agent files a proposal, a choice, or a question.
-   - Red test: filing a question calls `notify` once with its title. A report calls nothing.
+   - Red test in `cli/tests/items-view.test.ts`, **"a filed question notifies once with its title, and a report notifies no one"**.
    - Live: this check needs Jordan's iPhone, which can subscribe only to his real browser app on the tailnet, never to a check's cmod on 127.0.0.1. So it is designed after Jordan answers whether he wants this Capability, the question jarvis brings him.
 
 ## Decisions for jarvis
