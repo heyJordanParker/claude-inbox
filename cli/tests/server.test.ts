@@ -68,7 +68,7 @@ function itemOf(content: Content, project: string, id: string): Item {
 
 let titles: Senders = { planner: { title: 'schema planning', color: 'purple' } }
 
-type Told = { readonly session: string; readonly part: string }
+type Told = { readonly session: string; readonly part: string; readonly data?: { readonly id: string; readonly title: string; readonly color?: string; readonly project: string; readonly isRunning: boolean } }
 
 async function started({ senders = async () => titles, served = disk, provide }: { readonly senders?: () => Promise<Senders>; readonly served?: Disk; readonly provide?: Provide } = {}) {
   const root = folder()
@@ -354,6 +354,17 @@ test('a session change reads only the session cmod names, and only when an item 
 
   await heard('"senders":{"planner":{"title":"billing planning","color":"green"}}')
   expect([asked.lists - listsBefore, asked.sessions]).toEqual([0, ['planner']])
+})
+
+test('a session change that carries the session renames it in the tabs with no session read, an indexed one too', async () => {
+  const { call, asked, sessionsChanged } = await started()
+  const heard = await watched(call)
+  await heard('"senders":{"planner":{"title":"schema planning","color":"purple"}}')
+
+  sessionsChanged({ session: 'planner', part: 'indexed', data: { id: 'planner', title: 'billing planning', color: 'green', project: '/work', isRunning: true } })
+
+  await heard('"senders":{"planner":{"title":"billing planning","color":"green","isRunning":true}}')
+  expect([asked.lists, asked.sessions]).toEqual([1, []])
 })
 
 test('every frame says whether each session runs, so a session that stops moves its items to the Archive in the tabs when cmod tells a session change', async () => {

@@ -34,7 +34,7 @@ export const provideInterfaces: Provide = async (board) => {
 
 export const cmodSessions: Sessions = {
   onChange(listener) {
-    const client = hearServe<SessionChange>([listeningOf('cmod/Sessions', 'on', 'Change', [], { part: ['running', 'title', 'deleted'] })], (change) => (change === undefined ? undefined : listener(change)), (error) => console.error('inbox serve hears no session change from cmod serve, so items keep the session titles read before:', error))
+    const client = hearServe<SessionChange>([listeningOf('cmod/Sessions', 'on', 'Change', [], { part: ['running', 'title', 'deleted', 'indexed'] })], (change) => (change === undefined ? undefined : listener(change)), (error) => console.error('inbox serve hears no session change from cmod serve, so items keep the session titles read before:', error))
     return { close: () => client.close() }
   },
   async sender(session) {

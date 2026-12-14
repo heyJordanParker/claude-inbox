@@ -5,7 +5,7 @@ import type { Provided } from '../../node_modules/@cmodjs/core/mod.js'
 import { answer, dropNote, markRead, markUnread, Moved, NotOffered, remove, setNote, snooze, type Given } from '../../src/items/answers.js'
 import { isUnheard } from '../../src/items/heard.js'
 import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
-import { deliveriesOf, isUnnamed, personOf, sendersFor, sessionsOf, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
+import { deliveriesOf, isUnnamed, personOf, sendersFor, sendersOf, sessionsOf, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
 import { itemOf, itemPath, readerOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
@@ -31,7 +31,7 @@ export type Options = {
   readonly sessions?: Sessions
 }
 
-export type SessionChange = { readonly session: string; readonly part: string }
+export type SessionChange = { readonly session: string; readonly part: string; readonly data?: Parameters<typeof sendersOf>[0][number] | undefined }
 
 export type Sessions = {
   onChange(listener: (change: SessionChange) => unknown): { close(): void }
@@ -183,10 +183,10 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     return learning
   }
 
-  const learnSender = async ({ session, part }: SessionChange): Promise<void> => {
+  const learnSender = async ({ session, part, data }: SessionChange): Promise<void> => {
     if (![...items.values()].some((item) => sessionsOf(item).includes(session))) return
     if (isUnnamed([...items.values()], senders)) return learnSenders()
-    const read = part === 'deleted' ? {} : await sessions?.sender(session).catch((error: unknown) => console.error(`inbox serve could not read session ${session}, so its items keep the title read before:`, error))
+    const read = part === 'deleted' ? {} : data !== undefined ? sendersOf([data]) : await sessions?.sender(session).catch((error: unknown) => console.error(`inbox serve could not read session ${session}, so its items keep the title read before:`, error))
     if (read === undefined) return
     const fresh = { ...senders, [session]: read[session] ?? { title: '', isRunning: false } }
     if (JSON.stringify(fresh) === JSON.stringify(senders)) return
