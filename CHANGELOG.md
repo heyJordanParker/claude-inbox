@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.23] - 2026-12-14
+
+### Changed
+
+- The inbox drops a fallback for an inbox open that fails, because cmod's open never fails. Nothing changes for you.
+
 ## [0.10.22] - 2026-12-14
 
 ### Fixed
