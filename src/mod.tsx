@@ -1,9 +1,9 @@
-import { board, defineMod, device, fs, http, messageOf, process, providers, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View, type WidgetInit, type BoardEvent } from '../node_modules/@cmodjs/core/mod.js'
+import { board, defineMod, device, fs, http, messageOf, process, providers, sessions, ToolCall, ToolGroup, ToolResult, type Mod, SessionId, type View, type WidgetInit, type BoardEvent } from '../node_modules/@cmodjs/core/mod.js'
 import { program } from '../node_modules/@cmodjs/core/jobs/program.js'
 import { slashCommand } from '../node_modules/@cmodjs/core/jobs/slash-command.js'
 import { Box } from '../node_modules/@cmodjs/core/ui/elements.js'
 import { List, Paragraph } from '../node_modules/@cmodjs/core/ui/markdown.js'
-import { followProgress, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo, itemsIn } from './actions.js'
+import { followProgress, learnSession, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo, itemsIn } from './actions.js'
 import { isWriting, markRead, setEditing, view } from './answers.js'
 import { afterNote, installGates, toastWaiting } from './gates.js'
 import { channel } from './items/board.js'
@@ -106,7 +106,7 @@ export const inbox = defineMod({
     mod.every(renewMs, timed(mod, 'renewClaims', () => renewClaims(mod)))
     void followProgress(mod)
     void providers('cmod/Sessions').then((each) => {
-      for (const watch of each) watch.onChange(timed(mod, 'learnSessions', (change: { readonly part: string }) => (sessionParts.has(change.part) ? learnSessions(mod) : undefined)))
+      for (const watch of each) watch.onChange(timed(mod, 'learnSession', (change: { readonly session: string; readonly part: string }) => (sessionParts.has(change.part) ? learnSession(mod, SessionId.parse(change.session), change.part) : undefined)))
     })
     sessions.current.onSessionStart(timed(mod, 'onSessionStart', () => Promise.all([afterNote(mod).then(() => loadAll(mod)).then(() => toastWaiting(mod, linked, true)), learnSessions(mod)])))
     void learnSessions(mod)

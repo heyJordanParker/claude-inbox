@@ -1196,6 +1196,26 @@ test('an open item leaves Needs you for the Archive once cmod tells that the onl
   expect([viewed(mod, 'needs-you').map((item) => item.id), viewed(mod, 'archive').map((item) => item.id)]).toEqual([[], ['courses']])
 })
 
+test('a session change reads only the session cmod names, so a session starting makes no session list in any other session', async () => {
+  const mod = testMod(inbox, {
+    projectRoot: project,
+    files: { [deliveringSince]: '2026-10-01T00:00:00.000Z\n', ...files, ...stored(question([{ session: 'worker' }])) },
+    sessions: [{ id: 'test-session', title: 'php#', isRunning: true }, { id: 'worker', title: 'schema work', isRunning: true }],
+    providers: [{ name: 'cmod/Sessions', mod: 'cmod', methods: {} }],
+  })
+  const tick = ticking(mod)
+  await mod.start()
+  await tick()
+  const listings = () => mod.calls.filter(({ call, args }) => call === 'cmod.call' && (args[0] as { readonly method: string }).method === 'cmod:sessions').length
+  const listedBefore = listings()
+
+  await (await sessions.get(SessionId.parse('worker')))?.update({ title: 'billing work' })
+  mod.providers[0].tell('Change', { session: SessionId.parse('worker'), part: 'title' })
+  await mod.settle()
+
+  expect([listings() - listedBefore, mod.state.memory.senders['worker']?.title]).toEqual([0, 'billing work'])
+})
+
 test("this session's own revision and withdrawal never come back to it, and another session's revision arrives as a note", async () => {
   const mod = tested({ files: { ...stored(question([planner, here])) } })
   const tick = ticking(mod)

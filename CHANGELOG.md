@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.21] - 2026-12-14
+
+### Fixed
+
+- A session starting, stopping, or being renamed no longer makes every other session and the browser inbox list every session. Each reads only the session that changed, so cmod serve stays idle when you open or close a session.
+
 ## [0.10.20] - 2026-12-14
 
 ### Fixed
