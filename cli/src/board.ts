@@ -72,7 +72,7 @@ function kindOf(labels: Readonly<Record<string, string>>): Kind {
 
 function contentOf(kind: Kind, fields: Readonly<Record<string, unknown>>): Content {
   const drawn = codeDrawingIn(fields)
-  if (drawn !== undefined) throw new Error(`A ${drawn} drawing is read from the code, which only the inbox tools in a session read. File this item with mcp__inbox__${toolOf[kind]}.`)
+  if (drawn !== undefined) throw new Error(`A ${drawn} drawing is read from the code, which only the inbox tools in a session read. File this item with the inbox's ${toolOf[kind]} tool.`)
   return { kind, ...fields } as unknown as Content
 }
 
@@ -123,7 +123,7 @@ export function boardOf({ store, items, person, senders, repositoryIn }: Shelf):
       if (refused !== undefined) throw new Error(`The ${kind} does not match the ${toolOf[kind]} tool's schema:\n${refused}`)
       const { project, delivers, ...rest } = fields
       if (typeof project !== 'string') throw new Error(`A post names the item's repository in project, as an absolute path.`)
-      if (delivers !== undefined) throw new Error('A report that delivers items is filed with mcp__inbox__report, which checks each one.')
+      if (delivers !== undefined) throw new Error("A report that delivers items is filed with the inbox's report tool, which checks each one.")
       const content = contentOf(kind, rest)
       const now = new Date().toISOString()
       const by = { session: origin }

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { join } from 'node:path'
 import { BelowPrompt, Dashboard, Person, Prompt, Working, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod, type FakeSession } from '../node_modules/@cmodjs/core/testing.js'
 import { factsOf } from '../src/items/sessions.js'
@@ -206,11 +207,22 @@ test('the compaction note holds the goal and each open task, and a session with 
   expect(answer?.note?.split('\n')).toEqual(["Inbox: this session's goal and your open tasks.", 'Goal: You see progress in the Sidebar', 'Open tasks:', '- t2 planned: Color the bar'])
 })
 
-test("Claude Code's checklist tools are refused with a pointer to the inbox tools", async () => {
+test("Claude Code's checklist tools are refused with a pointer to the inbox tools, named as every Harness shows them", async () => {
   const mod = tested()
   await mod.start()
 
-  expect(await mod.raise.beforeToolCall({ name: 'TaskCreate', input: { subject: 'Draw the bar' } })).toEqual({ refuse: expect.stringContaining('mcp__inbox__plan adds tasks') })
+  const refused = await mod.raise.beforeToolCall({ name: 'TaskCreate', input: { subject: 'Draw the bar' } })
+
+  expect(refused).toEqual({ refuse: expect.stringContaining("the inbox's plan tool adds tasks") })
+  expect(JSON.stringify(refused)).not.toContain('mcp__')
+})
+
+test('the rule every session loads keeps progress out of replies and names the progress tool without a Harness prefix', async () => {
+  const rule = await Bun.file(join(import.meta.dir, '..', 'rules', 'inbox.md')).text()
+
+  expect(rule).toContain("Show your progress with the inbox's `progress` tool, never in a reply")
+  expect(rule).toContain("inbox progress <key> '<block JSON>'")
+  expect(rule).not.toContain('mcp__')
 })
 
 test('a rulebook refusal of a task title plans nothing, and a refusal of the evidence leaves the task active', async () => {

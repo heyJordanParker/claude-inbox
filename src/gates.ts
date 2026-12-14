@@ -9,7 +9,7 @@ import { isClosed, knownTasks, tasksIn, waitsOnOf } from './tasks.js'
 const checklistTools = /^(TaskCreate|TaskUpdate|TaskList|TaskGet|TodoWrite)$/
 
 export const checklistRefusal =
-  "Claude Code's checklist is off in this session, because the user reads your tasks in the inbox. Keep them there: mcp__inbox__plan adds tasks, mcp__inbox__start takes one, mcp__inbox__finish ends it with evidence, mcp__inbox__wait waits on the user's answer, mcp__inbox__drop drops it with the reason, and mcp__inbox__read with your session id lists them."
+  "Claude Code's checklist is off in this session, because the user reads your tasks in the inbox. Keep them there: the inbox's plan tool adds tasks, its start tool takes one, finish ends it with evidence, wait waits on the user's answer, drop drops it with the reason, and read with your session id lists them."
 
 function heldIn(mod: Mod<InboxState>): BoardMessage[] {
   return tasksIn(mod).filter((task) => stateOf(task) === 'active' && mod.state.session.claims[task.id] !== undefined)
@@ -26,7 +26,7 @@ function stopAnswer(mod: Mod<InboxState>, turn: string): { readonly refuse: stri
     refuse: [
       'You cannot stop yet. These tasks are still active:',
       ...held.map((task) => `- ${task.id}: ${task.text}`),
-      'End each with mcp__inbox__finish and its evidence, mcp__inbox__wait on the inbox item you asked the user, or mcp__inbox__drop with the reason.',
+      "End each with the inbox's finish tool and its evidence, its wait tool on the inbox item you asked the user, or its drop tool with the reason.",
       'If you stop again with these left open, that stop passes and they stay open in the inbox.',
     ].join('\n'),
   }

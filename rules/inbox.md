@@ -11,3 +11,5 @@ A report names in `delivers` the proposal, choice, or question whose work it shi
 The same inbox answer can arrive twice after a reload. Act on each answer number once.
 
 Keep your tasks in the inbox: `plan` them, `start` each before you work on it, and when you stop to ask the user, `wait` on the item you filed.
+
+Show your progress with the inbox's `progress` tool, never in a reply: a test count, release steps, a metric, or a finding the user should keep seeing. Give each block a key, and set only the blocks that change. A long command sets its own block with `inbox progress <key> '<block JSON>'`.
