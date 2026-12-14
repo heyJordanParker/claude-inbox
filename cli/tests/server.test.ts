@@ -436,7 +436,7 @@ test('a Change that carries the session makes no read and writes sessions.json o
   expect([first.sessions['planner']?.title, changed.sessions['planner']?.title, asked.sessions, writes.texts.length]).toEqual(['schema planning', 'billing planning', [], 2])
 })
 
-test('sessions.json is written only after the first list, with a lease renewed every 10 seconds, and a stop on a signal releases it', async () => {
+test('sessions.json is written only after the first list, with a lease renewed every 10 seconds, and a stop keeps it, so a restart never leaves sessions without one', async () => {
   const list = deferred()
   const writes = sessionsWrites(disk)
   jest.useFakeTimers()
@@ -449,10 +449,10 @@ test('sessions.json is written only after the first list, with a lease renewed e
   jest.advanceTimersByTime(10_000)
   const renewed = JSON.parse(await writes.at(2)) as SessionsFile
   jest.useRealTimers()
+  const beforeTheStop = writes.texts.length
   await serving.stop()
-  const released = JSON.parse(writes.texts.at(-1) ?? '{}') as SessionsFile
 
-  expect([beforeTheList, typeof first.lease.holder, first.lease.durationMs, Date.parse(renewed.lease.renewedAt) - Date.parse(first.lease.renewedAt), released.lease.holder]).toEqual([0, 'string', 40_000, 10_000, null])
+  expect([beforeTheList, typeof first.lease.holder, first.lease.durationMs, Date.parse(renewed.lease.renewedAt) - Date.parse(first.lease.renewedAt), writes.texts.length - beforeTheStop]).toEqual([0, 'string', 40_000, 10_000, 0])
 })
 
 test('a lost cmod serve connection lists the sessions once', async () => {

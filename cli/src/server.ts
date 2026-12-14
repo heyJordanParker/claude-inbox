@@ -515,10 +515,6 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       sessionsWatch?.close()
       tasksWatch?.close()
       clearInterval(renewing)
-      if (hasListed) {
-        await writing
-        await store.disk.write(sessionsPath(store.folder), sessionsFileText({ holder: null, renewedAt: new Date().toISOString(), durationMs: leaseMs }, facts)).catch((error: unknown) => console.error(`inbox serve could not release its lease in sessions.json, so sessions trust it until the lease runs out: ${reasonOf(error)}`))
-      }
       for (const stream of streams) stream.close()
       streams.clear()
       await server.stop(true)

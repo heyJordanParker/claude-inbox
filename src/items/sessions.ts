@@ -10,7 +10,7 @@ export type SessionFacts = Sender & { readonly goal?: string; readonly tasks?: T
 
 export type SessionsFacts = Readonly<Record<string, SessionFacts>>
 
-export type Lease = { readonly holder: string | null; readonly renewedAt: string; readonly durationMs: number }
+export type Lease = { readonly holder: string; readonly renewedAt: string; readonly durationMs: number }
 
 export type SessionsFile = { readonly lease: Lease; readonly sessions: SessionsFacts }
 
@@ -56,7 +56,7 @@ export function sessionsFileText(lease: Lease, sessions: SessionsFacts): string 
 }
 
 export function leaseEndOf(file: SessionsFile | undefined): number | undefined {
-  if (file === undefined || file.lease.holder === null) return undefined
+  if (file === undefined) return undefined
   const renewed = Date.parse(file.lease.renewedAt)
   return Number.isNaN(renewed) ? undefined : renewed + file.lease.durationMs
 }

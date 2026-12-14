@@ -77,7 +77,7 @@ What `sessions.json` holds:
 ```diff
 + sessions.json
 + ├── lease                        <- written only after the program's first full list
-+ │   ├── holder string            <- the program's pid and start time, or null once released
++ │   ├── holder string            <- the program's pid and start time
 + │   ├── renewedAt string         <- renewed every 10 seconds
 + │   └── durationMs 40000         <- the file counts as synced until renewedAt + durationMs
 + └── sessions
@@ -134,13 +134,13 @@ The cache counts as synced only while its writer is alive. Precedent: the Kubern
 The program:
 - Writes `sessions.json` only after its first full list succeeds, with its `lease`. It never writes a partial cache.
 - Renews the lease every 10 seconds with `clock.every`, by writing the file again with a new `renewedAt`.
-- Releases the lease when it stops on a signal, as launchd and cmod stop it for a restart or an update: it writes `holder: null` before it exits. This is client-go leader election's `ReleaseOnCancel`.
-- At its start it writes nothing until its own first list. The file it finds is released or past its lease, so the mods read it as unsynced until then.
+- Keeps the lease when it stops, as client-go leader election does by default (`ReleaseOnCancel` false). [JZ] Releasing it blanked the Sessions widget for 5.22 s and 7.64 s across two real restarts (`evidence/live.txt`), because cmod takes 3.6 to 5.3 s to start the new program and its first list takes 1.7 to 2.3 s. Kept, the lease outlives a restart, and after a permanent stop the last list counts as synced for up to 40 s.
+- At its start it writes nothing until its own first list. The file it finds is still inside its lease after a restart, so the mods keep the last list until the new one lands.
 
 A mod:
-- Counts the file as synced only while `holder` is set and the time is before `renewedAt + durationMs`. It checks this each time it works out an item's status, from the clock, with no file read.
+- Counts the file as synced only while the time is before `renewedAt + durationMs`. It checks this each time it works out an item's status, from the clock, with no file read.
 - While the file is synced, it reads `isRunning` from it.
-- While the file is missing, released, or past its lease, it treats every session the file marks `isRunning: false` as unknown, and `isRunning` reads an unknown session as running (`senders[session]?.isRunning !== false`, `src/items/item.ts`, line 231).
+- While the file is missing or past its lease, it treats every session the file marks `isRunning: false` as unknown, and `isRunning` reads an unknown session as running (`senders[session]?.isRunning !== false`, `src/items/item.ts`, line 231).
   - No item moves to the Archive.
   - No answer warns "unheard".
   - The Sessions widget draws nothing.
@@ -214,7 +214,7 @@ The program:
 - **"9 data-less Changes of a shown session during one read make at most 2 reads" [JO].** A fake `sender` holds its first read open while 9 Changes arrive, then answers. Two reads in total, with no timer.
 - **"data-less Changes of a session no item names and with no goal make no read."**
 - **"a Change that carries the session makes no read and writes sessions.json once."**
-- **"sessions.json is written only after the first list, with a lease renewed every 10 seconds, and a stop on a signal releases it."**
+- **"sessions.json is written only after the first list, with a lease renewed every 10 seconds, and a stop keeps it, so a restart never leaves sessions without one."**
 - **"a lost cmod serve connection lists the sessions once."**
 - **"a task event for a goal session updates its counts in sessions.json."**
 
