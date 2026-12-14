@@ -142,8 +142,6 @@ async function bodyOf(request: Request): Promise<Readonly<Record<string, unknown
   return body as Readonly<Record<string, unknown>>
 }
 
-// The tracker's page cannot hold cmod serve's token, so the program forwards its cmod calls unchanged, as
-// kubectl proxy forwards the Kubernetes API. It answers only the person's cmod/Board calls and the session list.
 async function forwarded(cmodCall: CmodCall | undefined, body: Readonly<Record<string, unknown>>): Promise<Readonly<Record<string, unknown>>> {
   const { id = null, method, params = [] } = body
   const answer = (outcome: Readonly<Record<string, unknown>>) => ({ jsonrpc: '2.0', id, ...outcome })

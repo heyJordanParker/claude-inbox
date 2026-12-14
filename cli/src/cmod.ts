@@ -11,11 +11,11 @@ import type { CmodCall, Provide, SessionChange, Sessions, SessionTasks } from '.
 
 export const cmodStore = `${process.env['XDG_DATA_HOME'] || `${homedir()}/.local/share`}/cmod`
 
-const cmod = `${cmodStore}/programs/cmod`
+export const cmodProgram = `${cmodStore}/programs/cmod`
 
 export async function sessionSenders(): Promise<SessionsFacts> {
-  const { exitCode, stdout } = await run([cmod, 'sessions', 'list', '--every-project', '--json'])
-  if (exitCode !== 0) throw new Error(`${cmod} sessions list --every-project --json exited with ${exitCode}, so the inbox cannot name the sessions.`)
+  const { exitCode, stdout } = await run([cmodProgram, 'sessions', 'list', '--every-project', '--json'])
+  if (exitCode !== 0) throw new Error(`${cmodProgram} sessions list --every-project --json exited with ${exitCode}, so the inbox cannot name the sessions.`)
   return factsOf(JSON.parse(stdout) as Parameters<typeof factsOf>[0])
 }
 

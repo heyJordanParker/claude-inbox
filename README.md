@@ -158,15 +158,16 @@ Three widgets show the gist without a view, and you place each in Settings, unde
 
 ## Progress stays out of the chat
 
-An agent keeps its session's progress in the inbox instead of repeating it in its replies, and the Tasks view shows it. It sets every block at once with the `progress` tool: a bar, a checklist, a note, a table, and the `steps` and `tasks` presets. Each call replaces the blocks before it, so only the current state is kept. The call and its result draw no row in the chat, and ctrl+o still shows them.
+An agent keeps its session's progress in the inbox instead of repeating it in its replies, and the Tasks view shows it. It sets blocks with the `progress` tool: a bar, a checklist, a note, a table, and the `steps` and `tasks` presets. Each block has a key, and a call replaces only the blocks with the keys it gives and the keys it removes, so a test run's block never wipes the agent's others. The call and its result draw no row in the chat, and ctrl+o still shows them.
 
-A long command, such as a test run, updates the progress while it runs, with no tool call:
+A long command, such as a test run, updates its own block while it runs, with no tool call, and takes it away when it is done:
 
 ```bash
-inbox progress '[{ "kind": "bar", "label": "Tests", "done": 121, "total": 164 }]'
+inbox progress tests '{ "kind": "bar", "label": "Tests", "done": 121, "total": 164 }'
+inbox progress tests --remove
 ```
 
-It sets the progress of the session in `CLAUDE_CODE_SESSION_ID`, which Claude Code sets in every Bash command, or of the one `--session` names, and takes the blocks on stdin too. Each session's progress is `progress/<session>.json` in the data folder. That session's Tasks view rereads it as soon as it changes.
+It sets the progress of the session `cmod sessions current` names, or of the one `--session` names, and takes a list of blocks as one argument or on stdin too. Each session's progress is `progress/<session>.json` in the data folder. That session's Tasks view rereads it as soon as it changes.
 
 ## What agents call
 
@@ -186,7 +187,7 @@ It sets the progress of the session in `CLAUDE_CODE_SESSION_ID`, which Claude Co
 | `finish` | Marks an active task done, with the evidence that shows it works |
 | `wait` | Makes a task wait on your answer to an open inbox item, or after another task in the same list |
 | `drop` | Drops a planned or active task with the reason, unless its template marks it required |
-| `progress` | Replaces this session's progress, with no row in the chat |
+| `progress` | Sets this session's progress blocks by their keys, with no row in the chat |
 
 Claude sees each as `mcp__inbox__<tool>`. A project adds its own checks as ordinary `PreToolUse` hooks with the matcher `mcp__inbox__.*`. A hook that exits with code 2 refuses the call, and its stderr reaches the agent.
 

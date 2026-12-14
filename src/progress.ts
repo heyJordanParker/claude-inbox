@@ -9,15 +9,18 @@ export function validateSession(session: string): string {
   return session
 }
 
-export type Block =
+export type Block = { readonly key?: string } & (
   | { readonly kind: 'bar'; readonly label: string; readonly done: number; readonly total: number }
   | { readonly kind: 'checklist'; readonly label: string; readonly items: readonly { readonly text: string; readonly done: boolean }[] }
   | { readonly kind: 'note'; readonly text: string }
   | { readonly kind: 'table'; readonly label?: string; readonly columns: readonly string[]; readonly rows: readonly (readonly string[])[] }
   | { readonly preset: 'steps'; readonly label?: string; readonly steps: readonly string[]; readonly current: number }
   | { readonly preset: 'tasks'; readonly label?: string; readonly tasks: readonly { readonly text: string; readonly state: 'planned' | 'active' | 'done' }[] }
+)
 
-export type Progress = { readonly session: string; readonly blocks: readonly Block[]; readonly at: string }
+export type Keyed = Block & { readonly key: string }
+
+export type Progress = { readonly session: string; readonly blocks: readonly Keyed[]; readonly at: string }
 
 export type Rename = (from: string, to: string) => Promise<void>
 
@@ -25,12 +28,15 @@ const line = (description: string) => ({ type: 'string', pattern: '\\S', descrip
 
 const label = line('What the block measures, in a few words, such as "Tests" or "Live check".')
 
+const key = line('The name this block is set by. A later block with the same key replaces it, and a block with another key leaves it. Without one, the key is the label, else the kind and its place among blocks of that kind, such as note-2.')
+
 const block = {
   oneOf: [
     {
       type: 'object',
       description: 'A bar that fills done of total, drawn as "Tests ███░░ 121 of 164".',
       properties: {
+        key,
         kind: { const: 'bar' },
         label,
         done: { type: 'number', minimum: 0, description: 'How many are done, at most total.' },
@@ -43,6 +49,7 @@ const block = {
       type: 'object',
       description: 'A checklist: one ☑ or ☐ row per check.',
       properties: {
+        key,
         kind: { const: 'checklist' },
         label,
         items: {
@@ -57,7 +64,7 @@ const block = {
     {
       type: 'object',
       description: 'A note: one finding or status the user should see, such as "Bun\'s stream stalls on writes over 2 MB."',
-      properties: { kind: { const: 'note' }, text: line('The note, in one or two plain sentences.') },
+      properties: { key, kind: { const: 'note' }, text: line('The note, in one or two plain sentences.') },
       required: ['kind', 'text'],
       additionalProperties: false,
     },
@@ -65,6 +72,7 @@ const block = {
       type: 'object',
       description: 'A table: a header row of columns, then each row with one cell per column. The view cuts a cell that does not fit.',
       properties: {
+        key,
         kind: { const: 'table' },
         label,
         columns: { type: 'array', minItems: 1, items: line('A column name.') },
@@ -77,6 +85,7 @@ const block = {
       type: 'object',
       description: 'The steps preset: steps in order, those before current ☑, current in bold, those after it dim.',
       properties: {
+        key,
         preset: { const: 'steps' },
         label,
         steps: { type: 'array', minItems: 1, items: line('One step, such as "Build".') },
@@ -89,6 +98,7 @@ const block = {
       type: 'object',
       description: 'The tasks preset: each task ☑ when done, in bold while active, dim while planned.',
       properties: {
+        key,
         preset: { const: 'tasks' },
         label,
         tasks: {
@@ -105,7 +115,10 @@ const block = {
 
 export const progressInput = {
   type: 'object',
-  properties: { blocks: { type: 'array', items: block, description: "Every block of this session's progress, in the order the user reads them. They replace the blocks set before, and an empty list clears them." } },
+  properties: {
+    blocks: { type: 'array', items: block, description: "The blocks to set. Each replaces the block with its key and leaves every other block, and a new key adds its block after the others. An empty list with nothing to remove clears every block." },
+    remove: { type: 'array', items: line('The key of a block to take away.'), description: 'The keys of the blocks to take away.' },
+  },
   required: ['blocks'],
   additionalProperties: false,
 } as const
@@ -120,7 +133,7 @@ function problemOf(block: Block): string | undefined {
   return uneven === -1 ? undefined : `a table whose row ${uneven + 1} holds ${block.rows[uneven]?.length} cells, not one for each of its ${block.columns.length} columns`
 }
 
-function validateBlocks(blocks: unknown): readonly Block[] {
+function validateBlocks(blocks: unknown): readonly Keyed[] {
   const { valid, errors } = validator.validate({ blocks })
   if (!valid) throw new Invalid(`The blocks are not valid:\n${errors.map((error) => `- ${error.instanceLocation}: ${error.error}`).join('\n')}`)
   const checked = blocks as readonly Block[]
@@ -128,7 +141,34 @@ function validateBlocks(blocks: unknown): readonly Block[] {
     const problem = problemOf(each)
     if (problem !== undefined) throw new Invalid(`Block ${index + 1} is ${problem}.`)
   }
-  return checked
+  const keyed = keysOf(checked)
+  const twice = keyed.find((each, index) => keyed.findIndex((other) => other.key === each.key) !== index)
+  if (twice !== undefined) throw new Invalid(`Two blocks have the key ${JSON.stringify(twice.key)}, so give each its own key.`)
+  return keyed
+}
+
+function keysOf(blocks: readonly Block[]): readonly Keyed[] {
+  const counts = new Map<string, number>()
+  return blocks.map((each) => {
+    if (each.key !== undefined) return { ...each, key: each.key }
+    if ('label' in each && each.label !== undefined) return { ...each, key: each.label }
+    const kind = 'preset' in each ? each.preset : each.kind
+    const count = (counts.get(kind) ?? 0) + 1
+    counts.set(kind, count)
+    return { ...each, key: `${kind}-${count}` }
+  })
+}
+
+function keysToRemove(remove: unknown): readonly string[] {
+  if (remove === undefined) return []
+  if (!Array.isArray(remove) || remove.some((each) => typeof each !== 'string')) throw new Invalid('remove lists the keys of the blocks to take away.')
+  return remove
+}
+
+function merged(known: readonly Keyed[], given: readonly Keyed[], remove: readonly string[]): readonly Keyed[] {
+  if (given.length === 0 && remove.length === 0) return []
+  const kept = known.filter((each) => !remove.includes(each.key)).map((each) => given.find((other) => other.key === each.key) ?? each)
+  return [...kept, ...given.filter((each) => !kept.some((other) => other.key === each.key))]
 }
 
 const progressFolder = (store: Store): string => `${store.folder}/progress`
@@ -153,8 +193,11 @@ export async function readProgress(store: Store, known: Stamps) {
   return { progress: read.map(([, progress]) => progress), unreadable, stamps }
 }
 
-export async function setProgress(store: Store, rename: Rename, session: string, blocks: unknown): Promise<Progress> {
-  const progress: Progress = { session: validateSession(session), blocks: validateBlocks(blocks), at: new Date().toISOString() }
+export async function setProgress(store: Store, rename: Rename, session: string, blocks: unknown, remove?: unknown): Promise<Progress> {
+  const given = validateBlocks(blocks)
+  const removed = keysToRemove(remove)
+  const known = (await storedProgress(store, validateSession(session)))?.blocks ?? []
+  const progress: Progress = { session, blocks: merged(known, given, removed), at: new Date().toISOString() }
   const path = progressPath(store, session)
   const partial = `${path}.${Math.random().toString(36).slice(2)}.tmp`
   await store.disk.write(partial, `${JSON.stringify(progress)}\n`)

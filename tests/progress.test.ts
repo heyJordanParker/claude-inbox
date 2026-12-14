@@ -53,17 +53,31 @@ function tested(files: Readonly<Record<string, string>> = {}) {
 
 const stored = async (mod: ReturnType<typeof tested>['mod'], session: string) => JSON.parse((await mod.fakes.fs.read?.(`${dataFolder}/progress/${session}.json`)) ?? 'null') as unknown
 
-test('the progress tool stores exactly the blocks it gets, and the next call replaces them', async () => {
+test('the progress tool sets each block by its key, keeps the blocks it is not given in the order they were first set, and removes only the keys it names', async () => {
+  const { mod } = tested()
+  const release = { key: 'release', ...steps }
+  const blocked = { key: 'blocked', ...note }
+  const tests = { key: 'tests', ...bar }
+
+  expect(await mod.callTool('progress', { blocks: [release, blocked] })).toEqual({ result: "Set this session's progress." })
+  await mod.callTool('progress', { blocks: [tests] })
+  await mod.callTool('progress', { blocks: [{ ...release, current: 2 }] })
+  expect(mod.state.memory.progress?.blocks).toEqual([{ ...release, current: 2 }, blocked, tests])
+
+  await mod.callTool('progress', { blocks: [], remove: ['blocked'] })
+  expect(mod.state.memory.progress?.blocks).toEqual([{ ...release, current: 2 }, tests])
+  expect(await stored(mod, 'test-session')).toMatchObject({ session: 'test-session', blocks: [{ ...release, current: 2 }, tests] })
+  expect(await mod.fakes.fs.exists?.(`${dataFolder}/changed`)).toBe(false)
+})
+
+test('a block with no key is keyed by its label, else by its kind and its place among blocks of that kind, and an empty call clears every block', async () => {
   const { mod } = tested()
 
-  expect(await mod.callTool('progress', { blocks: [bar, checklist, note, table, steps] })).toEqual({ result: "Set this session's progress." })
-  expect(mod.state.memory.progress?.blocks).toEqual([bar, checklist, note, table, steps])
-  expect(await stored(mod, 'test-session')).toMatchObject({ session: 'test-session', blocks: [bar, checklist, note, table, steps] })
+  await mod.callTool('progress', { blocks: [bar, note, note, steps] })
+  expect(mod.state.memory.progress?.blocks.map((block) => block.key)).toEqual(['Tests', 'note-1', 'note-2', 'steps-1'])
 
-  await mod.callTool('progress', { blocks: [note] })
-  expect(mod.state.memory.progress?.blocks).toEqual([note])
-  expect(await stored(mod, 'test-session')).toMatchObject({ blocks: [note] })
-  expect(await mod.fakes.fs.exists?.(`${dataFolder}/changed`)).toBe(false)
+  await mod.callTool('progress', { blocks: [] })
+  expect(mod.state.memory.progress?.blocks).toEqual([])
 })
 
 test('a bar whose done is above its total is refused with the reason, and nothing is stored', async () => {
@@ -113,7 +127,7 @@ test('a progress folder the mod cannot list leaves every inbox tool working', as
   }
 
   expect(await mod.callTool('progress', { blocks: [note] })).toEqual({ result: "Set this session's progress." })
-  expect(mod.state.memory.progress?.blocks).toEqual([note])
+  expect(mod.state.memory.progress?.blocks).toEqual([{ key: 'note-1', ...note }])
 })
 
 const missingFileTicks = 4
@@ -136,6 +150,24 @@ test("inbox progress writes only the session's progress file, and that session's
     await mod.fakes.fs.write?.(`${dataFolder}/progress/test-session.json`, written)
     await fileTicked(missingFileTicks)
     expect(mod.state.memory.progress).toEqual(JSON.parse(written))
+  } finally {
+    rmSync(data, { recursive: true, force: true })
+  }
+})
+
+test("a command's update to the tests block keeps the agent's other blocks, and its --remove takes away only that block", () => {
+  const data = mkdtempSync(join(tmpdir(), 'inbox-progress-test-'))
+  const release = { key: 'release', ...steps }
+  const blocked = { key: 'blocked', ...note }
+  try {
+    expect(inboxProgress(data, '--session', 's1', JSON.stringify([release, blocked])).exitCode).toBe(0)
+    const updated = inboxProgress(data, '--session', 's1', 'tests', JSON.stringify(bar))
+    expect([updated.exitCode, updated.stderr.toString()]).toEqual([0, ''])
+    expect(JSON.parse(readFileSync(join(data, 'progress', 's1.json'), 'utf8')).blocks).toEqual([release, blocked, { key: 'tests', ...bar }])
+
+    const removed = inboxProgress(data, '--session', 's1', 'blocked', '--remove')
+    expect([removed.exitCode, removed.stderr.toString()]).toEqual([0, ''])
+    expect(JSON.parse(readFileSync(join(data, 'progress', 's1.json'), 'utf8')).blocks).toEqual([release, { key: 'tests', ...bar }])
   } finally {
     rmSync(data, { recursive: true, force: true })
   }
