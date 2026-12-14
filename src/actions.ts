@@ -116,8 +116,14 @@ export function learnSessions(mod: Mod<InboxState>): Promise<void> {
   return learned
 }
 
-export function learnSession(mod: Mod<InboxState>, id: SessionId, part: string): Promise<void> {
-  const read = part === 'deleted' ? Promise.resolve(undefined) : sessions.get(id)
+type Changed = Parameters<typeof sendersOf>[0][number] & { readonly metadata: Readonly<Record<string, JsonValue>> }
+
+export type SessionsChange = { readonly session: string; readonly part: string; readonly data?: Changed | undefined }
+
+export function learnSession(mod: Mod<InboxState>, { session, part, data }: SessionsChange): Promise<void> {
+  const id = SessionId.parse(session)
+  if (part !== 'running' && mod.state.memory.senders[id] === undefined) return Promise.resolve()
+  const read: Promise<Changed | undefined> = part === 'deleted' ? Promise.resolve(undefined) : data === undefined ? sessions.get(id) : Promise.resolve(data)
   return read
     .then(async (found) => {
       const { senders, goalTexts } = mod.state.memory
@@ -128,7 +134,8 @@ export function learnSession(mod: Mod<InboxState>, id: SessionId, part: string):
       count(mod)
       const goal = found?.isRunning === true ? goalOf(found.metadata) : undefined
       const goals = goal === undefined ? Object.fromEntries(Object.entries(goalTexts).filter(([each]) => each !== id)) : { ...goalTexts, [id]: goal }
-      if (JSON.stringify(goals) !== JSON.stringify(goalTexts)) mod.state.memory.goalTexts = goals
+      if (JSON.stringify(goals) === JSON.stringify(goalTexts)) return
+      mod.state.memory.goalTexts = goals
       if (goal !== undefined && goal !== '' && id !== sessions.current.id) await knownTasks(mod, id)
     })
     .catch((error: unknown) => mod.log(`could not read session ${id}, so its items keep the title and goal read before: ${messageOf(error)}`))

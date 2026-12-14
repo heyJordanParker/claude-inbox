@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.22] - 2026-12-14
+
+### Fixed
+
+- A session's new name shows in the inbox as soon as cmod indexes it, and a session starting, stopping, or being renamed costs the other sessions no reads, because cmod's change now carries the session.
+
 ## [0.10.21] - 2026-12-14
 
 ### Fixed
