@@ -1,5 +1,7 @@
 # The inbox on cmod's computer views
 
+On hold since 15:25Z on 2026-12-14, and nothing of it is built. Jordan decided that anyhost's sidebar is where mods draw, so the target here, cmod's browser app and the Claude Code Sidebar through cmod's computer views, is no longer the plan. The next brief comes from jarvis. This revision stays as input: the Capability map of the React app, the phone push research, and the hotkey and Markdown checks.
+
 Revision 4. It answers jarvis's review of revision 3: one Precedent for the whole design [MC], every fact rerun on `@cmodjs/core@20.20.0` [MD], and the gate on deleting the React app [ME]. Revisions 2 and 3 answered HL to HQ, HT, and HX, and named every red test. Nothing is built.
 
 Facts come from three places:
