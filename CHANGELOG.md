@@ -4,6 +4,10 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 ## [Unreleased]
 
+### Added
+
+- An agent can put a live HTML page under an idea: a chart, a mockup, or a flow you click through. The browser inbox runs it in your light or dark colors, with no network, and opens its links in a new tab.
+
 ### Removed
 
 - An item no longer shows a file an agent stored on the Board. An idea that links one with `attachment:` is refused, and the browser inbox serves no Board file.

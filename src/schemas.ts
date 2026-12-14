@@ -1,3 +1,4 @@
+import { longestPage } from './items/pages.js'
 import { progressInput } from './progress.js'
 
 const change = { type: 'string', enum: ['add', 'remove', 'edit'] } as const
@@ -102,6 +103,20 @@ const drawing = {
       description: 'The change in use: the output a caller gets, a caller written against the new API, a command and what it prints, or Markdown as it reads.',
       properties: { kind: { const: 'example' }, language: line('A highlighter language, such as ts, json, sh, md, or text: one word that does not start with ~ or {.'), code: line('The example.') },
       required: ['kind', 'language', 'code'],
+      additionalProperties: false,
+    },
+    {
+      type: 'object',
+      description: 'A finished HTML page shown live under the idea: a chart, a mockup, a clickable flow. Self-contained, with inline <style> and <script>, images as data: URIs, and https: links only. Use the theme variables on :root, such as var(--background), var(--foreground), var(--primary), and var(--chart-1), never fixed colors. Let the content set its height. Never restate the page in the idea.',
+      properties: {
+        kind: { const: 'page' },
+        title: { type: 'string', pattern: '^[^\\n]*\\S[^\\n]*$', maxLength: 200, description: 'What the page shows, on one line of at most 200 characters. A Client that runs no HTML shows it.' },
+        html: { type: 'string', minLength: 1, maxLength: longestPage, description: 'The whole page. Give html or path.' },
+        path: line('The project-relative path of the .html file. Give html or path.'),
+        height: { type: 'integer', minimum: 80, maximum: 2000, description: 'The frame height in CSS pixels until the page reports its own.' },
+      },
+      required: ['kind', 'title', 'height'],
+      oneOf: [{ required: ['html'] }, { required: ['path'] }],
       additionalProperties: false,
     },
   ],

@@ -1,5 +1,5 @@
 import { drawingLabel } from './drawings.js'
-import { current, plural, revisionNumber, revisionOf, wording, type Content, type Idea, type Item, type Note, type Person, type Problem, type Shipped, type Solution } from './item.js'
+import { current, plural, revisionNumber, revisionOf, wording, type Content, type Drawing, type Idea, type Item, type Note, type Person, type Problem, type Shipped, type Solution } from './item.js'
 
 export type Node =
   | { readonly type: 'problem'; readonly path: string; readonly number: string; readonly problem: Problem }
@@ -376,18 +376,30 @@ function nodesUnder(nodes: readonly Node[]): Node[] {
 
 export type Part = { readonly kind: ReturnType<typeof kindOfNode> | 'idea'; readonly words: string }
 
+function ideaAt(content: Content, nodes: readonly Node[], path: string): Idea | undefined {
+  const [, parent = '', index = ''] = /^(.*)\.i(\d+)$/.exec(path) ?? []
+  const owner = nodes.find((node) => node.path === parent)
+  const ideas = owner !== undefined ? ideasOf(owner) : content.kind === 'options' && parent === 'problem' ? content.problem.ideas : []
+  return ideas[Number(index)]
+}
+
 export function partAt(content: Content, path: string): Part | undefined {
-  const idea = /^(.*)\.i(\d+)$/.exec(path)
   const nodes = nodesUnder(rootsOf(content))
-  if (idea !== null) {
-    const [, parent = '', index = ''] = idea
-    const owner = nodes.find((node) => node.path === parent)
-    const ideas = owner !== undefined ? ideasOf(owner) : content.kind === 'options' && parent === 'problem' ? content.problem.ideas : []
-    const found = ideas[Number(index)]
+  if (/\.i\d+$/.test(path)) {
+    const found = ideaAt(content, nodes, path)
     return found === undefined ? undefined : { kind: 'idea', words: found.idea }
   }
   const node = nodes.find((each) => each.path === path)
   return node === undefined ? undefined : { kind: kindOfNode(node), words: titleOf(node) }
+}
+
+export function drawingAt(content: Content, path: string): Drawing | undefined {
+  const owner = /^(.*)\.d$/.exec(path)?.[1]
+  if (owner === undefined) return undefined
+  const nodes = nodesUnder(rootsOf(content))
+  if (/\.i\d+$/.test(owner)) return ideaAt(content, nodes, owner)?.drawing
+  const node = nodes.find((each) => each.path === owner)
+  return node?.type === 'change' ? node.change.drawing : undefined
 }
 
 export function withRemoved<Shown>({ before, revised }: Reading, slot: (index: number) => string, parts: readonly Shown[], removedPart: (part: Part, path: string) => Shown): Shown[] {

@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import plugin from '../../../.claude-plugin/plugin.json'
 import { changeCounts, changeWords, diagramKindOf, diffOf, diffRowsOf, lineRange, statsOf, treeOf, type Mark, type TreeRow } from '../../../src/items/drawings.js'
-import { projectName, whereLine, type Change, type Drawing } from '../../../src/items/item.js'
+import { projectName, whereLine, type Change, type Drawing, type Page } from '../../../src/items/item.js'
 
 export type OpenFile = (path: string, diff: string | undefined) => void
 
@@ -112,6 +113,7 @@ export function DrawingSubject({ drawing, project, onFile }: { readonly drawing:
       </>
     )
   if (drawing.kind === 'diagram') return <span>{diagramKindOf(drawing)}</span>
+  if (drawing.kind === 'page') return <span>{drawing.title}</span>
   return <span className="faint">{drawing.language}</span>
 }
 
@@ -137,7 +139,44 @@ function Marked({ rows, label, onFile }: { readonly rows: readonly TreeRow[]; re
   )
 }
 
-export function DrawingView({ drawing, onFile }: { readonly drawing: Drawing; readonly onFile: OpenFile }): ReactNode {
+const appsVersion = '2026-01-26'
+
+const tallestPage = 20_000
+
+type PageMessage = { readonly jsonrpc?: string; readonly id?: string | number; readonly method?: string; readonly params?: { readonly height?: unknown; readonly url?: unknown } }
+
+function answerOf(message: PageMessage): object {
+  if (message.method === 'ui/initialize') return { result: { protocolVersion: appsVersion, hostCapabilities: { openLinks: {} }, hostInfo: { name: 'inbox', version: plugin.version }, hostContext: { displayMode: 'inline' } } }
+  if (message.method === 'ui/open-link') {
+    const url = typeof message.params?.url === 'string' ? URL.parse(message.params.url) : null
+    if (url?.protocol !== 'https:') return { error: { code: -32602, message: 'The inbox opens only https: links.' } }
+    window.open(url.href, '_blank', 'noopener')
+    return { result: {} }
+  }
+  return { error: { code: -32601, message: `The inbox runs a page with no server behind it, so it answers no ${String(message.method)}.` } }
+}
+
+function PageFrame({ page, src }: { readonly page: Page; readonly src: string }): ReactNode {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [height, setHeight] = useState(page.height)
+  useEffect(() => {
+    const heard = (event: MessageEvent) => {
+      const view = frame.current?.contentWindow
+      if (view === null || view === undefined || event.source !== view) return
+      const message = (typeof event.data === 'object' && event.data !== null ? event.data : {}) as PageMessage
+      if (message.jsonrpc !== '2.0' || typeof message.method !== 'string') return
+      if (message.method === 'ui/notifications/size-changed' && typeof message.params?.height === 'number') setHeight(Math.min(tallestPage, Math.max(1, Math.ceil(message.params.height))))
+      if (message.id === undefined) return
+      view.postMessage({ jsonrpc: '2.0', id: message.id, ...answerOf(message) }, '*')
+    }
+    window.addEventListener('message', heard)
+    return () => window.removeEventListener('message', heard)
+  }, [])
+  return <iframe ref={frame} className="item-page" src={src} sandbox="allow-scripts" referrerPolicy="no-referrer" title={page.title} style={{ height }} />
+}
+
+export function DrawingView({ drawing, onFile, page }: { readonly drawing: Drawing; readonly onFile: OpenFile; readonly page?: string }): ReactNode {
+  if (drawing.kind === 'page') return page === undefined ? <span className="faint">{drawing.title}</span> : <PageFrame page={drawing} src={page} />
   if (drawing.kind === 'files') return <Marked rows={treeOf(drawing)} label="files" onFile={onFile} />
   if (drawing.kind === 'api') return <Marked rows={treeOf(drawing)} label={`API of ${drawing.path}`} onFile={onFile} />
   if (drawing.kind === 'diff') return <DiffCode diff={diffOf(drawing)} path={drawing.path} />

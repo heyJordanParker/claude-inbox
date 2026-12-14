@@ -14,6 +14,7 @@ export type Shelf = {
   person(): ReadonlyMap<string, Person>
   senders(): Senders
   repositoryIn(project: string): Promise<string>
+  itemLink(id: string): string
 }
 
 type Async<Methods> = { [Name in keyof Methods]: Methods[Name] extends (...args: infer Given) => infer Answer ? (...args: Given) => Promise<Awaited<Answer>> : never }
@@ -81,7 +82,7 @@ function sessionOf(as: string | null, what: string): string {
   return as
 }
 
-export function boardOf({ store, items, person, senders, repositoryIn }: Shelf): Board {
+export function boardOf({ store, items, person, senders, repositoryIn, itemLink }: Shelf): Board {
   const personIn = (item: Item) => personOf(Object.fromEntries(person()), item)
   const repositories = async (listed: readonly Item[]) => Object.fromEntries(await Promise.all([...new Set(listed.map((item) => item.project))].map(async (project) => [project, await repositoryIn(project)] as const)))
   const held = async (id: string): Promise<Item> => {
@@ -91,7 +92,7 @@ export function boardOf({ store, items, person, senders, repositoryIn }: Shelf):
   }
   const threadIn = async (item: Item, fresh?: Person): Promise<BoardThread> => {
     const all = items()
-    return boardThreadOf(item, fresh ?? personIn(item), deliveriesOf(all), senders(), await repositories(all))
+    return boardThreadOf(item, fresh ?? personIn(item), deliveriesOf(all), senders(), await repositories(all), itemLink(item.id))
   }
   const newest = (thread: BoardThread): BoardMessage => thread.replies.at(-1) ?? thread.message
 
@@ -105,7 +106,7 @@ export function boardOf({ store, items, person, senders, repositoryIn }: Shelf):
       const deliveries = deliveriesOf(all)
       const label = query?.label as LabelFilter | undefined
       const listed = all
-        .map((item) => boardThreadOf(item, personIn(item), deliveries, senders(), known))
+        .map((item) => boardThreadOf(item, personIn(item), deliveries, senders(), known, itemLink(item.id)))
         .filter((thread) => matches(label, thread.message.labels))
         .sort((a, b) => newest(a).createdAt.localeCompare(newest(b).createdAt))
       const limit = query?.limit ?? 50

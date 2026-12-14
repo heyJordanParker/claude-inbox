@@ -12,6 +12,7 @@ import { setProgress } from '../../src/progress.js'
 import { setNote } from '../../src/items/answers.js'
 import type { Content, Item, Person, PersonFiles, Senders } from '../../src/items/item.js'
 import { format, parsePerson } from '../../src/items/markdown.js'
+import { pageDocument } from '../../src/items/pages.js'
 import { createItem, itemPath, personPath, repositoriesPath, storeIn, updateItem, type Changed, type Disk, type Store } from '../../src/items/store.js'
 import plugin from '../../.claude-plugin/plugin.json'
 import { buildApp, built } from '../build.ts'
@@ -871,6 +872,46 @@ test('the browser inbox offers no file picker and uploads nothing', () => {
   const page = readFileSync(join(built, 'script.txt'), 'utf8')
 
   expect([page.includes('type:"file"'), page.includes('.upload(')]).toEqual([false, false])
+})
+
+const pageHtml = '<!doctype html><html><head><title>Tracker</title></head><body><h1>Tracker</h1><a href="https://example.com/spec">The spec</a></body></html>'
+
+const withPage: Content = {
+  kind: 'proposal',
+  title: 'Board tasks in one keyboard-first tracker',
+  goal: 'You track every agent task in one place',
+  problems: [{ title: 'Agents track work in GitHub Issues', ideas: [{ idea: 'No list shows them beside the Board tasks.' }], solution: { title: 'A tracker over the Board tasks', ideas: [{ idea: 'Try it.', drawing: { kind: 'page', title: 'The tracker, clickable', height: 520, html: pageHtml } }] } }],
+}
+
+test('a page drawing is served under its own sandbox CSP with the inbox theme and size script, and its Board thread holds only the title link', async () => {
+  const { store, call, board, address } = await boardServed()
+  const item = await createItem(store, withPage.title, (id) => itemOf(withPage, '/work', id))
+
+  const served = await call(`/api/items/${item.id}/pages/1/p0.s.i0.d`)
+  const body = await served.text()
+  const thread = await board.thread(null, `inbox:${item.id}`)
+
+  expect([served.status, served.headers.get('content-type'), served.headers.get('x-content-type-options')]).toEqual([200, 'text/html;charset=utf-8', 'nosniff'])
+  expect(served.headers.get('content-security-policy')).toBe("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts")
+  expect(body).toContain('<h1>Tracker</h1>')
+  expect(body).toContain('--background:')
+  expect(body).toContain('ui/notifications/size-changed')
+  expect(body).toContain('ui/open-link')
+  expect(thread.message.text).toContain(`[The tracker, clickable](http://${address}/items/${item.id})`)
+  expect(thread.message.text).not.toContain('<h1>Tracker</h1>')
+})
+
+test("a page's theme is the browser inbox's own palette, in light and in dark", () => {
+  const css = readFileSync(join(import.meta.dir, '..', 'src', 'app', 'inspector', 'style.css'), 'utf8')
+  const [lightBlock = '', darkBlock = ''] = [/:root \{([^}]*)\}/.exec(css)?.[1], /@media \(prefers-color-scheme: dark\) \{\s*:root \{([^}]*)\}/.exec(css)?.[1]]
+  const valuesIn = (block: string) => Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*([^;]+);/g)].map(([, name = '', value = '']) => [name, value.trim()]))
+  const page = pageDocument('<html><head></head><body></body></html>')
+  const [pageLight = '', pageDark = ''] = [/:root \{ color-scheme: light dark; ([^}]*)\}/.exec(page)?.[1], /@media \(prefers-color-scheme: dark\) \{ :root \{ ([^}]*)\}/.exec(page)?.[1]]
+  const mapped = { background: 'bg', foreground: 'bright', muted: 'shade', 'muted-foreground': 'muted', border: 'hairline', ring: 'accent-transparent', primary: 'accent', 'primary-foreground': 'label', accent: 'shade-hover', destructive: 'red' }
+  const inboxOf = (block: string) => Object.fromEntries(Object.entries(mapped).map(([name, inbox]) => [name, valuesIn(block)[inbox]]))
+  const pageOf = (block: string) => Object.fromEntries(Object.keys(mapped).map((name) => [name, valuesIn(block)[name]]))
+
+  expect([pageOf(pageLight), pageOf(pageDark)]).toEqual([inboxOf(lightBlock), inboxOf(darkBlock)])
 })
 
 async function boardServed() {

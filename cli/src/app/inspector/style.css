@@ -755,6 +755,7 @@ button.file:hover { background: var(--shade-hover); color: var(--bright); }
 .item-link { margin: 0; }
 .item-link .text-link { white-space: normal; }
 .item-block { max-width: none; }
+iframe.item-page { display: block; width: 100%; border: 0; background: var(--bg); }
 .item-code { margin: 0; max-height: 480px; overflow: auto; white-space: pre; overflow-wrap: normal; }
 .item-line[data-kind='add'] { color: var(--bright); background: var(--shade); }
 .item-line[data-kind='remove'] { color: var(--red); }

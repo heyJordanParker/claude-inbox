@@ -7,7 +7,9 @@ import { isUnheard } from '../../src/items/heard.js'
 import { boardThreadOf, person, threadIdOf } from '../../src/items/board.js'
 import { deliveriesOf, isUnnamed, personOf, sessionsOf, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
 import { factsOf, leaseMs, renewLeaseMs, sessionsFileText, sessionsPath, type SessionFacts, type SessionsFacts } from '../../src/items/sessions.js'
+import { pageDocument } from '../../src/items/pages.js'
 import { countsOf, type TaskMessage } from '../../src/items/tasks.js'
+import { drawingAt } from '../../src/items/tree.js'
 import { itemOf, itemPath, readerOf, reasonOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
@@ -73,6 +75,10 @@ const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'u
 const isSurface = (value: unknown): value is Surface => value === 'sidebar' || value === 'browser'
 
 const threadReplyRoute = /^\/api\/threads\/([^/]+)\/replies$/
+
+const pageRoute = /^\/api\/items\/([a-z0-9-]+)\/pages\/(\d+)\/([a-z0-9.]+)$/
+
+const pageCsp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts"
 
 const itemRoute = /^\/api\/items\/([a-z0-9-]+)(?:\/(answer|notes|read|unread|snooze|remove|file))?$/
 
@@ -341,7 +347,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     const deliveries = deliveriesOf(all)
     const known = Object.fromEntries(await Promise.all([...new Set(all.map((item) => item.project))].map(async (project) => [project, await repositoryIn(project)] as const)))
     for (const item of ids.flatMap((id) => items.get(id) ?? [])) {
-      const thread = boardThreadOf(item, personOf(Object.fromEntries(person), item), deliveries, senders, known)
+      const thread = boardThreadOf(item, personOf(Object.fromEntries(person), item), deliveries, senders, known, itemLink(item.id))
       const message = thread.replies.at(-1) ?? thread.message
       provided.board.tell('Event', { cursor: '', type: 'message.posted', createdAt: message.createdAt, payload: { id: message.id, thread: threadIdOf(item.id) }, message, actor: { id: message.by.actor, ...message.author } })
     }
@@ -459,6 +465,13 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     }
     if (pathname === '/api/events' && request.method === 'GET') return events(request, url, server)
     if (pathname === '/api/outbox' && request.method === 'GET') return json(200, { pending: outbox.pending() })
+    const [, pageItem, pageRevision, pagePath] = pageRoute.exec(pathname) ?? []
+    if (pageItem !== undefined && pageRevision !== undefined && pagePath !== undefined && request.method === 'GET') {
+      const content = (await found(pageItem)).revisions[Number(pageRevision) - 1]?.content
+      const page = content === undefined ? undefined : drawingAt(content, pagePath)
+      if (page?.kind !== 'page') throw new Refusal(404, `Revision ${pageRevision} of ${pageItem} holds no page at ${pagePath}.`)
+      return new Response(pageDocument(page.html), { headers: { 'content-type': 'text/html;charset=utf-8', 'content-security-policy': pageCsp, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=31536000, immutable' } })
+    }
     if (pathname === '/api/rpc' && request.method === 'POST') return json(200, await forwarded(cmodCall, await bodyOf(request)))
     if (pathname === '/api/items' && request.method === 'GET') return compressed(request, [...items.values()])
     const [, thread] = threadReplyRoute.exec(pathname) ?? []
@@ -509,7 +522,8 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   const tasksWatch = tasks?.onTask((task) => heardTask(task))
   const renewing = setInterval(() => void writeSessions(true), renewLeaseMs)
   const outbox = await outboxOf({ path: `${store.folder}/outbox.json`, disk: store.disk, reply: (thread, given) => (provided === undefined ? Promise.reject(new Error('inbox serve is not connected to cmod serve, so it reaches no other computer.')) : provided.reply(thread, given)) })
-  const board = boardOf({ store, items: () => [...items.values()], person: () => person, senders: () => senders, repositoryIn })
+  const itemLink = (id: string) => `${tailnet === undefined ? `http://127.0.0.1:${server.port ?? port}` : `https://${tailnet.name}`}/items/${id}`
+  const board = boardOf({ store, items: () => [...items.values()], person: () => person, senders: () => senders, repositoryIn, itemLink })
   provide?.(board).then(
     (given) => {
       provided = given

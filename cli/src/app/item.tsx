@@ -227,7 +227,7 @@ function DrawingPart({ drawing, path, shared }: { readonly drawing: Drawing; rea
           {!isOpen && isDrawingUnchanged(shared, path) ? <span className="faint">{wording.unchanged}</span> : null}
           <span className="spacer" />
         </div>
-        {isOpen ? <DrawingView drawing={drawing} onFile={shared.onFile} /> : null}
+        {isOpen ? <DrawingView drawing={drawing} onFile={shared.onFile} page={`/api/items/${shared.item.id}/pages/${shared.item.revisions.length}/${path}`} /> : null}
       </div>
       <NoteButton shared={shared} path={path} />
       <NoteOn shared={shared} path={path} />
