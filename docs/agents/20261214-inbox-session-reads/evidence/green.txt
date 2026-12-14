@@ -1,0 +1,33 @@
+green run on 5950f1c plus the session-reads change, 2026-12-14T14:04:27Z
+== the 11 tests of red.txt ==
+$ bun test tests/mod.test.ts -t "a burst of 9 data-less|renamed in sessions.json|a missing sessions.json|marks stopped, starting again"
+bun test v1.4.4 (38afee6c8)
+
+ 4 pass
+ 98 filtered out
+ 0 fail
+ 6 expect() calls
+Ran 4 tests across 1 file. [425.00ms]
+$ bun test tests/tasks.test.ts -t "in sessions.json lists on the Sessions widget"
+bun test v1.4.4 (38afee6c8)
+
+ 1 pass
+ 20 filtered out
+ 0 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [256.00ms]
+$ bun test cli/tests/server.test.ts -t "9 data-less Changes of a shown|no item names and with no goal|carries the session makes no read and writes|written only after the first list|lost cmod serve connection|task event for a goal session"
+bun test v1.4.4 (38afee6c8)
+
+ 6 pass
+ 50 filtered out
+ 0 fail
+ 7 expect() calls
+Ran 6 tests across 1 file. [697.00ms]
+== full suite ==
+ 250 pass
+ 0 fail
+Ran 250 tests across 7 files. [23.84s]
+real 23.86
+user 4.32
+sys 1.24

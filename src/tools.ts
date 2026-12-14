@@ -1,15 +1,17 @@
 import { board, fs, messageOf, process, SessionId, sessions, type BoardClaim, type BoardMessage, type Job, type Mod, type Tool } from '../node_modules/@cmodjs/core/mod.js'
 import { tool } from '../node_modules/@cmodjs/core/jobs/tool.js'
-import { author, change, create, find, goalOf, learnSessions, setGoal, load, personIn, ran, rememberProgress, senderIn, storeOf, itemsIn } from './actions.js'
+import { author, change, create, find, learnSessions, setGoal, load, personIn, ran, rememberProgress, senderIn, storeOf, itemsIn } from './actions.js'
 import { completeContent, type DeclaredContent } from './completion.js'
 import { setProgress, type Rename } from './progress.js'
 import { parseTemplate, templatePaths, type TemplateTask } from './templates.js'
-import { byNewest, closingOf, current, deliveriesOf, isRunning, isUnnamed, isWithAgent, kinds, revisionNumber, revisionOf, statusOf, type Deliveries, type Item, type Kind } from './items/item.js'
+import { byNewest, closingOf, current, deliveriesOf, isRunning, isWithAgent, kinds, revisionNumber, revisionOf, statusOf, type Deliveries, type Item, type Kind } from './items/item.js'
 import { format } from './items/markdown.js'
 import { itemPath, savedServer, type Check } from './items/store.js'
 import { schemas } from './schemas.js'
 import type { InboxState } from './state.js'
-import { changed, countsOf, dropClaim, fieldsOf, holderOf, keepClaim, leaseSeconds, knownTasks, stateOf, taskChannel, taskIn, tasksIn, waitsOnOf } from './tasks.js'
+import { goalOf } from './items/sessions.js'
+import { countsOf, fieldsOf, stateOf } from './items/tasks.js'
+import { changed, dropClaim, holderOf, keepClaim, leaseSeconds, knownTasks, taskChannel, taskIn, tasksIn, waitsOnOf } from './tasks.js'
 
 type Input = Record<string, unknown>
 
@@ -177,8 +179,7 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
       return `This session no longer hears ${item.id}.`
     }),
     inboxTool('read', "Read one inbox item, with every answer the user gave and the revision each answers, or list every open item when you give no id. An answer is the user's call with that revision in front of them, not a rule for later items. With session, read that session's goal and its tasks, such as to take a planned task of another session with start.", schemas.read, async (input, mod) => {
-      await load(mod)
-      if (isUnnamed(itemsIn(mod), mod.state.memory.senders)) await learnSessions(mod)
+      await Promise.all([load(mod), learnSessions(mod)])
       const { id, session: shown } = input
       if (shown !== undefined) {
         if (id !== undefined) throw new Error('Give id to read an item, or session to read a session, never both.')

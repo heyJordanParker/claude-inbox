@@ -1,6 +1,7 @@
 import { board, messageOf, Note, Prompt, SessionId, sessions, type BoardClaim, type BoardMessage, type Mod, type Session } from '../node_modules/@cmodjs/core/mod.js'
 import { itemsIn } from './actions.js'
 import { isWithAgent, personOf, statusOf, type Item } from './items/item.js'
+import { fieldsOf, stateOf } from './items/tasks.js'
 import type { InboxState } from './state.js'
 
 export const taskChannel = 'tasks'
@@ -8,27 +9,6 @@ export const taskChannel = 'tasks'
 export const leaseSeconds = 3600
 
 export const renewMs = 20 * 60_000
-
-export type TaskState = 'planned' | 'waiting after' | 'active' | 'waiting on you' | 'done' | 'dropped'
-
-type Fields = {
-  readonly state: string
-  readonly needs: readonly string[]
-  readonly claim: { readonly actor: string; readonly until: string } | null
-  readonly blocked: { readonly reason: string } | null
-  readonly result: string | null
-  readonly reason: string | null
-}
-
-const states: Readonly<Record<string, TaskState>> = { ready: 'planned', waiting: 'waiting after', claimed: 'active', blocked: 'waiting on you', completed: 'done' }
-
-export function fieldsOf(task: BoardMessage): Fields {
-  return (task.task ?? { state: 'ready', needs: [], claim: null, blocked: null, result: null, reason: null }) as unknown as Fields
-}
-
-export function stateOf(task: BoardMessage): TaskState {
-  return states[fieldsOf(task).state] ?? 'dropped'
-}
 
 export function isClosed(task: BoardMessage): boolean {
   const state = stateOf(task)
@@ -56,13 +36,6 @@ export function taskIn(mod: Mod<InboxState>, id: string): BoardMessage | undefin
   return Object.values(mod.state.memory.tasks)
     .flat()
     .find((each) => each.id === id)
-}
-
-export type Counts = { readonly done: number; readonly tasks: number; readonly waitingOnYou: number }
-
-export function countsOf(tasks: readonly BoardMessage[]): Counts {
-  const kept = tasks.filter((task) => stateOf(task) !== 'dropped')
-  return { done: kept.filter((task) => stateOf(task) === 'done').length, tasks: kept.length, waitingOnYou: kept.filter((task) => stateOf(task) === 'waiting on you').length }
 }
 
 function remember(mod: Mod<InboxState>, session: string, tasks: readonly BoardMessage[]): void {

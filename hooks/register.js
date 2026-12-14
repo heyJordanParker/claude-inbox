@@ -7765,7 +7765,6 @@ var http = {
 var device = {
   read: () => bound().device.read()
 };
-var providers = (name) => bound().providers(name);
 function defineMod(definition) {
   if (definition.name.trim() === "")
     throw new Error("defineMod: the mod needs a name, such as the name in .claude-plugin/plugin.json.");
@@ -8331,7 +8330,7 @@ function plainText(node) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/vendor/json-schema/deep-compare-strict.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/deep-compare-strict.js
 function deepCompareStrict(a, b) {
   const typeofa = typeof a;
   if (typeofa !== typeof b) {
@@ -8371,7 +8370,7 @@ function deepCompareStrict(a, b) {
   }
   return a === b;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/vendor/json-schema/pointer.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/pointer.js
 function encodePointer(p) {
   return encodeURI(escapePointer(p));
 }
@@ -8379,7 +8378,7 @@ function escapePointer(p) {
   return p.replace(/~/g, "~0").replace(/\//g, "~1");
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/vendor/json-schema/dereference.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/dereference.js
 var schemaArrayKeyword = {
   prefixItems: true,
   items: true,
@@ -8499,7 +8498,7 @@ function dereference(schema, lookup = Object.create(null), baseURI = initialBase
   }
   return lookup;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/vendor/json-schema/format.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/format.js
 var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
 var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 var TIME = /^(\d\d):(\d\d):(\d\d)(\.\d+)?(z|[+-]\d\d(?::?\d\d)?)?$/i;
@@ -8591,14 +8590,14 @@ function regex(str) {
     return false;
   }
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/vendor/json-schema/types.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/types.js
 var OutputFormat;
 (function(OutputFormat) {
   OutputFormat[OutputFormat["Flag"] = 1] = "Flag";
   OutputFormat[OutputFormat["Basic"] = 2] = "Basic";
   OutputFormat[OutputFormat["Detailed"] = 4] = "Detailed";
 })(OutputFormat || (OutputFormat = {}));
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/vendor/json-schema/ucs2-length.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/ucs2-length.js
 function ucs2length(s) {
   let result = 0;
   let length = s.length;
@@ -8616,7 +8615,7 @@ function ucs2length(s) {
   }
   return result;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/vendor/json-schema/validate.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/validate.js
 function validate(instance, schema, draft = "2019-09", lookup = dereference(schema), shortCircuit = true, recursiveAnchor = null, instanceLocation = "#", schemaLocation = "#", evaluated = Object.create(null)) {
   if (schema === true) {
     return { valid: true, errors: [] };
@@ -9374,7 +9373,7 @@ Known schemas:
   }
   return { valid: errors.length === 0, errors };
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/vendor/json-schema/validator.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/validator.js
 class Validator {
   schema;
   draft;
@@ -15201,7 +15200,7 @@ function renderMermaidASCII(text, options = {}) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/items/drawings.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/drawings.ts
 var kinds = { files: "Files", api: "API", diff: "Diff", table: "Data", diagram: "Diagram", example: "Example" };
 var changeWords = { add: "added", edit: "edited", remove: "removed" };
 var diagramKinds = { graph: "flowchart", flowchart: "flowchart", sequenceDiagram: "sequence", stateDiagram: "state", "stateDiagram-v2": "state", classDiagram: "class", erDiagram: "entities", "xychart-beta": "chart" };
@@ -15359,28 +15358,16 @@ function drawnDiagram(mermaid) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/items/item.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/item.ts
 var longestTitle = 32;
 function titleOf(title, agent, project, session) {
   const line = title.split(`
 `)[0]?.trim() ?? "";
   return line === "" || line.length > longestTitle ? [agent ?? projectName(project), session.slice(0, 8)].filter((part) => part !== "").join(" ") : line;
 }
-function sendersOf(sessions) {
-  return Object.fromEntries(sessions.map((each) => [each.id, { title: titleOf(each.title, each.agentType, each.project, each.id), ...each.color === undefined ? {} : { color: each.color }, isRunning: each.isRunning }]));
-}
 function senderOf2(author, project, senders) {
   const known = senders[author.session];
   return known === undefined || known.title === "" ? { title: titleOf("", author.agent, project, author.session) } : known;
-}
-function sessionsOf(item) {
-  return [item.origin, ...item.subscribers, ...item.revisions, ...item.withdrawal === undefined ? [] : [item.withdrawal.by]].map((each) => each.session);
-}
-function isUnnamed(items, senders) {
-  return items.some((item) => sessionsOf(item).some((id) => senders[id] === undefined));
-}
-function sendersFor(items, listed) {
-  return Object.fromEntries(items.flatMap(sessionsOf).map((id) => [id, listed[id] ?? { title: "", isRunning: false }]));
 }
 var noteLimit = 15000;
 function personOf(person, item) {
@@ -15590,7 +15577,7 @@ function whereLine(project, isDiff) {
   return isDiff ? `what the work changed in ${projectName(project)}` : `in ${projectName(project)}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/items/markdown.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/markdown.ts
 var format3 = 7;
 function authorOf({ session, agent }) {
   return { session, ...agent === undefined ? {} : { agent } };
@@ -16120,7 +16107,7 @@ function parsePerson(id, text) {
   return { notes, answers, lastRead: field(fields, "lastRead", what, isCount) - 1, ...snoozedUntil === undefined ? {} : { snoozedUntil }, ...removedAt === undefined ? {} : { removedAt } };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/items/store.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/store.ts
 function storeIn(dataFolder, disk) {
   return { folder: dataFolder, items: `${dataFolder}/items`, revisions: `${dataFolder}/revisions`, person: `${dataFolder}/person`, changed: `${dataFolder}/changed`, deliveringSince: `${dataFolder}/delivering-since`, disk };
 }
@@ -16329,7 +16316,7 @@ function newId(title, taken) {
       return `${slug}-${index}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/progress.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/progress.ts
 class Invalid extends Error {
 }
 function validateSession(session) {
@@ -16471,7 +16458,7 @@ async function setProgress(store, rename, session, blocks) {
   return progress;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/items/heard.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/heard.ts
 function marksIn(heard, id, start) {
   const known = heard[id];
   if (known === undefined)
@@ -16537,7 +16524,7 @@ function unfollowedWarning(item) {
   return { message: `No running session follows "${current2(item).title}"`, description: "Your answer is kept with the item, and reaches its session when it resumes." };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/items/board.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/board.ts
 var channel = "inbox:items";
 var idPrefix = "inbox:";
 var followsKey = (session) => `follows.${session}`;
@@ -16622,10 +16609,58 @@ function viewHolding(offered, from, id, itemsIn) {
   return offered.find((each) => holds(each.id))?.id ?? from;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/tasks.ts
-var taskChannel = "tasks";
-var leaseSeconds = 3600;
-var renewMs = 20 * 60000;
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/sessions.ts
+function sessionsPath(folder) {
+  return `${folder}/sessions.json`;
+}
+function goalOf(metadata) {
+  const own = metadata?.["inbox"];
+  const goal = typeof own === "object" && own !== null && "goal" in own ? own.goal : undefined;
+  return typeof goal === "string" ? goal : "";
+}
+function parseSessionsFile(text) {
+  if (text === undefined)
+    return;
+  try {
+    const parsed = JSON.parse(text);
+    if (typeof parsed !== "object" || parsed === null || !("lease" in parsed) || !("sessions" in parsed))
+      return;
+    const { lease, sessions } = parsed;
+    if (typeof lease !== "object" || lease === null || typeof lease.renewedAt !== "string" || typeof lease.durationMs !== "number" || typeof sessions !== "object" || sessions === null)
+      return;
+    return { lease, sessions };
+  } catch {
+    return;
+  }
+}
+function leaseEndOf(file) {
+  if (file === undefined)
+    return;
+  const renewed = Date.parse(file.lease.renewedAt);
+  return Number.isNaN(renewed) ? undefined : renewed + file.lease.durationMs;
+}
+function isSynced(file, now) {
+  const end = leaseEndOf(file);
+  return end !== undefined && now < end;
+}
+function sendersIn(file, now) {
+  if (file === undefined)
+    return {};
+  const synced = isSynced(file, now);
+  return Object.fromEntries(Object.entries(file.sessions).map(([id, { title, color, isRunning }]) => [id, { title, ...color === undefined ? {} : { color }, ...isRunning === undefined || !synced && !isRunning ? {} : { isRunning } }]));
+}
+function goalTextsIn(file, now) {
+  if (file === undefined || !isSynced(file, now))
+    return {};
+  return Object.fromEntries(Object.entries(file.sessions).flatMap(([id, facts]) => facts.isRunning === true && facts.goal !== undefined && facts.goal !== "" ? [[id, facts.goal]] : []));
+}
+function taskCountsIn(file, now) {
+  if (file === undefined || !isSynced(file, now))
+    return {};
+  return Object.fromEntries(Object.entries(file.sessions).flatMap(([id, facts]) => facts.tasks === undefined ? [] : [[id, facts.tasks]]));
+}
+
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/tasks.ts
 var states = { ready: "planned", waiting: "waiting after", claimed: "active", blocked: "waiting on you", completed: "done" };
 function fieldsOf(task) {
   return task.task ?? { state: "ready", needs: [], claim: null, blocked: null, result: null, reason: null };
@@ -16633,6 +16668,15 @@ function fieldsOf(task) {
 function stateOf(task) {
   return states[fieldsOf(task).state] ?? "dropped";
 }
+function countsOf(tasks) {
+  const kept = tasks.filter((task) => stateOf(task) !== "dropped");
+  return { done: kept.filter((task) => stateOf(task) === "done").length, tasks: kept.length, waitingOnYou: kept.filter((task) => stateOf(task) === "waiting on you").length };
+}
+
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/tasks.ts
+var taskChannel = "tasks";
+var leaseSeconds = 3600;
+var renewMs = 20 * 60000;
 function isClosed(task) {
   const state = stateOf(task);
   return state === "done" || state === "dropped";
@@ -16652,10 +16696,6 @@ function tasksIn(mod, session = sessions.current.id) {
 }
 function taskIn(mod, id) {
   return Object.values(mod.state.memory.tasks).flat().find((each) => each.id === id);
-}
-function countsOf(tasks) {
-  const kept = tasks.filter((task) => stateOf(task) !== "dropped");
-  return { done: kept.filter((task) => stateOf(task) === "done").length, tasks: kept.length, waitingOnYou: kept.filter((task) => stateOf(task) === "waiting on you").length };
 }
 function remember2(mod, session, tasks) {
   mod.state.memory.tasks = { ...mod.state.memory.tasks, [session]: [...tasks].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) };
@@ -16741,7 +16781,7 @@ async function tellHolder(task, text) {
   await tell(text, holder === sessions.current.id ? sessions.current : await sessions.get(SessionId.parse(holder)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/actions.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/actions.ts
 function author() {
   const { id, agentType } = sessions.current;
   return { session: id, ...agentType === undefined ? {} : { agent: agentType } };
@@ -16803,63 +16843,34 @@ async function learnRepositories(mod) {
   mod.state.memory.repositories = { ...mod.state.memory.repositories, [project]: repository };
   count(mod);
 }
-function goalOf(metadata) {
-  const own = metadata["inbox"];
-  const goal = typeof own === "object" && own !== null && "goal" in own ? own.goal : undefined;
-  return typeof goal === "string" ? goal : "";
-}
 async function setGoal(mod, text) {
   await sessions.current.update({ metadata: { goal: text } });
-  mod.state.memory.goalTexts = { ...mod.state.memory.goalTexts, [sessions.current.id]: text };
 }
-function goalTextsOf(listed) {
-  return Object.fromEntries(listed.map((each) => [each.id, goalOf(each.metadata)]));
+var sessionsFiles = new WeakMap;
+async function learnSessions(mod) {
+  try {
+    applySessions(mod, parseSessionsFile(await readIfStored(fs, sessionsPath(mod.dataFolder))));
+  } catch (error) {
+    mod.log(`could not read sessions.json, so items keep the session titles and running states read before: ${messageOf(error)}`);
+  }
 }
-var learning = new WeakMap;
-function learnSessions(mod) {
-  const running = learning.get(mod);
-  if (running !== undefined)
-    return running;
-  const learned = sessions.list({ running: true, everyProject: true }).then(async (running) => {
-    const runningSenders = sendersOf(running);
-    const stopped = Object.fromEntries(Object.entries(mod.state.memory.senders).filter(([id]) => runningSenders[id] === undefined).map(([id, sender]) => [id, { ...sender, isRunning: false }]));
-    const known = { ...stopped, ...runningSenders };
-    const unknown = [...new Set(itemsIn(mod).flatMap(sessionsOf))].filter((id) => known[id] === undefined);
-    const found = await Promise.all(unknown.map((id) => Promise.resolve(id).then((each) => sessions.get(SessionId.parse(each))).then((each) => [each], () => [])));
-    const listed = { ...known, ...sendersOf(found.flat()) };
-    const senders = { ...listed, ...sendersFor(itemsIn(mod), listed) };
-    if (JSON.stringify(senders) !== JSON.stringify(mod.state.memory.senders))
-      mod.state.memory.senders = senders;
-    count(mod);
-    const goalTexts = goalTextsOf(running);
-    if (JSON.stringify(goalTexts) !== JSON.stringify(mod.state.memory.goalTexts))
-      mod.state.memory.goalTexts = goalTexts;
-    await Promise.all(running.filter((each) => each.id !== sessions.current.id && goalOf(each.metadata) !== "").map((each) => knownTasks(mod, each.id)));
-  }).catch((error) => mod.log(`could not list the sessions, so items keep the session titles and goals read before: ${messageOf(error)}`)).finally(() => learning.delete(mod));
-  learning.set(mod, learned);
-  return learned;
-}
-function learnSession(mod, { session, part, data }) {
-  const id = SessionId.parse(session);
-  if (part !== "running" && mod.state.memory.senders[id] === undefined)
-    return Promise.resolve();
-  const read = part === "deleted" ? Promise.resolve(undefined) : data === undefined ? sessions.get(id) : Promise.resolve(data);
-  return read.then(async (found) => {
-    const { senders, goalTexts } = mod.state.memory;
-    const known = senders[id];
-    const sender = found === undefined ? known === undefined ? undefined : { ...known, isRunning: false } : sendersOf([found])[id];
-    const fresh = sender === undefined ? senders : { ...senders, [id]: sender };
-    if (JSON.stringify(fresh) !== JSON.stringify(senders))
-      mod.state.memory.senders = fresh;
-    count(mod);
-    const goal = found?.isRunning === true ? goalOf(found.metadata) : undefined;
-    const goals = goal === undefined ? Object.fromEntries(Object.entries(goalTexts).filter(([each]) => each !== id)) : { ...goalTexts, [id]: goal };
-    if (JSON.stringify(goals) === JSON.stringify(goalTexts))
-      return;
-    mod.state.memory.goalTexts = goals;
-    if (goal !== undefined && goal !== "" && id !== sessions.current.id)
-      await knownTasks(mod, id);
-  }).catch((error) => mod.log(`could not read session ${id}, so its items keep the title and goal read before: ${messageOf(error)}`));
+function applySessions(mod, file) {
+  sessionsFiles.get(mod)?.expiry?.stop();
+  const now = Date.now();
+  const end = leaseEndOf(file);
+  const expiry = end !== undefined && end > now ? mod.after(Math.max(1, end - now), () => applySessions(mod, file)) : undefined;
+  sessionsFiles.set(mod, { file, expiry });
+  const { memory } = mod.state;
+  const senders = sendersIn(file, now);
+  if (JSON.stringify(senders) !== JSON.stringify(memory.senders))
+    memory.senders = senders;
+  const goalTexts = goalTextsIn(file, now);
+  if (JSON.stringify(goalTexts) !== JSON.stringify(memory.goalTexts))
+    memory.goalTexts = goalTexts;
+  const taskCounts = taskCountsIn(file, now);
+  if (JSON.stringify(taskCounts) !== JSON.stringify(memory.taskCounts))
+    memory.taskCounts = taskCounts;
+  count(mod);
 }
 var surfaced = new WeakMap;
 function hasSurfaces(mod) {
@@ -16892,8 +16903,6 @@ async function remembered(mod, fresh) {
     mod.state.memory.person = Object.fromEntries(Object.entries({ ...mod.state.memory.person, ...fresh.person }).filter(([id]) => !fresh.gone.person.includes(id)));
   count(mod);
   await learnRepositories(mod);
-  if (isUnnamed(itemsIn(mod), mod.state.memory.senders))
-    learnSessions(mod);
   for (const line of fresh.skipped)
     mod.log(`skipped ${line}`);
   deliver(mod);
@@ -17031,7 +17040,7 @@ async function deliver(mod) {
   await Promise.all(itemsIn(mod).map((item) => deliverItem(mod, item.id, sending)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/items/tree.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/tree.ts
 function letter(index) {
   const own = String.fromCharCode(65 + index % 26);
   return index < 26 ? own : `${letter(Math.floor(index / 26) - 1)}${own}`;
@@ -17411,7 +17420,7 @@ function earlierNotes(item, person) {
   return person.notes.filter((note) => note.kept !== undefined || noteOn(item, person, note.path) !== note);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/items/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/answers.ts
 class Moved extends Error {
 }
 
@@ -17496,7 +17505,7 @@ function actionsOf(item, person, { hasNext, isCommenting }) {
   return [...request, ...closing, ...reject, ...comment, ...next];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/answers.ts
 var sending = new Set;
 async function answer2(mod, id, seen, given) {
   if (sending.has(id))
@@ -17683,7 +17692,7 @@ function forget(mod, id) {
   mod.state.session.folds = Object.fromEntries(Object.entries(mod.state.session.folds).filter(([key]) => !key.startsWith(`${id}:`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/timed.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/timed.ts
 var slowMs = 200;
 function timed(mod, name, run) {
   return (...args) => {
@@ -17696,7 +17705,7 @@ function timed(mod, name, run) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/gates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/gates.ts
 var checklistTools = /^(TaskCreate|TaskUpdate|TaskList|TaskGet|TodoWrite)$/;
 var checklistRefusal = "Claude Code's checklist is off in this session, because the user reads your tasks in the inbox. Keep them there: mcp__inbox__plan adds tasks, mcp__inbox__start takes one, mcp__inbox__finish ends it with evidence, mcp__inbox__wait waits on the user's answer, mcp__inbox__drop drops it with the reason, and mcp__inbox__read with your session id lists them.";
 function heldIn(mod) {
@@ -17772,7 +17781,7 @@ function toastWaiting(mod, open, isFirstLoad = false) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/fields.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/fields.ts
 function wordsIn(text, what) {
   const words = text.trim();
   if (words === "")
@@ -17824,7 +17833,7 @@ async function submitField(mod, action) {
     closeField(mod);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/links.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/links.tsx
 var itemLink = /\]\((http:\/\/127\.0\.0\.1:\d+\/items\/([^)\s/?#]+))\)/g;
 function itemLinks(source) {
   if (!source.includes("/items/"))
@@ -17846,7 +17855,7 @@ function LinkedBlock({ props, onOpen }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/views/file.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/views/file.tsx
 var fileView = {
   id: "file",
   title: "File",
@@ -17891,7 +17900,7 @@ async function showFile(mod, shownIn, project, path, diff) {
   await shownIn.open({ focus: true });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/components/chip.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/components/chip.tsx
 var tones = {
   label: { color: "inverseText", backgroundColor: "inactive" },
   folded: { color: "text", backgroundColor: "subtle" },
@@ -17904,7 +17913,7 @@ function chip(label, tone) {
   }, ` ${label} `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/components/drawing.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/components/drawing.tsx
 var changeColors = { add: "success", edit: "text", remove: "error" };
 function stats(diffs) {
   if (diffs.length === 0)
@@ -18150,7 +18159,7 @@ function DrawingView({ drawing, columns, keyPrefix, onFile }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/components/item.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/components/item.tsx
 var frameColumns = 10;
 var noteRoom = 3;
 function keyOf(item, path) {
@@ -18794,7 +18803,7 @@ function ItemView({ mod, item, place, columns, onFile, focus, next }) {
   })));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/views/inbox.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/views/inbox.tsx
 var checkColumns = 4;
 function check(isChecked) {
   return isChecked ? "[x]" : "[ ]";
@@ -19068,7 +19077,7 @@ function inboxView(onFile, onBrowser, focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/components/fold.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/components/fold.tsx
 function Fold({ mod, foldKey, label }) {
   const isOpen = isUnfolded2(mod, foldKey);
   return /* @__PURE__ */ h(Box, {
@@ -19084,7 +19093,7 @@ function Fold({ mod, foldKey, label }) {
   }, `${isOpen ? "▾" : "▸"} ${label}`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/components/progress.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/components/progress.tsx
 var indent = 2;
 var shortestBar = 8;
 function checked(text, isDone, look = {}) {
@@ -19190,7 +19199,7 @@ function ProgressBlocks({ blocks, columns }) {
   })));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/views/tasks.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/views/tasks.tsx
 var goalField = "tasks:goal";
 var wordColumns = 8;
 var indent2 = 2;
@@ -19407,9 +19416,9 @@ function tasksView(onOpen, focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/state.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/state.ts
 var initialState = {
-  memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, tasks: {}, goalTexts: {}, inboxCount: { listed: 0, unread: 0 } },
+  memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, tasks: {}, goalTexts: {}, taskCounts: {}, inboxCount: { listed: 0, unread: 0 } },
   session: { view: "session", kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, fieldText: {}, keptCopies: [], file: null, heard: {}, claims: {}, unfolded: [], openField: null }
 };
 
@@ -19468,7 +19477,7 @@ function resultOf2(value) {
   return JSON.stringify(value);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/declarations.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/declarations.ts
 var modifier = String.raw`(?:export|default|declare|public|protected|internal|static|async|abstract|final|sealed|open|override|readonly|inline|pub(?:\([^)]*\))?|unsafe|extern)\s+`;
 var keyword = String.raw`(?:function\*?|class|interface|type|enum|struct|trait|impl|fn|func|def|const|let|var|val|module|namespace|protocol|object|record|union|macro_rules!)`;
 var anywhere = new Set(["def", "fn", "func"]);
@@ -19501,7 +19510,7 @@ function headerOf(source) {
   return line.endsWith("{") ? `${line} … }` : line;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/completion.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/completion.ts
 var contextLines = 3;
 async function completeContent(content, project) {
   const refusals = [];
@@ -19705,7 +19714,7 @@ function linesOf(text) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/templates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/templates.ts
 var taskLine2 = /^- \[ \] (.*?)( \(required\))?$/;
 function templatePaths(project, name) {
   return [`${project}/.claude/cmods/inbox/templates/${name}.md`, `~/.claude/cmods/inbox/templates/${name}.md`];
@@ -19721,7 +19730,7 @@ function parseTemplate(markdown, path) {
   return tasks;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/schemas.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/schemas.ts
 var change2 = { type: "string", enum: ["add", "remove", "edit"] };
 var line2 = (description) => ({ type: "string", pattern: "\\S", description });
 var heading2 = (description) => line2(`${description} It cannot hold a line break, or a space followed by {", which starts a heading's attributes in the stored Markdown.`);
@@ -20024,7 +20033,7 @@ var schemas = {
   progress: progressInput
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/tools.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/tools.ts
 var untyped = (schema) => schema;
 async function inboxUrl(mod) {
   const server = await savedServer(storeOf(mod));
@@ -20152,9 +20161,7 @@ function inboxTools(loaded, shown) {
       return `This session no longer hears ${item.id}.`;
     }),
     inboxTool("read", "Read one inbox item, with every answer the user gave and the revision each answers, or list every open item when you give no id. An answer is the user's call with that revision in front of them, not a rule for later items. With session, read that session's goal and its tasks, such as to take a planned task of another session with start.", schemas.read, async (input, mod) => {
-      await load(mod);
-      if (isUnnamed(itemsIn(mod), mod.state.memory.senders))
-        await learnSessions(mod);
+      await Promise.all([load(mod), learnSessions(mod)]);
       const { id, session: shown } = input;
       if (shown !== undefined) {
         if (id !== undefined)
@@ -20344,7 +20351,7 @@ function goalsTools(inboxTool) {
   ];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/widgets/goal.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/widgets/goal.tsx
 function goalLine(mod) {
   const goal = goalTextIn(mod);
   const { done, tasks, waitingOnYou } = countsOf(tasksIn(mod));
@@ -20373,14 +20380,15 @@ function goalWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/widgets/sessions.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/widgets/sessions.tsx
 var widestTitle = 16;
 var indent3 = 2;
 var gap = 2;
 function rowsOf(mod) {
-  const { senders, goalTexts } = mod.state.memory;
+  const { senders, goalTexts, taskCounts } = mod.state.memory;
   return Object.keys(goalTexts).filter((session) => senders[session]?.isRunning === true && goalTextIn(mod, session) !== "").map((session) => {
-    const { done, tasks, waitingOnYou } = countsOf(tasksIn(mod, session));
+    const counted = taskCounts[session];
+    const { done, tasks, waitingOnYou } = session === sessions.current.id || counted === undefined ? countsOf(tasksIn(mod, session)) : { ...counted, tasks: counted.total };
     return {
       session,
       title: senderOf2({ session }, "", senders).title,
@@ -20445,7 +20453,7 @@ var sessionsWidget = {
   }
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/widgets/task.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/widgets/task.tsx
 function taskWidget(onOpen) {
   return {
     id: "active-task",
@@ -20469,7 +20477,7 @@ function taskWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/widgets/waiting.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/widgets/waiting.tsx
 function waitingWidget(onOpen) {
   return {
     id: "waiting",
@@ -20489,13 +20497,12 @@ function waitingWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/src/mod.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/mod.tsx
 var titleOf3 = (item) => current2(item).title;
 var progressTool = "mcp__inbox__progress";
 function UnlessProgress({ tool, isExpanded, Default }) {
   return tool === progressTool && isExpanded !== true ? /* @__PURE__ */ h(Box, null) : /* @__PURE__ */ h(Default, null);
 }
-var sessionParts = ["running", "title", "metadata", "deleted", "indexed"];
 var inbox = defineMod({
   name: "inbox",
   state: initialState,
@@ -20573,12 +20580,8 @@ var inbox = defineMod({
     }));
     mod.every(renewMs, timed(mod, "renewClaims", () => renewClaims(mod)));
     followProgress(mod);
-    providers("cmod/Sessions").then((each) => {
-      for (const watch of each)
-        for (const part of sessionParts)
-          watch.onChange({ part }, timed(mod, "learnSession", (change) => learnSession(mod, change)));
-    });
-    sessions.current.onSessionStart(timed(mod, "onSessionStart", () => Promise.all([afterNote(mod).then(() => loadAll(mod)).then(() => toastWaiting(mod, linked, true)), learnSessions(mod)])));
+    fs.onChange({ path: sessionsPath(mod.dataFolder) }, timed(mod, "learnSessions", () => learnSessions(mod)));
+    sessions.current.onSessionStart(timed(mod, "onSessionStart", () => afterNote(mod).then(() => loadAll(mod)).then(() => toastWaiting(mod, linked, true))));
     learnSessions(mod);
     installGates(mod);
     for (const job of inboxTools(loaded, filed))
@@ -20611,7 +20614,7 @@ var inbox = defineMod({
   }
 });
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-NvBllD/release/hooks/register.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/hooks/register.ts
 function register(addHook, options) {
   registerMod(addHook, inbox, options);
 }

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { BelowPrompt, Dashboard, Person, Prompt, Working, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod, type FakeSession } from '../node_modules/@cmodjs/core/testing.js'
+import { factsOf } from '../src/items/sessions.js'
 import { inbox } from '../src/mod.js'
 import { fakeBoard } from './board.js'
 
@@ -14,6 +15,11 @@ function serving(): Subprocess {
   return Object.assign(written(), { result: new Promise<never>(() => undefined) })
 }
 
+function sessionsFileOf(sessions: readonly FakeSession[]): string {
+  const facts = factsOf(sessions.map((each) => ({ id: each.id, title: each.title ?? '', project: '/work', isRunning: each.isRunning === true, metadata: each.metadata ?? {} })))
+  return `${JSON.stringify({ lease: { holder: '4242@2026-12-14T13:00:00.000Z', renewedAt: new Date().toISOString(), durationMs: 40_000 }, sessions: facts })}\n`
+}
+
 type Rulebook = { readonly exitCode: number; readonly stdout: string }
 
 const listed: readonly FakeSession[] = [
@@ -23,7 +29,7 @@ const listed: readonly FakeSession[] = [
 
 function tested(options: { readonly files?: Record<string, string>; readonly rulebook?: (markdown: string) => Rulebook } = {}) {
   const board = fakeBoard()
-  const mod = testMod(inbox, { projectRoot: '/work', files: { [`${data}/delivering-since`]: '2026-10-01T00:00:00.000Z\n', ...options.files }, sessions: listed, providers: [board.provider] })
+  const mod = testMod(inbox, { projectRoot: '/work', files: { [`${data}/delivering-since`]: '2026-10-01T00:00:00.000Z\n', [`${data}/sessions.json`]: sessionsFileOf(listed), ...options.files }, sessions: listed, providers: [board.provider] })
   mod.fakes.process.run = async (argv, run) => {
     const ran = argv[0] === 'rulebook' ? (options.rulebook?.(String(run?.stdin ?? '')) ?? { exitCode: 0, stdout: '' }) : { exitCode: 0, stdout: argv[0] === 'git' ? '/work/.git' : JSON.stringify({ results: [] }) }
     return { ...ran, stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
@@ -329,4 +335,20 @@ test('finishing a task plans the task that waits after it, from the Board event 
 
   expect((await read(mod)).tasks.map((task) => task.state)).toEqual(['done', 'planned'])
   expect(mod.board.listed.count).toBe(lists)
+})
+
+test('a running session with a goal in sessions.json lists on the Sessions widget with its task counts, and no mod lists its tasks', async () => {
+  const file = { lease: { holder: '4242@2026-12-14T13:00:00.000Z', renewedAt: new Date().toISOString(), durationMs: 40_000 }, sessions: { reviewer: { title: 'code review', isRunning: true, goal: 'Every route has a test', tasks: { done: 1, total: 2, waitingOnYou: 0 } } } }
+  const mod = tested({ files: { [`${data}/sessions.json`]: `${JSON.stringify(file)}\n` } })
+  const sessionsListed: string[] = []
+  const methods = mod.board.methods as { tasksList: NonNullable<typeof mod.board.methods.tasksList> }
+  const list = methods.tasksList
+  methods.tasksList = (as, query) => (sessionsListed.push(String((query?.label as Record<string, string> | undefined)?.['session'])), list(as, query))
+  await mod.start()
+  await mod.settle()
+
+  const drawn = (await mod.lines(Dashboard)).join('\n')
+
+  expect([drawn.includes('code review'), drawn.includes('Every route has a test'), drawn.includes('1 of 2')]).toEqual([true, true, true])
+  expect(sessionsListed.filter((session) => session !== 'test-session')).toEqual([])
 })

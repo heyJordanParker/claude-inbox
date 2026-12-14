@@ -2,6 +2,13 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.25] - 2026-12-14
+
+### Fixed
+
+- Renaming a session, or changing its goal, no longer makes every running Claude Code session read it again. The inbox program keeps every session's title, running state, goal, and task counts in one place, and each session reads them from there.
+- While the inbox program restarts or is down, no item moves to the Archive and no "No running session follows" warning shows, because the inbox no longer trusts a session list older than 40 seconds to say a session stopped.
+
 ## [0.10.24] - 2026-12-14
 
 ### Fixed

@@ -8,7 +8,8 @@ import { ProgressBlocks } from '../components/progress.js'
 import { changeGoal, correct, isUnfolded, submitField, toggleField, toggleUnfolded } from '../fields.js'
 import { current, senderOf } from '../items/item.js'
 import type { InboxState } from '../state.js'
-import { countsOf, fieldsOf, stateOf, taskIn, tasksIn, waitsOnOf, type TaskState } from '../tasks.js'
+import { countsOf, fieldsOf, stateOf, type TaskState } from '../items/tasks.js'
+import { taskIn, tasksIn, waitsOnOf } from '../tasks.js'
 
 type OpenItem = (mod: Mod<InboxState>, id: string) => unknown
 
