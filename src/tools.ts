@@ -200,7 +200,7 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
     ...goalsTools(inboxTool),
     inboxTool(
       'progress',
-      "Set this session's progress: the bars, checklists, notes, tables, and presets the user reads on the Tasks view beside the session. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The user sees progress there and never in the chat, so leave it out of your replies. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<block JSON>'`, and takes it away with `inbox progress <key> --remove`.",
+      "Set this session's progress: the bars, metrics, charts, checklists, notes, tables, and presets the user reads on the Tasks view beside the session, with the first block on the row below the prompt. Use a metric for a number with a target and a chart for a number over time, never a bar of 100. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The user sees progress there and never in the chat, so leave it out of your replies. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<block JSON>'`, and takes it away with `inbox progress <key> --remove`.",
       schemas.progress,
       async (input, mod) => {
         rememberProgress(mod, await setProgress(storeOf(mod), rename, sessions.current.id, input['blocks'], input['remove']))

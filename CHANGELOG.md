@@ -7,7 +7,7 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 ### Added
 
 - An agent's progress can hold a metric, red while it misses its target and green once it meets it, and a chart, a line in the apps that draw pictures and a sparkline in the terminal. Any block takes a success, info, warning, or critical color, and each block shows how long ago it was set.
-- The row below the prompt shows the session's first progress block and how many more there are. Pressing it opens the Tasks view.
+- The row below the prompt shows the session's first progress block and how many more there are. Pressing it opens the Tasks view. The progress tool tells agents to put their headline block first, and to use a metric or a chart rather than a bar of 100.
 - An agent can put a live HTML page under an idea: a chart, a mockup, or a flow you click through. The browser inbox runs it in your light or dark colors, with no network, and opens its links in a new tab.
 
 ### Removed
