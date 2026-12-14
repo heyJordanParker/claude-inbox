@@ -5,7 +5,7 @@ import type { Provided } from '../../node_modules/@cmodjs/core/mod.js'
 import { answer, dropNote, markRead, markUnread, Moved, NotOffered, remove, setNote, snooze, type Given } from '../../src/items/answers.js'
 import { isUnheard } from '../../src/items/heard.js'
 import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
-import { deliveriesOf, isUnnamed, personOf, sendersFor, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
+import { deliveriesOf, isUnnamed, personOf, sendersFor, sessionsOf, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
 import { itemOf, itemPath, readerOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
@@ -28,7 +28,14 @@ export type Options = {
   readonly senders: () => Promise<Senders>
   readonly repositoryOf: (project: string) => Promise<string>
   readonly provide?: Provide
-  readonly onSessionsChange?: (listener: () => void) => { close(): void }
+  readonly sessions?: Sessions
+}
+
+export type SessionChange = { readonly session: string; readonly part: string }
+
+export type Sessions = {
+  onChange(listener: (change: SessionChange) => unknown): { close(): void }
+  sender(session: string): Promise<Senders>
 }
 
 export type Serving = {
@@ -146,7 +153,7 @@ function givenOf(body: Readonly<Record<string, unknown>>): Given {
   return { kind: kind as Given['kind'],...(option === undefined ? {} : { option }), ...(words === undefined ? {} : { words }) }
 }
 
-export async function serve({ store, port, senders: listSenders, repositoryOf, provide, onSessionsChange }: Options): Promise<Serving> {
+export async function serve({ store, port, senders: listSenders, repositoryOf, provide, sessions }: Options): Promise<Serving> {
   const tailnet = tailnetOf(process.env)
   const items = new Map<string, Item>()
   const person = new Map<string, Person>()
@@ -174,6 +181,17 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       .catch((error: unknown) => console.error('inbox serve could not list the sessions, so items keep the session titles read before:', error))
       .finally(() => (learning = undefined))
     return learning
+  }
+
+  const learnSender = async ({ session, part }: SessionChange): Promise<void> => {
+    if (![...items.values()].some((item) => sessionsOf(item).includes(session))) return
+    if (isUnnamed([...items.values()], senders)) return learnSenders()
+    const read = part === 'deleted' ? {} : await sessions?.sender(session).catch((error: unknown) => console.error(`inbox serve could not read session ${session}, so its items keep the title read before:`, error))
+    if (read === undefined) return
+    const fresh = { ...senders, [session]: read[session] ?? { title: '', isRunning: false } }
+    if (JSON.stringify(fresh) === JSON.stringify(senders)) return
+    senders = fresh
+    broadcast({ items: [], person: {}, gone: { items: [], person: [] } })
   }
 
   const reread = async (): Promise<void> => {
@@ -363,7 +381,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   const watcher = watch(store.folder, (_, name) => (name === 'changed' ? look() : undefined))
   watcher.on('error', (error) => console.error('inbox serve stopped hearing file events, so it finds changes by its scan only:', error))
   scanning = setTimeout(scan, busyScanMs)
-  const sessionsWatch = onSessionsChange?.(() => void learnSenders())
+  const sessionsWatch = sessions?.onChange((change) => void learnSender(change))
   const outbox = await outboxOf({ path: `${store.folder}/outbox.json`, disk: store.disk, reply: (thread, given) => (provided === undefined ? Promise.reject(new Error('inbox serve is not connected to cmod serve, so it reaches no other computer.')) : provided.reply(thread, given)) })
   const board = boardOf({ store, items: () => [...items.values()], person: () => person, senders: () => senders, repositoryIn })
   provide?.(board).then(

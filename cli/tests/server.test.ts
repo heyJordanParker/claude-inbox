@@ -68,6 +68,8 @@ function itemOf(content: Content, project: string, id: string): Item {
 
 let titles: Senders = { planner: { title: 'schema planning', color: 'purple' } }
 
+type Told = { readonly session: string; readonly part: string }
+
 async function started({ senders = async () => titles, served = disk, provide }: { readonly senders?: () => Promise<Senders>; readonly served?: Disk; readonly provide?: Provide } = {}) {
   const root = folder()
   const project = join(root, 'project')
@@ -78,13 +80,20 @@ async function started({ senders = async () => titles, served = disk, provide }:
   symlinkSync(join(root, 'secret.txt'), join(project, 'src/escape.ts'))
   const store = storeIn(join(root, 'data'), disk)
   const item = await createItem(store, proposal.title, (id) => itemOf(proposal, project, id))
-  let toldSessions = (): void => undefined
-  const serving: Serving = await serve({ store: storeIn(store.folder, served), port: 0, senders, repositoryOf: async (each) => `${each}/.git`, onSessionsChange: (listener) => ((toldSessions = listener), { close: () => undefined }), ...(provide === undefined ? {} : { provide }) })
+  let toldSessions = (_: Told): unknown => undefined
+  const asked = { lists: 0, sessions: [] as string[] }
+  const listed = () => ((asked.lists += 1), senders())
+  const sessionSender = async (session: string): Promise<Senders> => {
+    asked.sessions.push(session)
+    const sender = (await senders())[session]
+    return sender === undefined ? {} : { [session]: sender }
+  }
+  const serving: Serving = await serve({ store: storeIn(store.folder, served), port: 0, senders: listed, repositoryOf: async (each) => `${each}/.git`, sessions: { onChange: (listener) => ((toldSessions = listener), { close: () => undefined }), sender: sessionSender }, ...(provide === undefined ? {} : { provide }) })
   cleanups.push(() => serving.stop())
   const address = `127.0.0.1:${serving.port}`
   const call = (path: string, init: { readonly method?: string; readonly body?: unknown; readonly headers?: Record<string, string> } = {}) =>
     fetch(`http://${address}${path}`, { method: init.method ?? 'GET', ...(init.headers === undefined ? {} : { headers: init.headers }), ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }) })
-  return { project, store, item, address, call, sessionsChanged: () => toldSessions() }
+  return { project, store, item, address, call, asked, sessionsChanged: (told: Told = { session: origin.session, part: 'title' }) => toldSessions(told) }
 }
 
 function personFile(store: Store, id: string): Person {
@@ -328,6 +337,23 @@ test("every frame names each item's sessions by the title cmod lists now, and a 
   sessionsChanged()
 
   await heard('event: changed\ndata: {"items":[],"person":{},"gone":{"items":[],"person":[]},"senders":{"planner":{"title":"billing planning","color":"green"}}}')
+})
+
+test('a session change reads only the session cmod names, and only when an item names it, so a session starting lists no sessions', async () => {
+  cleanups.push(() => {
+    titles = { planner: { title: 'schema planning', color: 'purple' } }
+  })
+  const { call, asked, sessionsChanged } = await started()
+  const heard = await watched(call)
+  await heard('"senders":{"planner":{"title":"schema planning","color":"purple"}}')
+  const listsBefore = asked.lists
+
+  titles = { planner: { title: 'billing planning', color: 'green' }, reviewer: { title: 'code review' } }
+  sessionsChanged({ session: 'reviewer', part: 'running' })
+  sessionsChanged({ session: 'planner', part: 'title' })
+
+  await heard('"senders":{"planner":{"title":"billing planning","color":"green"}}')
+  expect([asked.lists - listsBefore, asked.sessions]).toEqual([0, ['planner']])
 })
 
 test('every frame says whether each session runs, so a session that stops moves its items to the Archive in the tabs when cmod tells a session change', async () => {

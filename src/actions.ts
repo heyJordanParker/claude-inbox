@@ -116,6 +116,24 @@ export function learnSessions(mod: Mod<InboxState>): Promise<void> {
   return learned
 }
 
+export function learnSession(mod: Mod<InboxState>, id: SessionId, part: string): Promise<void> {
+  const read = part === 'deleted' ? Promise.resolve(undefined) : sessions.get(id)
+  return read
+    .then(async (found) => {
+      const { senders, goalTexts } = mod.state.memory
+      const known = senders[id]
+      const sender = found === undefined ? (known === undefined ? undefined : { ...known, isRunning: false }) : sendersOf([found])[id]
+      const fresh = sender === undefined ? senders : { ...senders, [id]: sender }
+      if (JSON.stringify(fresh) !== JSON.stringify(senders)) mod.state.memory.senders = fresh
+      count(mod)
+      const goal = found?.isRunning === true ? goalOf(found.metadata) : undefined
+      const goals = goal === undefined ? Object.fromEntries(Object.entries(goalTexts).filter(([each]) => each !== id)) : { ...goalTexts, [id]: goal }
+      if (JSON.stringify(goals) !== JSON.stringify(goalTexts)) mod.state.memory.goalTexts = goals
+      if (goal !== undefined && goal !== '' && id !== sessions.current.id) await knownTasks(mod, id)
+    })
+    .catch((error: unknown) => mod.log(`could not read session ${id}, so its items keep the title and goal read before: ${messageOf(error)}`))
+}
+
 const surfaced = new WeakMap<Mod<InboxState>, Promise<boolean>>()
 
 export function hasSurfaces(mod: Mod<InboxState>): Promise<boolean> {

@@ -6,7 +6,7 @@ import { listeningOf } from '../../node_modules/@cmodjs/core/runtime/interfaces.
 import { person } from '../../src/items/board.js'
 import { sendersOf, type Senders } from '../../src/items/item.js'
 import { run } from './disk.js'
-import type { Provide } from './server.js'
+import type { Provide, SessionChange, Sessions } from './server.js'
 
 export const cmodStore = `${process.env['XDG_DATA_HOME'] || `${homedir()}/.local/share`}/cmod`
 
@@ -18,8 +18,12 @@ export async function sessionSenders(): Promise<Senders> {
   return sendersOf(JSON.parse(stdout) as Parameters<typeof sendersOf>[0])
 }
 
+let connecting: ReturnType<typeof connect> | undefined
+
+const connected = () => (connecting ??= connect())
+
 export const provideInterfaces: Provide = async (board) => {
-  const connection = await connect()
+  const connection = await connected()
   return {
     board: provide('cmod/Board', board),
     reply: (thread, given) => connection.call('cmod/Board', 'reply', [person, thread, given]),
@@ -28,7 +32,13 @@ export const provideInterfaces: Provide = async (board) => {
   }
 }
 
-export function onSessionsChange(listener: () => void): { close(): void } {
-  const client = hearServe([listeningOf('cmod/Sessions', 'on', 'Change', [], { part: ['running', 'title', 'deleted'] })], () => listener(), (error) => console.error('inbox serve hears no session change from cmod serve, so items keep the session titles read before:', error))
-  return { close: () => client.close() }
+export const cmodSessions: Sessions = {
+  onChange(listener) {
+    const client = hearServe<SessionChange>([listeningOf('cmod/Sessions', 'on', 'Change', [], { part: ['running', 'title', 'deleted'] })], (change) => (change === undefined ? undefined : listener(change)), (error) => console.error('inbox serve hears no session change from cmod serve, so items keep the session titles read before:', error))
+    return { close: () => client.close() }
+  },
+  async sender(session) {
+    const found = await (await connected()).call('cmod/Sessions', 'session', [session])
+    return sendersOf([found as Parameters<typeof sendersOf>[0][number]])
+  },
 }
