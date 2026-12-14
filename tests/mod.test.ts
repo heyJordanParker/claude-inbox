@@ -622,6 +622,20 @@ test('a revision ends the wait on the agent', async () => {
   expect(fresh !== undefined && unseenOf(fresh, personIn(mod, fresh))).toBe('changed')
 })
 
+test('a filing tool answers only after the Inbox view opened its item, so a press right after it lands on what the person opened', async () => {
+  const mod = tested()
+  await filed(mod, 'ask_question', { title: 'Do we want courses?', why: 'It decides the schema' })
+  const item = await filed(mod, 'propose', proposal)
+  await mod.shown.view.press('next')
+  const viewed = mod.state.session.viewing
+  const revising = mod.callTool('revise', { id: item.id, proposal })
+
+  await revising
+
+  expect(mod.shown.view.id).toBe('inbox')
+  expect(mod.state.session.viewing).not.toBe(viewed)
+})
+
 test('one press opens a Problem a revision left unchanged, with its whole Solution and its code drawings', async () => {
   const mod = tested()
   await filed(mod, 'ask_question', { title: 'Do we want courses?', why: 'It decides the schema' })
