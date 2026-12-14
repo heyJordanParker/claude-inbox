@@ -11,8 +11,6 @@ import { countsOf, type TaskMessage } from '../../src/items/tasks.js'
 import { itemOf, itemPath, readerOf, reasonOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
-import pdfWorker from '../build/pdf-worker.txt' with { type: 'file' }
-import pdf from '../build/pdf.txt' with { type: 'file' }
 import style from '../build/style.txt' with { type: 'file' }
 import { boardOf, type Board } from './board.js'
 import { outboxOf, type Reply } from './outbox.js'
@@ -22,7 +20,6 @@ export type { Board }
 export type Provide = (board: Board) => Promise<{
   readonly board: Provided<'cmod/Board'>
   readonly reply: (thread: string, reply: Reply) => Promise<unknown>
-  readonly download: (id: string) => Promise<{ readonly name: string; readonly type: string; readonly data: string }>
   readonly onDeviceChange: (listener: (device: string) => unknown) => void
 }>
 
@@ -71,11 +68,9 @@ const quietScanMs = 30_000
 
 const quietAfterMs = 60_000
 
-const csp = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
 const isSurface = (value: unknown): value is Surface => value === 'sidebar' || value === 'browser'
-
-const attachmentRoute = /^\/api\/attachments\/([^/]+)$/
 
 const threadReplyRoute = /^\/api\/threads\/([^/]+)\/replies$/
 
@@ -84,8 +79,6 @@ const itemRoute = /^\/api\/items\/([a-z0-9-]+)(?:\/(answer|notes|read|unread|sno
 const assets: Readonly<Record<string, { readonly path: string; readonly type: string }>> = {
   '/app.js': { path: script, type: 'text/javascript;charset=utf-8' },
   '/app.css': { path: style, type: 'text/css;charset=utf-8' },
-  '/pdf.js': { path: pdf, type: 'text/javascript;charset=utf-8' },
-  '/pdf-worker.js': { path: pdfWorker, type: 'text/javascript;charset=utf-8' },
 }
 
 class Refusal extends Error {
@@ -207,12 +200,10 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   let writtenSessions: string | undefined
   let writing: Promise<void> = Promise.resolve()
 
-  const told = (event: string, data: unknown): void => {
-    const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+  const broadcast = (changed: Changed): void => {
+    const frame = `event: changed\ndata: ${JSON.stringify({ ...changed, items: changed.items.map(summaryOf), senders })}\n\n`
     for (const stream of streams) stream.enqueue(frame)
   }
-
-  const broadcast = (changed: Changed): void => told('changed', { ...changed, items: changed.items.map(summaryOf), senders })
 
   const namedSessions = (): Set<string> => new Set([...items.values()].flatMap(sessionsOf))
 
@@ -468,12 +459,6 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     }
     if (pathname === '/api/events' && request.method === 'GET') return events(request, url, server)
     if (pathname === '/api/outbox' && request.method === 'GET') return json(200, { pending: outbox.pending() })
-    const [, attachment] = attachmentRoute.exec(pathname) ?? []
-    if (attachment !== undefined && request.method === 'GET') {
-      if (provided === undefined) throw new Refusal(503, 'inbox serve is not connected to cmod serve, so it holds no Board file.')
-      const file = await provided.download(decodeURIComponent(attachment)).catch((error: unknown) => Promise.reject(new Refusal(502, reasonOf(error))))
-      return new Response(Buffer.from(file.data, 'base64'), { headers: { 'content-type': file.type, 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`, 'cache-control': 'private, max-age=31536000, immutable' } })
-    }
     if (pathname === '/api/rpc' && request.method === 'POST') return json(200, await forwarded(cmodCall, await bodyOf(request)))
     if (pathname === '/api/items' && request.method === 'GET') return compressed(request, [...items.values()])
     const [, thread] = threadReplyRoute.exec(pathname) ?? []
@@ -528,7 +513,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   provide?.(board).then(
     (given) => {
       provided = given
-      given.onDeviceChange((device) => (told('device', { device }), outbox.deviceBack(device)).catch((error: unknown) => console.error(`inbox serve could not resend the answers kept for ${device}:`, error)))
+      given.onDeviceChange((device) => outbox.deviceBack(device).catch((error: unknown) => console.error(`inbox serve could not resend the answers kept for ${device}:`, error)))
     },
     (error: unknown) => console.error('inbox serve could not provide cmod/Board, so the Board holds no inbox thread:', error),
   )

@@ -1,9 +1,9 @@
 import { Clock, Ellipsis, FileText, MessageSquare, SmilePlus, Tag } from 'lucide-react'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import Markdown, { defaultUrlTransform } from 'react-markdown'
+import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import Markdown from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
-import type { Attachment, MessageView, SchemaView } from '@vercel/board'
+import type { MessageView, SchemaView } from '@vercel/board'
 import { BlockCard } from './blocks.tsx'
 import * as board from './board.ts'
 import { setEditing, toast, useEditing } from './chrome.ts'
@@ -68,42 +68,12 @@ const remarkMentions = (names: Record<string, string>) => () => {
 }
 
 const NO_NAMES: Record<string, string> = {}
-const ATTACHED = 'attachment:'
-const keptUrl = (url: string) => (url.startsWith(ATTACHED) ? url : defaultUrlTransform(url))
-
-function AttachedImage({ id, label }: { id: string; label: string }) {
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    let live = true
-    board.attachmentUrl(id).then(
-      (next) => live && setUrl(next),
-      () => {},
-    )
-    return () => {
-      live = false
-    }
-  }, [id])
-  return (
-    <button className="attachment-media" title={`${label} · click to open`} onClick={() => url && window.open(url, '_blank', 'noopener')}>
-      {url && <img src={url} alt={label} />}
-    </button>
-  )
-}
-
 const COMPONENTS = {
-  a: ({ href, children }: { href?: string; children?: ReactNode }) =>
-    href?.startsWith(ATTACHED) ? (
-      <button className="file" onClick={() => void board.saveAttachment({ id: href.slice(ATTACHED.length), name: typeof children === 'string' ? children : 'file' } as Attachment)}>
-        <FileText size={14} strokeWidth={1.75} />
-        <span className="file-name">{children}</span>
-      </button>
-    ) : (
-      <a href={href} target="_blank" rel="noreferrer">
-        {children}
-      </a>
-    ),
-  img: ({ src, alt }: { src?: string; alt?: string }) =>
-    src?.startsWith(ATTACHED) ? <AttachedImage id={src.slice(ATTACHED.length)} label={alt ?? ''} /> : <img src={src} alt={alt ?? ''} />,
+  a: ({ href, children }: { href?: string; children?: ReactNode }) => (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  ),
 }
 
 /**
@@ -114,7 +84,7 @@ export const Text = memo(function Text({ text, edited = false, names = NO_NAMES 
   const plugins = useMemo(() => [remarkGfm, remarkBreaks, remarkMentions(names)], [names])
   return (
     <div className="text" {...nativeMenu}>
-      <Markdown remarkPlugins={plugins} components={COMPONENTS} urlTransform={keptUrl} skipHtml>
+      <Markdown remarkPlugins={plugins} components={COMPONENTS} skipHtml>
         {text}
       </Markdown>
       {edited && <span className="edited"> (edited)</span>}
@@ -165,7 +135,6 @@ export function Links({ items }: { items: MessageView['links'] }) {
             {!link.snapshot && <span className="faint">couldn't read it: {link.unavailable ?? 'unknown'}</span>}
           </div>
           {link.snapshot?.text && <Text text={link.snapshot.text} />}
-          {link.snapshot && <Attachments items={link.snapshot.files.flatMap((file) => (file.attachment ? [file.attachment] : []))} />}
           {link.snapshot?.files.filter((file) => !file.attachment).map((file, i) => (
             <div key={i} className="link-file">
               <FileText size={12} strokeWidth={1.75} />
@@ -175,56 +144,6 @@ export function Links({ items }: { items: MessageView['links'] }) {
         </div>
       ))}
     </div>
-  )
-}
-
-const IMAGE = /^image\/(png|jpeg|gif|webp|avif)$/
-const VIDEO = /^video\/(mp4|webm)$/
-
-/**
- * A message's files: images and videos in a fixed-size frame, so one loading
- * never moves what you're reading; anything else as a chip that saves it.
- */
-export function Attachments({ items }: { items: Attachment[] }) {
-  if (items.length === 0) return null
-  return (
-    <div className="attachments">
-      {items.map((attachment) => (
-        <AttachmentView key={attachment.id} attachment={attachment} />
-      ))}
-    </div>
-  )
-}
-
-function AttachmentView({ attachment }: { attachment: Attachment }) {
-  const media = IMAGE.test(attachment.type) ? 'image' : VIDEO.test(attachment.type) ? 'video' : null
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    if (!media) return
-    let live = true
-    board.attachmentUrl(attachment.id).then(
-      (next) => live && setUrl(next),
-      () => {},
-    )
-    return () => {
-      live = false
-    }
-  }, [attachment.id, media])
-  const title = `${attachment.name} · ${fileSize(attachment.size)}`
-  if (media === 'image')
-    return (
-      <button className="attachment-media" title={`${title} · click to open`} onClick={() => url && window.open(url, '_blank', 'noopener')}>
-        {url && <img src={url} alt={attachment.name} />}
-      </button>
-    )
-  if (media === 'video')
-    return <span className="attachment-media" title={title}>{url && <video src={url} controls preload="metadata" />}</span>
-  return (
-    <button className="file" title={`Download ${attachment.name}`} onClick={() => void board.saveAttachment(attachment)}>
-      <FileText size={14} strokeWidth={1.75} />
-      <span className="file-name">{attachment.name}</span>
-      <span className="faint">{fileSize(attachment.size)}</span>
-    </button>
   )
 }
 
@@ -446,7 +365,6 @@ export function MessageRow({ m, options, continued = false }: { m: MessageView; 
           ) : (
             <>
               <Body m={m} schemas={options.schemas} names={options.names} />
-              <Attachments items={m.attachments ?? []} />
               <Links items={m.links} />
             </>
           )}

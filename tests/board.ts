@@ -21,7 +21,6 @@ export function fakeBoard(now: () => number = Date.now) {
   }
   const claimOf = (message: BoardMessage & { task: Task }) => ({ task: view(message), epoch: message.task.epoch, token: `token-${message.task.epoch}`, until: message.task.claim?.until ?? '' })
   const listed = { count: 0 }
-  const files = new Map<string, { id: string; name: string; type: string; size: number; data: string }>()
   const woken: (BoardMessage & { task: Task })[] = []
   const wakeDependents = () => {
     for (const each of messages.values())
@@ -98,17 +97,6 @@ export function fakeBoard(now: () => number = Date.now) {
       return { ok: true }
     },
     thread: (_as, id) => ({ message: view(taskOf(id)), replies: [], cursor: '' }),
-    upload: (_as, file) => {
-      const stored = { id: `6649fe37-f${++next}`, name: file.name, type: file.type ?? 'application/octet-stream', size: Buffer.from(file.data, 'base64').length, data: file.data }
-      files.set(stored.id, stored)
-      const { data: _, ...attachment } = stored
-      return attachment
-    },
-    download: (_as, id) => {
-      const found = files.get(id)
-      if (found === undefined) throw new Error(`No mod named 6649fe37 holds ${id}.`)
-      return found
-    },
   }
   let emit: (event: BoardEvent) => unknown = () => undefined
   const changing = ['tasksCreate', 'tasksClaim', 'tasksRenew', 'tasksComplete', 'tasksBlock', 'tasksUnblock', 'tasksCancel', 'label'] as const

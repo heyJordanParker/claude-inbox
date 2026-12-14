@@ -39,14 +39,14 @@ function refusedBy(name: keyof typeof schemas, value: unknown): string | undefin
   return deepest.map((each) => `${each.instanceLocation === '#' ? 'the item' : each.instanceLocation.slice(1)}: ${each.error}`).join('\n')
 }
 
-const checkedDrawings = new Set(['files', 'api', 'diff', 'diagram', 'attachment'])
+const codeDrawings = new Set(['files', 'api', 'diff', 'diagram'])
 
-function checkedDrawingIn(value: unknown): string | undefined {
-  if (Array.isArray(value)) return value.map(checkedDrawingIn).find((each) => each !== undefined)
+function codeDrawingIn(value: unknown): string | undefined {
+  if (Array.isArray(value)) return value.map(codeDrawingIn).find((each) => each !== undefined)
   if (typeof value !== 'object' || value === null) return undefined
   const kind = (value as { readonly kind?: unknown }).kind
-  if (typeof kind === 'string' && checkedDrawings.has(kind)) return kind
-  return Object.values(value).map(checkedDrawingIn).find((each) => each !== undefined)
+  if (typeof kind === 'string' && codeDrawings.has(kind)) return kind
+  return Object.values(value).map(codeDrawingIn).find((each) => each !== undefined)
 }
 
 function textOf(input: BoardPost | BoardReply): { readonly text: string; readonly labels: Readonly<Record<string, string>>; readonly id?: string } {
@@ -71,8 +71,8 @@ function kindOf(labels: Readonly<Record<string, string>>): Kind {
 }
 
 function contentOf(kind: Kind, fields: Readonly<Record<string, unknown>>): Content {
-  const drawn = checkedDrawingIn(fields)
-  if (drawn !== undefined) throw new Error(`A ${drawn} drawing is checked against the code or the Board, which only the inbox tools in a session do. File this item with the inbox's ${toolOf[kind]} tool.`)
+  const drawn = codeDrawingIn(fields)
+  if (drawn !== undefined) throw new Error(`A ${drawn} drawing is read from the code, which only the inbox tools in a session read. File this item with the inbox's ${toolOf[kind]} tool.`)
   return { kind, ...fields } as unknown as Content
 }
 

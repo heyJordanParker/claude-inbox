@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import {
   BoardError,
-  type Attachment,
   type Board,
   type BoardEventView,
   type ChannelView,
@@ -819,38 +818,6 @@ export const remove = (id: string) => change(id, { kind: 'delete' }, () => team.
 
 export const label = (id: string, put: Record<string, string>, unset: string[]) =>
   change(id, { kind: 'label', set: put, unset }, () => setLabels(id, put, unset))
-
-// --- attachments -----------------------------------------------------------------
-
-const objectUrls = new Map<string, Promise<{ readonly url: string; readonly blob: Blob }>>()
-
-/** An attachment as a `blob:` URL with its bytes and type. The page fetches it through its handle: an `<img>` can't send the page's token. */
-export function attachmentFile(id: string): Promise<{ readonly url: string; readonly blob: Blob }> {
-  let file = objectUrls.get(id)
-  if (!file) {
-    file = team.download(id).then(async (response) => {
-      const blob = await response.blob()
-      return { url: URL.createObjectURL(blob), blob }
-    })
-    file.catch(() => objectUrls.delete(id))
-    objectUrls.set(id, file)
-  }
-  return file
-}
-
-export const attachmentUrl = (id: string): Promise<string> => attachmentFile(id).then((file) => file.url)
-
-/** Saves an attachment under its own name. */
-export async function saveAttachment(attachment: Attachment) {
-  try {
-    const link = document.createElement('a')
-    link.href = await attachmentUrl(attachment.id)
-    link.download = attachment.name
-    link.click()
-  } catch (error) {
-    toast(`Couldn't download ${attachment.name}: ${said(error)}`)
-  }
-}
 
 // --- tasks: threads with a state ---------------------------------------------------
 

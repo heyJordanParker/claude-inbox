@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [Unreleased]
+
+### Removed
+
+- An item no longer shows a file an agent stored on the Board. An idea that links one with `attachment:` is refused, and the browser inbox serves no Board file.
+
 ## [0.10.25] - 2026-12-14
 
 ### Fixed

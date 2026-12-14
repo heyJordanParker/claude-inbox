@@ -6,8 +6,6 @@ const line = (description: string) => ({ type: 'string', pattern: '\\S', descrip
 
 const heading = (description: string) => line(`${description} It cannot hold a line break, or a space followed by {", which starts a heading's attributes in the stored Markdown.`)
 
-export const mostAttachments = 10
-
 const drawing = {
   oneOf: [
     {
@@ -104,17 +102,6 @@ const drawing = {
       description: 'The change in use: the output a caller gets, a caller written against the new API, a command and what it prints, or Markdown as it reads.',
       properties: { kind: { const: 'example' }, language: line('A highlighter language, such as ts, json, sh, md, or text: one word that does not start with ~ or {.'), code: line('The example.') },
       required: ['kind', 'language', 'code'],
-      additionalProperties: false,
-    },
-    {
-      type: 'object',
-      description: `A file the user opens under the idea, such as a screenshot. Store it first with \`cmod board upload <path>\`, which prints its id. An item holds at most ${mostAttachments}.`,
-      properties: {
-        kind: { const: 'attachment' },
-        file: { type: 'string', pattern: '^[\\w.:-]+$', description: 'The Board file id `cmod board upload` printed.' },
-        alt: { type: 'string', pattern: '^[^\\[\\]\\n]*\\S[^\\[\\]\\n]*$', description: 'What the file shows, in one or two plain sentences on one line with no square bracket. A Client that cannot draw the file shows this instead.' },
-      },
-      required: ['kind', 'file', 'alt'],
       additionalProperties: false,
     },
   ],

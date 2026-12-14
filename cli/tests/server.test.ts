@@ -173,7 +173,7 @@ function boardProvider(reply: (thread: string, given: Reply) => Promise<unknown>
   const board = Promise.withResolvers<Board>()
   const provide: Provide = async (boardMethods) => {
     board.resolve(boardMethods)
-    return { board: { tell: (event: string, payload: unknown) => void boardTold.push([event, payload]), ask: async () => [], remove: () => undefined }, reply, download: async (id: string) => ({ name: `${id}.png`, type: 'image/png', data: Buffer.from(`png of ${id}`).toString('base64') }), onDeviceChange: (listener: (device: string) => unknown) => void deviceListeners.push(listener) }
+    return { board: { tell: (event: string, payload: unknown) => void boardTold.push([event, payload]), ask: async () => [], remove: () => undefined }, reply, onDeviceChange: (listener: (device: string) => unknown) => void deviceListeners.push(listener) }
   }
   const deviceChanged = async (device: string) => {
     for (const listener of deviceListeners) await listener(device)
@@ -277,11 +277,11 @@ test('without the tailnet variables only 127.0.0.1 and localhost answer', async 
   ])
 })
 
-test('one guarded handler serves the built shell at / and /items/:id, its script, its styles, and pdf.js with its worker as their own assets, under a CSP that plays an attachment video from a blob: URL', async () => {
+test('one guarded handler serves the built shell at / and /items/:id, its script, and its styles, under the contract CSP', async () => {
   const { call } = await started()
-  const csp = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+  const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
-  const served = await Promise.all(['/', '/items/exhaustive-match-needs-no-default', '/app.js', '/app.css', '/pdf.js', '/pdf-worker.js', '/chunk-unknown.js'].map((path) => call(path)))
+  const served = await Promise.all(['/', '/items/exhaustive-match-needs-no-default', '/app.js', '/app.css', '/chunk-unknown.js'].map((path) => call(path)))
   const bodies = await Promise.all(served.map((response) => response.text()))
 
   expect(served.map((response) => [response.status, response.headers.get('content-type'), response.headers.get('content-security-policy')])).toEqual([
@@ -289,11 +289,9 @@ test('one guarded handler serves the built shell at / and /items/:id, its script
     [200, 'text/html;charset=utf-8', csp],
     [200, 'text/javascript;charset=utf-8', csp],
     [200, 'text/css;charset=utf-8', csp],
-    [200, 'text/javascript;charset=utf-8', csp],
-    [200, 'text/javascript;charset=utf-8', csp],
     [404, 'application/json;charset=utf-8', csp],
   ])
-  expect(bodies.slice(0, 6)).toEqual(['shell.txt', 'shell.txt', 'script.txt', 'style.txt', 'pdf.txt', 'pdf-worker.txt'].map((name) => readFileSync(join(built, name), 'utf8')))
+  expect(bodies.slice(0, 4)).toEqual(['shell.txt', 'shell.txt', 'script.txt', 'style.txt'].map((name) => readFileSync(join(built, name), 'utf8')))
   expect(bodies[0]).toContain('<script type="module" src="/app.js"></script>')
 })
 
@@ -857,49 +855,16 @@ test('inbox serve that cannot start ends its output with one line naming why, wh
   expect(stderr.trim().split('\n').at(-1)).toMatch(/^inbox serve could not start: EISDIR/)
 })
 
-test("GET /api/attachments/<id> answers a Board file's bytes with its type, so an inbox item draws an image it links as attachment:<id>", async () => {
-  const provider = boardProvider()
-  const serving = await serve({ store: storeIn(folder(), disk), port: 0, senders: async () => titles, repositoryOf: async (each) => `${each}/.git`, provide: provider.provide })
-  cleanups.push(() => serving.stop())
-  await provider.board
-
-  const response = await fetch(`http://127.0.0.1:${serving.port}/api/attachments/6649fe37-f812`)
-
-  expect([response.status, response.headers.get('content-type'), await response.text()]).toEqual([200, 'image/png', 'png of 6649fe37-f812'])
-})
-
-test('an attachment answers under its Board name, so a file the page cannot draw downloads as the agent named it', async () => {
-  const provider = boardProvider()
-  const serving = await serve({ store: storeIn(folder(), disk), port: 0, senders: async () => titles, repositoryOf: async (each) => `${each}/.git`, provide: provider.provide })
-  cleanups.push(() => serving.stop())
-  await provider.board
-
-  const response = await fetch(`http://127.0.0.1:${serving.port}/api/attachments/6649fe37-f9%C3%A9`)
-
-  expect(response.headers.get('content-disposition')).toBe("inline; filename*=UTF-8''6649fe37-f9%C3%A9.png")
-})
-
-test('a device that comes back tells every open tab, so an attachment held on it while it was offline draws again', async () => {
+test('the inbox serves no file: no Board file route and no PDF reader, and the program depends on no pdfjs-dist', async () => {
   const provider = boardProvider()
   const { call } = await started({ provide: provider.provide })
   await provider.board
-  const said = await watched(call)
-  await said('event: listed')
 
-  await provider.deviceChanged('devbox')
+  const served = await Promise.all(['/api/attachments/6649fe37-f812', '/pdf.js', '/pdf-worker.js'].map((path) => call(path)))
+  const program = JSON.parse(readFileSync(join(import.meta.dir, '..', 'package.json'), 'utf8')) as { readonly dependencies: Readonly<Record<string, string>> }
 
-  await said('event: device\ndata: {"device":"devbox"}')
-})
-
-test("an attachment the Board cannot read answers the Board's reason, so the page says which computer holds it", async () => {
-  const provider = boardProvider()
-  const offline = { ...provider, provide: (async (methods) => ({ ...(await provider.provide(methods)), download: async (id: string) => Promise.reject(new Error(`devbox is offline, so ${id} takes no download until it returns.`)) })) as Provide }
-  const { call } = await started({ provide: offline.provide })
-  await provider.board
-
-  const response = await call('/api/attachments/6649fe37-f812')
-
-  expect([response.status, await response.json()]).toEqual([502, { error: 'devbox is offline, so 6649fe37-f812 takes no download until it returns.' }])
+  expect(served.map((response) => response.status)).toEqual([404, 404, 404])
+  expect(Object.keys(program.dependencies)).not.toContain('pdfjs-dist')
 })
 
 async function boardServed() {

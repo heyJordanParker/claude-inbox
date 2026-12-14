@@ -1,4 +1,4 @@
-import { attachedMarkdown, diffOf, treeOf } from './drawings.js'
+import { diffOf, treeOf } from './drawings.js'
 import { revisionNumber, type Answer, type Author, type CodeDiff, type Content, type Drawing, type FileTree, type Idea, type Item, type Kind, type Note, type Person, type Problem, type Revision, type Shipped, type Solution, type Withdrawal } from './item.js'
 
 export const format = 7
@@ -21,8 +21,6 @@ const attributesStart = ' {"'
 
 const codeFence = /^ {0,3}(`{3,})[^`]*$/
 
-const attachedFile = /^!\[([^[\]\n]*)\]\(attachment:([\w.:-]+)\)$/
-
 function oneLine(text: string, what: string): string {
   if (text.includes('\n')) throw new Error(`${what} must be one line, so it cannot hold a line break: ${JSON.stringify(text)}`)
   return text
@@ -36,8 +34,8 @@ function headingText(text: string, what: string): string {
 function ideaText(text: string): string {
   if (text.startsWith('\n') || text.endsWith('\n')) throw new Error(`An idea cannot start or end with a line break: ${JSON.stringify(text)}`)
   if (/^~{3,}/m.test(text)) throw new Error(`An idea cannot hold a line that starts with "~~~", which fences a drawing in the stored Markdown. Fence code with \`\`\`: ${JSON.stringify(text)}`)
+  if (text.includes('](attachment:')) throw new Error(`An idea cannot link a Board file with attachment:, because the inbox shows no files. Draw what the file shows instead: ${JSON.stringify(text)}`)
   const tokens = tokensOf(text)
-  if (tokens.some(isFence)) throw new Error(`An idea cannot hold a line that is only a Board file, ![alt](attachment:<id>), which is an attachment drawing in the stored Markdown. Give the file as the idea's attachment drawing: ${JSON.stringify(text)}`)
   if (tokens.some((token) => 'heading' in token)) throw new Error(`An idea cannot hold a line that starts with "#" outside a \`\`\` code block, which is a heading in the stored Markdown: ${JSON.stringify(text)}`)
   if (tokens.some((token) => 'line' in token && !token.line.includes('\n') && codeFence.test(token.line))) throw new Error(`An idea's \`\`\` code block must end with a \`\`\` line: ${JSON.stringify(text)}`)
   if (tokens.some((token, index) => isBlank(token) && isBlank(tokens[index + 1]))) throw new Error(`An idea cannot hold two blank lines in a row outside a \`\`\` code block, which separate ideas in the stored Markdown: ${JSON.stringify(text)}`)
@@ -69,7 +67,6 @@ function treeText(drawing: FileTree | Extract<Drawing, { readonly kind: 'api' }>
 }
 
 function drawingText(drawing: Drawing): string {
-  if (drawing.kind === 'attachment') return attachedMarkdown(drawing)
   if (drawing.kind === 'example') {
     if (!/^[^\s~{]\S*$/.test(drawing.language)) throw new Error(`An example's language must be one word, such as ts or text: ${JSON.stringify(drawing.language)}`)
     return fenced(drawing.language, drawing.code)
@@ -223,11 +220,6 @@ export function tokensOf(text: string): Token[] {
       index = codeEnd
       continue
     }
-    const attached = attachedFile.exec(line)
-    if (attached !== null) {
-      tokens.push({ info: `attachment ${JSON.stringify({ file: attached[2], alt: attached[1] })}`, code: '' })
-      continue
-    }
     const titled = /^(#+) (.*)$/.exec(line)
     tokens.push(titled === null ? { line } : { level: titled[1]?.length ?? 1, heading: titled[2] ?? '' })
   }
@@ -311,7 +303,6 @@ function drawingOf(fences: readonly Fence[]): Drawing {
   if (rest.length > 0) throw new Error(`Only a files drawing is followed by more blocks, and ${JSON.stringify(first.info)} is not one.`)
   if (isPlain) return { kind: 'example', language: first.info, code: first.code }
   if (name === 'mermaid') return { kind: 'diagram', mermaid: first.code, drawn: String(attributes['drawn']) }
-  if (name === 'attachment') return { kind: 'attachment', file: String(attributes['file']), alt: String(attributes['alt']) }
   if (name === 'diff') return codeDiffOf(String(attributes['path']), first.code)
   if (name === 'table' || name === 'api') return { kind: name, ...attributes } as Drawing
   throw new Error(`A block named ${JSON.stringify(name)} is no drawing the inbox knows.`)

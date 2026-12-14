@@ -1,11 +1,11 @@
-import { Box, Button, Code, Markdown, Text } from '../../node_modules/@cmodjs/core/ui/elements.js'
+import { Box, Button, Code, Text } from '../../node_modules/@cmodjs/core/ui/elements.js'
 import { parseClassDiagram } from '../../node_modules/beautiful-mermaid/src/class/parser.ts'
 import type { ClassMember, RelationshipType } from '../../node_modules/beautiful-mermaid/src/class/types.ts'
 import { parseErDiagram } from '../../node_modules/beautiful-mermaid/src/er/parser.ts'
 import type { Cardinality } from '../../node_modules/beautiful-mermaid/src/er/types.ts'
 import { parseMermaid } from '../../node_modules/beautiful-mermaid/src/parser.ts'
 import { parseSequenceDiagram } from '../../node_modules/beautiful-mermaid/src/sequence/parser.ts'
-import { attachedMarkdown, changeCounts, changeWords, diagramKindOf, diffOf, diffRowsOf, lineRange, statsOf, treeOf, type Mark, type TreeRow } from '../items/drawings.js'
+import { changeCounts, changeWords, diagramKindOf, diffOf, diffRowsOf, lineRange, statsOf, treeOf, type Mark, type TreeRow } from '../items/drawings.js'
 import { projectName, type Change, type Drawing } from '../items/item.js'
 
 export type OpenFile = (path: string, diff: string | undefined) => Promise<void>
@@ -45,7 +45,6 @@ export function drawingSubject(drawing: Drawing, project: string, keyPrefix: str
   if (drawing.kind === 'diff') return [opener(`${keyPrefix}open`, drawing.path, () => onFile(drawing.path, undefined)), <Text dimColor>{lineRange(drawing)}</Text>, ...stats([diffOf(drawing)])]
   if (drawing.kind === 'table') return [<Text>{drawing.table}</Text>, ...counted(drawing.columns.map((column) => column.change))]
   if (drawing.kind === 'diagram') return [<Text>{diagramKindOf(drawing)}</Text>]
-  if (drawing.kind === 'attachment') return []
   return [<Text dimColor>{drawing.language}</Text>]
 }
 
@@ -218,7 +217,6 @@ export function DrawingView({ drawing, columns, keyPrefix, onFile }: { readonly 
   if (drawing.kind === 'diff') return <Code key={keyPrefix} source={diffOf(drawing)} path={drawing.path} format="diff" />
   if (drawing.kind === 'table') return <Code key={keyPrefix} source={diffOf(drawing)} language="typescript" format="diff" />
   if (drawing.kind === 'diagram') return <Diagram mermaid={drawing.mermaid} drawn={drawing.drawn} columns={columns} keyPrefix={keyPrefix} />
-  if (drawing.kind === 'attachment') return <Markdown key={keyPrefix} text={attachedMarkdown(drawing)} />
   if (drawing.language === 'diff') return <Marked rows={diffRowsOf(drawing.code)} keyPrefix={keyPrefix} onFile={onFile} />
   return <Code key={keyPrefix} source={drawing.code} language={drawing.language} />
 }
