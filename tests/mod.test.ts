@@ -187,7 +187,6 @@ test('a Files drawing starts folded, and pressing a file opens its code in a pro
   const reported = contentOf(await filed(mod, 'report', report))
   const drawing = reported?.kind === 'report' ? reported.changes[0]?.drawing : undefined
   expect(drawing?.kind === 'files' ? drawing.files[0]?.diff : undefined).toBe(matchHunk)
-  await mod.type('/inbox')
   await mod.shown.view.press(`fold:${shownId(mod)}:c0.d`)
   await mod.shown.view.press(`drawing:${shownId(mod)}:c0.dopen:src/match.ts`)
   expect(mod.state.session.file).toEqual({ project, path: 'src/match.ts', view: { status: 'read', text: matchHunk, isDiff: true } })
@@ -645,7 +644,31 @@ test('a filing tool answers with the item while Claude Code holds the Inbox page
   const item = itemsIn(mod).at(-1)
 
   expect(['result' in answer && JSON.stringify(answer.result).includes(`/items/${item?.id}`), mod.state.session.viewing ?? null]).toEqual([true, item?.id ?? ''])
-  expect(() => mod.shown.page.id).toThrow('No page of inbox shows')
+  expect(() => mod.shown.view.id).toThrow('No view of inbox shows in the Sidebar.')
+})
+
+test('a filing tool answers only after Claude Code shows the Inbox page, however long the page takes to open, right after another filing', async () => {
+  const mod = tested()
+  await filed(mod, 'propose', proposal)
+  let release = () => undefined as void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  let reached = () => undefined as void
+  const isOpening = new Promise<void>((resolve) => (reached = resolve))
+  mod.fakes.ui.openPart = async () => {
+    reached()
+    await held
+    return { isHeld: false }
+  }
+  let isAnswered = false
+  const answering = mod.callTool('ask_question', { title: 'Do we want courses?', why: 'It decides the schema' }).then(() => (isAnswered = true))
+
+  await Promise.race([isOpening, answering])
+  await mod.settle()
+  const answeredWhileOpening = isAnswered
+  release()
+  await answering
+
+  expect([answeredWhileOpening, isAnswered, mod.shown.view.id]).toEqual([false, true, 'inbox'])
 })
 
 test('one press opens a Problem a revision left unchanged, with its whole Solution and its code drawings', async () => {

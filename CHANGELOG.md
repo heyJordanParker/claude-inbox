@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.24] - 2026-12-14
+
+### Fixed
+
+- When an agent files or revises two items close together, the inbox now opens on the second item before the agent's tool answers, so a key you press right after it lands on that item.
+
 ## [0.10.23] - 2026-12-14
 
 ### Changed
