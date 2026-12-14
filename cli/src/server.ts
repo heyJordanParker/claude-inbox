@@ -45,7 +45,11 @@ const host = '127.0.0.1'
 
 const localNames = new Set([host, 'localhost'])
 
+const busyScanMs = 400
+
 const quietScanMs = 30_000
+
+const quietAfterMs = 60_000
 
 const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
@@ -344,10 +348,21 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       }
     },
   })
-  const look = (): void => void poll().catch((error: unknown) => console.error('inbox serve could not read what changed:', error))
+  let changedAt = Date.now()
+  let scanning: ReturnType<typeof setTimeout> | undefined
+  const look = (): void => {
+    changedAt = Date.now()
+    void poll().catch((error: unknown) => console.error('inbox serve could not read what changed:', error))
+  }
+  const scan = (): void => {
+    const isBusy = Date.now() - changedAt < quietAfterMs
+    const read = isBusy ? poll() : reread()
+    void read.catch((error: unknown) => console.error('inbox serve could not reread the store:', error))
+    scanning = setTimeout(scan, isBusy ? busyScanMs : quietScanMs)
+  }
   const watcher = watch(store.folder, (_, name) => (name === 'changed' ? look() : undefined))
-  watcher.on('error', (error) => console.error('inbox serve stopped hearing file events, so it rereads the store every 30 seconds only:', error))
-  const scanning = setInterval(() => void reread().catch((error: unknown) => console.error('inbox serve could not reread the store:', error)), quietScanMs)
+  watcher.on('error', (error) => console.error('inbox serve stopped hearing file events, so it finds changes by its scan only:', error))
+  scanning = setTimeout(scan, busyScanMs)
   const sessionsWatch = onSessionsChange?.(() => void learnSenders())
   const outbox = await outboxOf({ path: `${store.folder}/outbox.json`, disk: store.disk, reply: (thread, given) => (provided === undefined ? Promise.reject(new Error('inbox serve is not connected to cmod serve, so it reaches no other computer.')) : provided.reply(thread, given)) })
   const board = boardOf({ store, items: () => [...items.values()], person: () => person, senders: () => senders, repositoryIn })
@@ -364,7 +379,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     async stop() {
       provided?.board.remove()
       watcher.close()
-      clearInterval(scanning)
+      clearTimeout(scanning)
       sessionsWatch?.close()
       for (const stream of streams) stream.close()
       streams.clear()

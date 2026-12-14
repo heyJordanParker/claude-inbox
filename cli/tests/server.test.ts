@@ -587,11 +587,14 @@ test('a reread that fails is tried again on the 30 second reread, so the change 
   jest.useFakeTimers()
   cleanups.push(() => void jest.useRealTimers())
   let isFailing = false
+  let failed = (): void => undefined
+  const failure = new Promise<void>((resolve) => (failed = resolve))
   const failingOnce: Disk = {
     ...disk,
     list: async (path) => {
       if (!isFailing) return disk.list(path)
       isFailing = false
+      failed()
       throw new Error('The disk did not answer')
     },
   }
@@ -601,14 +604,15 @@ test('a reread that fails is tried again on the 30 second reread, so the change 
 
   isFailing = true
   await setNote(store, item, '', 0, 'Written while a reread failed', { base: 0, from: 'browser' })
-  while (isFailing) await new Promise((resolve) => setImmediate(resolve))
+  jest.advanceTimersByTime(30_000)
+  await failure
   jest.advanceTimersByTime(30_000)
   jest.useRealTimers()
 
   await heard('Written while a reread failed')
 })
 
-test('the server rereads every 30 seconds, so a deleted file reaches the tab although nothing wrote changed', async () => {
+test('the server rereads every 30 seconds once a minute passes with no change, so a deleted file reaches the tab although nothing wrote changed', async () => {
   jest.useFakeTimers()
   cleanups.push(() => void jest.useRealTimers())
   const { store, item, call } = await started()
@@ -616,7 +620,7 @@ test('the server rereads every 30 seconds, so a deleted file reaches the tab alt
   await heard('event: listed')
 
   rmSync(itemPath(store, item.id))
-  jest.advanceTimersByTime(30_000)
+  jest.advanceTimersByTime(90_000)
   jest.useRealTimers()
 
   await heard(`"gone":{"items":["${item.id}"],"person":[]}`)
@@ -863,4 +867,16 @@ test('an existing folder is asked again at start, and its new answer replaces th
 
   expect(asked).toEqual([live])
   expect(written[live]).toBe('/new/.git')
+})
+
+test('a session list that fails while cmod serve is down is tried again when cmod serve tells a session change, so the tabs name each session', async () => {
+  let isUp = false
+  const { call, sessionsChanged } = await started({ senders: async () => (isUp ? titles : Promise.reject(new Error('cmod sessions reaches no cmod serve'))) })
+  const heard = await watched(call)
+  await heard('event: listed')
+
+  isUp = true
+  sessionsChanged()
+
+  await heard('"senders":{"planner":{"title":"schema planning","color":"purple"}}')
 })

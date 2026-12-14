@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.10.18] - 2026-12-14
+
+### Fixed
+
+- The browser inbox shows a change within half a second even when the computer is busy and a file event comes late, for a minute after each change.
+
 ## [0.10.17] - 2026-12-14
 
 ### Fixed
