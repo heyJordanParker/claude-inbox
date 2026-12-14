@@ -135,7 +135,7 @@ Your items and answers stay in `~/.local/share/cmod/data/inbox/`, the same files
 
 ## Each session's goal and tasks show beside it
 
-The **Tasks** view shows the session's goal, with **Edit goal**, then its tasks with a bar for those done, then the agent's progress. **Save and tell** sets the goal and tells the agent. A task waiting on you has **Open**, which opens the item it waits on. A done task's evidence unfolds. Pressing a task's title unfolds **Correct…**, which sends your correction to the session working on it. Each task is a cmod Board task in the `tasks` channel, so another session can take a planned one, and any mod reads them through `cmod/Board`.
+The **Tasks** view shows the session's goal, with **Edit goal**, then its tasks with a bar for those done, then the agent's progress. **Save and tell** sets the goal and tells the agent. A task waiting on you has **Open**, which opens the item it waits on. A done task's evidence unfolds. Pressing a task's title unfolds **Correct…**, which sends your correction to the session working on it. Each task is a cmod Board task in the `inbox-tasks` channel, which `cmod board tasks inbox-tasks` lists, so another session can take a planned one, and any mod reads them through `cmod/Board`.
 
 ```text
 Tasks · claude inbox                             1 of 5 done

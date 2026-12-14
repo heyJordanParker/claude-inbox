@@ -89,9 +89,9 @@ test('plan adds Board tasks to this session, each waiting after the task it name
     { id: 't3', title: 'Test the bar', state: 'waiting after', after: ['t2'] },
   ])
   expect([...mod.board.messages.values()].map((each) => [each.channel, each.labels])).toEqual([
-    ['tasks', { session: 'test-session' }],
-    ['tasks', { session: 'test-session' }],
-    ['tasks', { session: 'test-session' }],
+    ['inbox-tasks', { session: 'test-session' }],
+    ['inbox-tasks', { session: 'test-session' }],
+    ['inbox-tasks', { session: 'test-session' }],
   ])
 })
 
@@ -186,7 +186,7 @@ test('finish and drop refuse a task another running session holds, naming it, an
 
 test("start takes a planned task of another session's list, so parallel sessions split one plan", async () => {
   const mod = tested()
-  await mod.board.methods.tasksCreate?.('planner', 'tasks', { text: 'Write the migration', labels: { session: 'planner' } })
+  await mod.board.methods.tasksCreate?.('planner', 'inbox-tasks', { text: 'Write the migration', labels: { session: 'planner' } })
 
   await called(mod, 'start', { task: 't1' })
   await called(mod, 'finish', { task: 't1', evidence: ['migrated'] })
@@ -205,6 +205,15 @@ test('the compaction note holds the goal and each open task, and a session with 
   const answer = await mod.raise.beforeSessionStart({ source: 'compact' })
 
   expect(answer?.note?.split('\n')).toEqual(["Inbox: this session's goal and your open tasks.", 'Goal: You see progress in the Sidebar', 'Open tasks:', '- t2 planned: Color the bar'])
+})
+
+test('plan puts its tasks on the inbox-tasks channel, a name cmod board tasks can list', async () => {
+  const mod = tested()
+  await mod.start()
+
+  await called(mod, 'plan', { tasks: [{ title: 'Draw the bar' }] })
+
+  expect([...mod.board.messages.values()].map((each) => [each.channel, each.text])).toEqual([['inbox-tasks', 'Draw the bar']])
 })
 
 test("Claude Code's checklist tools are refused with a pointer to the inbox tools, named as every Harness shows them", async () => {

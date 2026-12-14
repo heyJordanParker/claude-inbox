@@ -1,10 +1,9 @@
 import { board, messageOf, Note, Prompt, SessionId, sessions, type BoardClaim, type BoardMessage, type Mod, type Session } from '../node_modules/@cmodjs/core/mod.js'
 import { itemsIn } from './actions.js'
 import { isWithAgent, personOf, statusOf, type Item } from './items/item.js'
-import { fieldsOf, stateOf } from './items/tasks.js'
+import { fieldsOf, stateOf, taskChannel } from './items/tasks.js'
 import type { InboxState } from './state.js'
 
-export const taskChannel = 'tasks'
 
 export const leaseSeconds = 3600
 

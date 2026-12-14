@@ -5,7 +5,7 @@ import { hearServe } from '../../node_modules/@cmodjs/core/runtime/bun.js'
 import { listeningOf } from '../../node_modules/@cmodjs/core/runtime/interfaces.js'
 import { person } from '../../src/items/board.js'
 import { factsOf, type SessionsFacts } from '../../src/items/sessions.js'
-import type { TaskMessage } from '../../src/items/tasks.js'
+import { taskChannel, type TaskMessage } from '../../src/items/tasks.js'
 import { run } from './disk.js'
 import type { CmodCall, Provide, SessionChange, Sessions, SessionTasks } from './server.js'
 
@@ -45,8 +45,6 @@ export const cmodSessions: Sessions = {
     return factsOf([found as Parameters<typeof factsOf>[0][number]])
   },
 }
-
-const taskChannel = 'tasks'
 
 export const cmodTasks: SessionTasks = {
   async list(session) {

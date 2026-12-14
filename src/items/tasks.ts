@@ -1,3 +1,5 @@
+export const taskChannel = 'inbox-tasks'
+
 export type TaskState = 'planned' | 'waiting after' | 'active' | 'waiting on you' | 'done' | 'dropped'
 
 export type TaskMessage = { readonly id: string; readonly labels: Readonly<Record<string, string>>; readonly createdAt: string; readonly task?: unknown }
