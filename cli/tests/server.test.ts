@@ -70,7 +70,7 @@ let titles: Senders = { planner: { title: 'schema planning', color: 'purple' } }
 
 type Told = { readonly session: string; readonly part: string; readonly data?: { readonly id: string; readonly title: string; readonly color?: string; readonly project: string; readonly isRunning: boolean } }
 
-async function started({ senders = async () => titles, served = disk, provide, held = [], onRead, tasks, isListHeld = false }: { readonly senders?: () => Promise<Senders>; readonly served?: Disk; readonly provide?: Provide; readonly held?: readonly Promise<unknown>[]; readonly onRead?: (count: number) => unknown; readonly tasks?: unknown; readonly isListHeld?: boolean } = {}) {
+async function started({ senders = async () => titles, served = disk, provide, held = [], onRead, tasks, isListHeld = false, cmodCall }: { readonly senders?: () => Promise<Senders>; readonly served?: Disk; readonly provide?: Provide; readonly held?: readonly Promise<unknown>[]; readonly onRead?: (count: number) => unknown; readonly tasks?: unknown; readonly isListHeld?: boolean; readonly cmodCall?: (name: string, method: string, params: readonly unknown[]) => Promise<unknown> } = {}) {
   const root = folder()
   const project = join(root, 'project')
   mkdirSync(join(project, 'src'), { recursive: true })
@@ -90,7 +90,7 @@ async function started({ senders = async () => titles, served = disk, provide, h
     const sender = (await senders())[session]
     return sender === undefined ? {} : { [session]: sender }
   }
-  const serving: Serving = await serve({ store: storeIn(store.folder, served), port: 0, senders: listed, repositoryOf: async (each) => `${each}/.git`, sessions: { onChange: (listener) => ((toldSessions = listener as (told: Told) => unknown), { close: () => undefined }), sender: sessionSender }, ...(provide === undefined ? {} : { provide }), ...(tasks === undefined ? {} : ({ tasks } as object)) })
+  const serving: Serving = await serve({ store: storeIn(store.folder, served), port: 0, senders: listed, repositoryOf: async (each) => `${each}/.git`, sessions: { onChange: (listener) => ((toldSessions = listener as (told: Told) => unknown), { close: () => undefined }), sender: sessionSender }, ...(provide === undefined ? {} : { provide }), ...(tasks === undefined ? {} : ({ tasks } as object)), ...(cmodCall === undefined ? {} : ({ cmodCall } as object)) })
   cleanups.push(() => serving.stop())
   const listing = (toldSessions as (told: Told | undefined) => unknown)(undefined)
   if (!isListHeld) await listing
@@ -1037,3 +1037,45 @@ test('a session list that fails while cmod serve is down is tried again when cmo
 
   await heard('"senders":{"planner":{"title":"schema planning","color":"purple"}}')
 })
+
+function cmodRecorder(answers: Readonly<Record<string, unknown>>) {
+  const calls: (readonly [string, string, readonly unknown[]])[] = []
+  const cmodCall = async (name: string, method: string, params: readonly unknown[]): Promise<unknown> => {
+    calls.push([name, method, params])
+    return answers[`${name}.${method}`]
+  }
+  return { calls, cmodCall }
+}
+
+const rpcBody = (method: string, params: readonly unknown[]) => ({ method: 'POST', body: { jsonrpc: '2.0', id: 7, method, params } })
+
+test("a cmod/Board call through the inbox's forward answers what cmod answers, the computers it did not reach included", async () => {
+  const listed = { tasks: [{ id: 'task-1', channel: 'inbox-tasks', text: 'Import the open issues', labels: { project: 'php-sharp' }, task: { state: 'ready', needs: [] } }], cursor: null, unreached: ['Jordans-Mac-Studio'] }
+  const { calls, cmodCall } = cmodRecorder({ 'cmod/Board.tasksList': listed, 'cmod/Sessions.sessions': [{ id: 'planner', title: 'schema planning' }] })
+  const { call } = await started({ cmodCall })
+
+  const tasks = await (await call('/api/rpc', rpcBody('cmod/Board.tasksList', ['person', { channel: 'inbox-tasks' }]))).json()
+  const sessions = await (await call('/api/rpc', rpcBody('cmod/Sessions.sessions', []))).json()
+
+  expect(tasks).toEqual({ jsonrpc: '2.0', id: 7, result: listed })
+  expect(sessions).toEqual({ jsonrpc: '2.0', id: 7, result: [{ id: 'planner', title: 'schema planning' }] })
+  expect(calls).toEqual([
+    ['cmod/Board', 'tasksList', ['person', { channel: 'inbox-tasks' }]],
+    ['cmod/Sessions', 'sessions', []],
+  ])
+})
+
+test("the inbox's forward refuses every call but the person's cmod/Board calls and cmod/Sessions.sessions, and sends none of them to cmod", async () => {
+  const { calls, cmodCall } = cmodRecorder({})
+  const { call } = await started({ cmodCall })
+
+  const drawn = await (await call('/api/rpc', rpcBody('cmod/UI.draw', ['planner', 'inbox', 'tasks']))).json()
+  const ended = await (await call('/api/rpc', rpcBody('cmod/Sessions.end', ['planner']))).json()
+  const claimed = await (await call('/api/rpc', rpcBody('cmod/Board.tasksClaim', ['planner', 'task-1']))).json()
+
+  expect(drawn).toEqual({ jsonrpc: '2.0', id: 7, error: { code: -32601, message: 'The inbox forwards only cmod/Board calls and cmod/Sessions.sessions to cmod, not cmod/UI.draw.' } })
+  expect(ended).toEqual({ jsonrpc: '2.0', id: 7, error: { code: -32601, message: 'The inbox forwards only cmod/Board calls and cmod/Sessions.sessions to cmod, not cmod/Sessions.end.' } })
+  expect(claimed).toEqual({ jsonrpc: '2.0', id: 7, error: { code: -32602, message: 'A cmod/Board call through the inbox acts as the person, so its first argument is "person", not "planner".' } })
+  expect(calls).toEqual([])
+})
+

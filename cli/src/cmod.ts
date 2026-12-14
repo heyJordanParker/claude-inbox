@@ -7,7 +7,7 @@ import { person } from '../../src/items/board.js'
 import { factsOf, type SessionsFacts } from '../../src/items/sessions.js'
 import type { TaskMessage } from '../../src/items/tasks.js'
 import { run } from './disk.js'
-import type { Provide, SessionChange, Sessions, SessionTasks } from './server.js'
+import type { CmodCall, Provide, SessionChange, Sessions, SessionTasks } from './server.js'
 
 export const cmodStore = `${process.env['XDG_DATA_HOME'] || `${homedir()}/.local/share`}/cmod`
 
@@ -22,6 +22,8 @@ export async function sessionSenders(): Promise<SessionsFacts> {
 let connecting: ReturnType<typeof connect> | undefined
 
 const connected = () => (connecting ??= connect())
+
+export const cmodCall: CmodCall = async (name, method, params) => (await connected()).call(name, method, [...params])
 
 export const provideInterfaces: Provide = async (board) => {
   const connection = await connected()

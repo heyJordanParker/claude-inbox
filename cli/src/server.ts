@@ -4,7 +4,7 @@ import { join, sep } from 'node:path'
 import type { Provided } from '../../node_modules/@cmodjs/core/mod.js'
 import { answer, dropNote, markRead, markUnread, Moved, NotOffered, remove, setNote, snooze, type Given } from '../../src/items/answers.js'
 import { isUnheard } from '../../src/items/heard.js'
-import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
+import { boardThreadOf, person, threadIdOf } from '../../src/items/board.js'
 import { deliveriesOf, isUnnamed, personOf, sessionsOf, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
 import { factsOf, leaseMs, renewLeaseMs, sessionsFileText, sessionsPath, type SessionFacts, type SessionsFacts } from '../../src/items/sessions.js'
 import { countsOf, type TaskMessage } from '../../src/items/tasks.js'
@@ -32,7 +32,10 @@ export type Options = {
   readonly provide?: Provide
   readonly sessions?: Sessions
   readonly tasks?: SessionTasks
+  readonly cmodCall?: CmodCall
 }
+
+export type CmodCall = (name: string, method: string, params: readonly unknown[]) => Promise<unknown>
 
 export type SessionChange = { readonly session: string; readonly part: string; readonly data?: Parameters<typeof factsOf>[0][number] | undefined }
 
@@ -139,6 +142,25 @@ async function bodyOf(request: Request): Promise<Readonly<Record<string, unknown
   return body as Readonly<Record<string, unknown>>
 }
 
+// The tracker's page cannot hold cmod serve's token, so the program forwards its cmod calls unchanged, as
+// kubectl proxy forwards the Kubernetes API. It answers only the person's cmod/Board calls and the session list.
+async function forwarded(cmodCall: CmodCall | undefined, body: Readonly<Record<string, unknown>>): Promise<Readonly<Record<string, unknown>>> {
+  const { id = null, method, params = [] } = body
+  const answer = (outcome: Readonly<Record<string, unknown>>) => ({ jsonrpc: '2.0', id, ...outcome })
+  const refused = (code: number, message: string) => answer({ error: { code, message } })
+  if (typeof method !== 'string' || !Array.isArray(params)) return refused(-32600, 'A forwarded call is a JSON-RPC 2.0 request with a method name and a list of params.')
+  const name = method.slice(0, method.lastIndexOf('.'))
+  const action = method.slice(method.lastIndexOf('.') + 1)
+  if (name !== 'cmod/Board' && method !== 'cmod/Sessions.sessions') return refused(-32601, `The inbox forwards only cmod/Board calls and cmod/Sessions.sessions to cmod, not ${method}.`)
+  if (name === 'cmod/Board' && params[0] !== person) return refused(-32602, `A cmod/Board call through the inbox acts as the person, so its first argument is "${person}", not ${JSON.stringify(params[0])}.`)
+  if (cmodCall === undefined) return refused(-32000, 'inbox serve is not connected to cmod serve, so it forwards no cmod call.')
+  try {
+    return answer({ result: await cmodCall(name, action, params) })
+  } catch (error) {
+    return refused(-32000, reasonOf(error))
+  }
+}
+
 function replyOf(body: Readonly<Record<string, unknown>>): Reply {
   const { text, labels, id } = body
   if (typeof text !== 'string' || text === '') throw new Refusal(400, '"text" must be the answer\'s words.')
@@ -161,7 +183,7 @@ function givenOf(body: Readonly<Record<string, unknown>>): Given {
   return { kind: kind as Given['kind'],...(option === undefined ? {} : { option }), ...(words === undefined ? {} : { words }) }
 }
 
-export async function serve({ store, port, senders: listSenders, repositoryOf, provide, sessions, tasks }: Options): Promise<Serving> {
+export async function serve({ store, port, senders: listSenders, repositoryOf, provide, sessions, tasks, cmodCall }: Options): Promise<Serving> {
   const tailnet = tailnetOf(process.env)
   const items = new Map<string, Item>()
   const person = new Map<string, Person>()
@@ -448,6 +470,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       const file = await provided.download(decodeURIComponent(attachment))
       return new Response(Buffer.from(file.data, 'base64'), { headers: { 'content-type': file.type, 'cache-control': 'private, max-age=31536000, immutable' } })
     }
+    if (pathname === '/api/rpc' && request.method === 'POST') return json(200, await forwarded(cmodCall, await bodyOf(request)))
     if (pathname === '/api/items' && request.method === 'GET') return compressed(request, [...items.values()])
     const [, thread] = threadReplyRoute.exec(pathname) ?? []
     if (thread !== undefined && request.method === 'POST') return json(200, await outbox.send(decodeURIComponent(thread), replyOf(await bodyOf(request))))
