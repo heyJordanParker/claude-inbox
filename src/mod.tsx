@@ -74,9 +74,9 @@ export const inbox = defineMod({
       setEditing(current, null)
       await Promise.all([page.close(), ...(left === undefined ? [] : [markRead(current, left)])])
     }
-    const filed = (current: Mod<InboxState>, id: string) => {
+    const filed = async (current: Mod<InboxState>, id: string): Promise<void> => {
       const item = itemsIn(current).find((each) => each.id === id)
-      if (!isWriting(current) || item === undefined) return void show(current, id, false)
+      if (!isWriting(current) || item === undefined) return show(current, id, false)
       current.toast.info(`"${titleOf(item)}" is in the inbox`, { action: { label: 'Open', onClick: () => show(current, id, true) } })
     }
     const linked = (current: Mod<InboxState>, id: string) => {

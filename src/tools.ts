@@ -54,7 +54,11 @@ function withTold(answer: string, told: readonly string[]): string {
   return [answer, ...told].join('\n\n')
 }
 
-export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, id: string) => void): Job<Tool, InboxState>[] {
+async function opened(mod: Mod<InboxState>, id: string, shown: (mod: Mod<InboxState>, id: string) => Promise<void>): Promise<void> {
+  await shown(mod, id).catch((error: unknown) => mod.log(`could not open the inbox on ${id}, so the item waits in the list: ${messageOf(error)}`, { level: 'warning' }))
+}
+
+export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, id: string) => Promise<void>): Job<Tool, InboxState>[] {
   const inboxTool: InboxTool = (name, description, schema, execute, isDeferred) =>
     tool<typeof schema, InboxState>({
       name,
@@ -94,7 +98,7 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
       }),
       rulebookCheck(mod, told),
     )
-    shown(mod, item.id)
+    await opened(mod, item.id, shown)
     const finished = delivered.length === 0 ? '' : ` It delivers ${delivered.map((each) => each.id).join(', ')}, which leave the user's list with it.`
     return withTold(`The inbox holds the ${item.kind} "${declared.title}" as ${item.id}, and shows it to the user.${finished} This session is subscribed, so the answer arrives here as a prompt. ${await linkLine(mod, item)}`, told)
   }
@@ -149,7 +153,7 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
           },
           rulebookCheck(mod, told),
         )
-        shown(mod, revised.id)
+        await opened(mod, revised.id, shown)
         return withTold(`Revised ${revised.id} to revision ${revisionNumber(revisionOf(revised))}, and the inbox shows it to the user. ${await linkLine(mod, revised)}`, told)
       },
     ),
