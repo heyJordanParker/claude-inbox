@@ -8,7 +8,7 @@ import { boardThreadOf, threadIdOf } from '../../src/items/board.js'
 import { deliveriesOf, isUnnamed, personOf, sessionsOf, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
 import { factsOf, leaseMs, renewLeaseMs, sessionsFileText, sessionsPath, type SessionFacts, type SessionsFacts } from '../../src/items/sessions.js'
 import { countsOf, type TaskMessage } from '../../src/items/tasks.js'
-import { itemOf, itemPath, readerOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
+import { itemOf, itemPath, readerOf, reasonOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
 import style from '../build/style.txt' with { type: 'file' }
@@ -211,13 +211,13 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       if (!isRenewal && text === writtenSessions) return
       writtenSessions = text
       await store.disk.write(sessionsPath(store.folder), sessionsFileText({ holder, renewedAt: new Date().toISOString(), durationMs: leaseMs }, facts))
-    }).catch((error: unknown) => console.error('inbox serve could not write sessions.json, so sessions read the session titles written before:', error))
+    }).catch((error: unknown) => console.error(`inbox serve could not write sessions.json, so sessions read the session titles written before: ${reasonOf(error)}`))
     return writing
   }
 
   const loadTasks = async (session: string): Promise<void> => {
     if (tasks === undefined || taskLists.has(session)) return
-    const listed = await tasks.list(session).catch((error: unknown) => (console.error(`inbox serve could not list the tasks of session ${session}, so the Sessions widget shows none for it:`, error), undefined))
+    const listed = await tasks.list(session).catch((error: unknown) => (console.error(`inbox serve could not list the tasks of session ${session}, so the Sessions widget shows none for it: ${reasonOf(error)}`), undefined))
     if (listed !== undefined) taskLists.set(session, new Map(listed.map((task) => [task.id, task])))
   }
 
@@ -245,7 +245,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
         hasListed = true
         await setFacts({ ...listed, ...named })
       })
-      .catch((error: unknown) => console.error('inbox serve could not list the sessions, so items keep the session titles read before:', error))
+      .catch((error: unknown) => console.error(`inbox serve could not list the sessions, so items keep the session titles read before: ${reasonOf(error)}`))
       .finally(() => {
         learning = undefined
         if (!listsAgain) return
@@ -261,7 +261,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       const read = await sessions?.sender(session)
       if (read !== undefined && (versions.get(session) ?? 0) === version) await setFacts({ ...facts, [session]: read[session] ?? { ...(facts[session] ?? { title: '' }), isRunning: false } })
     } catch (error) {
-      console.error(`inbox serve could not read session ${session}, so its items keep the title read before:`, error)
+      console.error(`inbox serve could not read session ${session}, so its items keep the title read before: ${reasonOf(error)}`)
     } finally {
       processing.delete(session)
       if (dirty.delete(session)) enqueue(session)
@@ -517,7 +517,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       clearInterval(renewing)
       if (hasListed) {
         await writing
-        await store.disk.write(sessionsPath(store.folder), sessionsFileText({ holder: null, renewedAt: new Date().toISOString(), durationMs: leaseMs }, facts)).catch((error: unknown) => console.error('inbox serve could not release its lease in sessions.json, so sessions trust it until the lease runs out:', error))
+        await store.disk.write(sessionsPath(store.folder), sessionsFileText({ holder: null, renewedAt: new Date().toISOString(), durationMs: leaseMs }, facts)).catch((error: unknown) => console.error(`inbox serve could not release its lease in sessions.json, so sessions trust it until the lease runs out: ${reasonOf(error)}`))
       }
       for (const stream of streams) stream.close()
       streams.clear()
