@@ -2,9 +2,9 @@ import { expect, setSystemTime, test } from 'bun:test'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { BelowPrompt, defineMod, ToolCall, ToolGroup, ToolResult, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
+import { BelowPrompt, CommandOutput, defineMod, ToolCall, ToolGroup, ToolResult, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod } from '../node_modules/@cmodjs/core/testing.js'
-import { chartSource, metricTone, sparkline, type Block } from '../src/progress.js'
+import { chartSource, metricTone, snapshotOf, sparkline, type Block, type Stamped } from '../src/progress.js'
 import { inbox } from '../src/mod.js'
 
 const dataFolder = '/test/home/.local/share/cmod/data/inbox'
@@ -51,7 +51,7 @@ function tested(files: Readonly<Record<string, string>> = {}) {
   return { mod, fileTicked }
 }
 
-const stamped = (blocks: readonly object[]) => blocks.map((each) => ({ ...each, at: expect.any(String) }))
+const stamped = (blocks: readonly object[]): readonly Stamped[] => blocks.map((each) => ({ ...each, at: expect.any(String) }) as Stamped)
 
 const stored = async (mod: ReturnType<typeof tested>['mod'], session: string) => JSON.parse((await mod.fakes.fs.read?.(`${dataFolder}/progress/${session}.json`)) ?? 'null') as unknown
 
@@ -61,7 +61,7 @@ test('the progress tool sets each block by its key, keeps the blocks it is not g
   const blocked = { key: 'blocked', ...note }
   const tests = { key: 'tests', ...bar }
 
-  expect(await mod.callTool('progress', { blocks: [release, blocked] })).toEqual({ result: "Set this session's progress." })
+  expect(snapshotOf(resultOf(await mod.callTool('progress', { blocks: [release, blocked] })))).toEqual({ session: 'test-session', blocks: stamped([release, blocked]), at: expect.any(String) })
   await mod.callTool('progress', { blocks: [tests] })
   await mod.callTool('progress', { blocks: [{ ...release, current: 2 }] })
   expect(mod.state.memory.progress?.blocks).toEqual(stamped([{ ...release, current: 2 }, blocked, tests]))
@@ -114,15 +114,12 @@ test('each block shows how long ago it was set, and a block set again starts its
   expect(lines.find((line) => line.includes("Bun's stream stalls"))).toContain('12m')
 })
 
-test('the row below the prompt shows the first progress block and how many more there are, and nothing without progress', async () => {
+test('the row below the prompt shows nothing of the progress', async () => {
   const { mod } = tested()
-  const before = await mod.lines(BelowPrompt)
 
   await mod.callTool('progress', { blocks: [bar, note, steps] })
-  const row = (await mod.lines(BelowPrompt)).find((line) => line.includes('Tests'))
 
-  expect(before.some((line) => line.includes('more'))).toBe(false)
-  expect(row).toMatch(/Tests .*121 of 164 .*\+2 more/)
+  expect((await mod.lines(BelowPrompt)).filter((line) => /Tests|121 of 164|more/.test(line))).toEqual([])
 })
 
 test('a block with no key is keyed by its label, else by its kind and its place among blocks of that kind, and an empty call clears every block', async () => {
@@ -181,7 +178,7 @@ test('a progress folder the mod cannot list leaves every inbox tool working', as
     return (await list?.(path)) ?? []
   }
 
-  expect(await mod.callTool('progress', { blocks: [note] })).toEqual({ result: "Set this session's progress." })
+  expect(snapshotOf(resultOf(await mod.callTool('progress', { blocks: [note] })))?.blocks).toEqual(stamped([{ key: 'note-1', ...note }]))
   expect(mod.state.memory.progress?.blocks).toEqual(stamped([{ key: 'note-1', ...note }]))
 })
 
@@ -251,41 +248,76 @@ test('inbox progress exits 2 with the reason on a bad block, and writes nothing'
   }
 })
 
-const toolCall = (tool: string, isExpanded?: boolean) => ({ tool_use_id: 'toolu_1', tool, input: { blocks: [note] }, isRunning: false, isErrored: false, isInterrupted: false, ...(isExpanded === undefined ? {} : { isExpanded }) })
+const progressTool = 'mcp__inbox__progress'
 
-const toolResult = (tool: string, isExpanded?: boolean) => ({ tool_use_id: 'toolu_1', tool, output: "Set this session's progress.", isErrored: false, ...(isExpanded === undefined ? {} : { isExpanded }) })
+const toolCall = (tool: string, output: unknown, isExpanded?: boolean) => ({ tool_use_id: 'toolu_1', tool, input: { blocks: [note] }, output, isRunning: false, isErrored: false, isInterrupted: false, ...(isExpanded === undefined ? {} : { isExpanded }) })
+
+const toolResult = (tool: string, output: unknown, isExpanded?: boolean) => ({ tool_use_id: 'toolu_1', tool, output, isErrored: false, ...(isExpanded === undefined ? {} : { isExpanded }) })
+
+const commandOutput = (command: string, text: string) => ({ command, args: '', text, isErrored: false })
 
 const unstyled = () => testMod(defineMod({ name: 'unstyled', state: {}, setup: () => undefined }))
 
-test('a progress call and its result draw no rows in the chat', async () => {
-  const { mod } = tested()
+const replied = (reply: Awaited<ReturnType<ReturnType<typeof tested>['mod']['type']>>): string => (typeof reply === 'string' ? reply : (reply?.text ?? ''))
 
-  expect(await mod.lines(ToolCall, toolCall('mcp__inbox__progress'))).toEqual([])
-  expect(await mod.lines(ToolResult, toolResult('mcp__inbox__progress'))).toEqual([])
-  expect(await mod.lines(ToolCall, toolCall('mcp__inbox__progress', false))).toEqual([])
+const resultOf = (answer: unknown): string => (typeof answer === 'object' && answer !== null && 'result' in answer && typeof answer.result === 'string' ? answer.result : '')
+
+test("each progress call draws the session's whole progress as a card in the chat, the progress as of that call, and its result draws no row", async () => {
+  const { mod } = tested()
+  const first = resultOf(await mod.callTool('progress', { blocks: [{ key: 'tests', ...bar }] }))
+  const second = resultOf(await mod.callTool('progress', { blocks: [{ key: 'tests', ...bar, done: 164 }, note] }))
+
+  const earlier = await mod.lines(ToolCall, toolCall(progressTool, first))
+  const later = await mod.lines(ToolCall, toolCall(progressTool, [{ type: 'text', text: second }]))
+
+  expect(earlier[0]).toContain('Progress')
+  expect(earlier.some((line) => line.includes('121 of 164'))).toBe(true)
+  expect(earlier.some((line) => line.includes("Bun's stream stalls"))).toBe(false)
+  expect(later.some((line) => line.includes('164 of 164'))).toBe(true)
+  expect(later.some((line) => line.includes("Bun's stream stalls"))).toBe(true)
+  expect(await mod.lines(ToolResult, toolResult(progressTool, second))).toEqual([])
 })
 
-test('every other tool and an expanded progress call draw as many rows as Claude Code draws for them', async () => {
+test('/progress draws the current progress as a card in the chat, the blocks a command set included, and says when none is set', async () => {
   const { mod } = tested()
+  const empty = await mod.type('/progress')
+  await mod.callTool('progress', { blocks: [steps] })
+  await mod.fakes.fs.write?.(`${dataFolder}/progress/test-session.json`, JSON.stringify({ session: 'test-session', blocks: [{ key: 'steps-1', ...steps, at: '2026-12-15T01:00:00.000Z' }, { key: 'tests', ...bar, at: '2026-12-15T01:02:00.000Z' }], at: '2026-12-15T01:02:00.000Z' }))
+  const reply = await mod.type('/progress')
+
+  const card = await mod.lines(CommandOutput, commandOutput('progress', `inbox: ${replied(reply)}`))
+
+  expect(await mod.lines(CommandOutput, commandOutput('progress', replied(empty)))).toEqual(['  ⎿  No progress is set.'])
+  expect(card.some((line) => line.includes('Test'))).toBe(true)
+  expect(card.some((line) => line.includes('121 of 164'))).toBe(true)
+})
+
+test('a progress call folded into a group draws its card under the group, and a group of progress calls only the card', async () => {
+  const { mod } = tested()
+  const claudeCode = unstyled()
+  const result = resultOf(await mod.callTool('progress', { blocks: [bar] }))
+  const call = (tool: string) => ({ tool_use_id: 'toolu_1', tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false, output: tool === progressTool ? result : 'read' })
+  const group = (tools: readonly string[], isExpanded: boolean) => ({ calls: tools.map(call), isActive: false, isExpanded })
+  const card = await mod.lines(ToolCall, toolCall(progressTool, result))
+  const mixed = group(['Read', progressTool], false)
+
+  expect(await mod.lines(ToolGroup, group([progressTool, progressTool], false))).toEqual(card)
+  expect(await mod.lines(ToolGroup, mixed)).toEqual([...(await claudeCode.lines(ToolGroup, mixed)), ...card])
+  expect(await mod.lines(ToolGroup, group([progressTool], true))).toEqual(await claudeCode.lines(ToolGroup, group([progressTool], true)))
+  expect(await mod.lines(ToolGroup, group(['Read', 'Grep'], false))).toEqual(await claudeCode.lines(ToolGroup, group(['Read', 'Grep'], false)))
+})
+
+test("ctrl+o, every other tool, every other command, and a row from before the card draw as Claude Code draws them", async () => {
+  const { mod } = tested()
+  const result = resultOf(await mod.callTool('progress', { blocks: [bar] }))
   const rows = async (drawing: Pick<typeof mod, 'lines'>) => [
-    (await drawing.lines(ToolCall, toolCall('mcp__inbox__propose'))).length,
-    (await drawing.lines(ToolResult, toolResult('mcp__inbox__propose'))).length,
-    (await drawing.lines(ToolCall, toolCall('mcp__inbox__progress', true))).length,
-    (await drawing.lines(ToolResult, toolResult('mcp__inbox__progress', true))).length,
+    await drawing.lines(ToolCall, toolCall('mcp__inbox__propose', 'Filed.')),
+    await drawing.lines(ToolResult, toolResult('mcp__inbox__propose', 'Filed.')),
+    await drawing.lines(ToolCall, toolCall(progressTool, result, true)),
+    await drawing.lines(ToolResult, toolResult(progressTool, result, true)),
+    await drawing.lines(ToolCall, toolCall(progressTool, "Set this session's progress.")),
+    await drawing.lines(CommandOutput, commandOutput('cost', 'Total cost: $0.12')),
   ]
 
   expect(await rows(mod)).toEqual(await rows(unstyled()))
-  expect(await rows(mod)).not.toContain(0)
-})
-
-test('a group of only progress calls draws no row, ctrl+o still shows it, and a group with other calls draws as it was, never unfolded', async () => {
-  const { mod } = tested()
-  const claudeCode = unstyled()
-  const call = (tool: string) => ({ tool_use_id: 'toolu_1', tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false })
-  const group = (tools: readonly string[], isExpanded: boolean) => ({ calls: tools.map(call), isActive: false, isExpanded })
-
-  expect(await mod.lines(ToolGroup, group(['mcp__inbox__progress', 'mcp__inbox__progress'], false))).toEqual([])
-  expect(await mod.lines(ToolGroup, group(['mcp__inbox__progress'], true))).toEqual(await claudeCode.lines(ToolGroup, group(['mcp__inbox__progress'], true)))
-  expect(await mod.lines(ToolGroup, group(['Read', 'mcp__inbox__progress'], false))).toEqual(await claudeCode.lines(ToolGroup, group(['Read', 'mcp__inbox__progress'], false)))
-  expect(await mod.lines(ToolGroup, group(['Read', 'Grep'], false))).toEqual(await claudeCode.lines(ToolGroup, group(['Read', 'Grep'], false)))
 })

@@ -156,9 +156,21 @@ Progress
 
 Three widgets show the gist without a view, and you place each in Settings, under cmod, Widgets: the goal with tasks done below the prompt, the active task under the spinner, and every running session's goal on the Dashboard. Pressing the goal or the task opens the Tasks view. The "Show or hide the session's goal, tasks, and progress" hotkey starts unbound, and you pick its key in Settings, under inbox, Hotkeys, or with `cmod hotkeys set inbox tasks <combo>`.
 
-## Progress stays out of the chat
+## Progress shows in the chat
 
-An agent keeps its session's progress in the inbox instead of repeating it in its replies, and the Tasks view shows it. It sets blocks with the `progress` tool: a bar, a checklist, a note, a table, and the `steps` and `tasks` presets. Each block has a key, and a call replaces only the blocks with the keys it gives and the keys it removes, so a test run's block never wipes the agent's others. The call and its result draw no row in the chat, and ctrl+o still shows them.
+An agent keeps its session's progress in the inbox instead of repeating it in its replies. It sets blocks with the `progress` tool: a bar, a metric, a chart, a checklist, a note, a table, and the `steps` and `tasks` presets. Each block has a key, and a call replaces only the blocks with the keys it gives and the keys it removes, so a test run's block never wipes the agent's others.
+
+Each call draws the session's whole progress as a card in the chat, as Claude Code draws its to-do list, and the card keeps the progress as it was then. Type `/progress` to draw the current progress at any time, as `/context` draws the context window. ctrl+o shows the raw call, and the Tasks view shows the progress too.
+
+```text
+⏺ Progress
+  ⎿  Tests ████████████████████████████████████████ 266 of 266 4m
+     p95 load  290 ms  target 300 ms or lower                  2m
+     Release                                                   2m
+       ☑ build
+       ☑ tag
+       ☐ publish
+```
 
 A long command, such as a test run, updates its own block while it runs, with no tool call, and takes it away when it is done:
 
@@ -187,7 +199,7 @@ It sets the progress of the session `cmod sessions current` names, or of the one
 | `finish` | Marks an active task done, with the evidence that shows it works |
 | `wait` | Makes a task wait on your answer to an open inbox item, or after another task in the same list |
 | `drop` | Drops a planned or active task with the reason, unless its template marks it required |
-| `progress` | Sets this session's progress blocks by their keys, with no row in the chat |
+| `progress` | Sets this session's progress blocks by their keys, and draws the whole progress as a card in the chat |
 
 Claude sees each as `mcp__inbox__<tool>`. A project adds its own checks as ordinary `PreToolUse` hooks with the matcher `mcp__inbox__.*`. A hook that exits with code 2 refuses the call, and its stderr reaches the agent.
 

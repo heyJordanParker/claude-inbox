@@ -256,6 +256,22 @@ function parseProgress(session: string, text: string): Progress {
   return { session, blocks: blocks.map((each, index) => ({ ...each, at: ats[index] ?? fileAt })), at: fileAt }
 }
 
+export function snapshotText(progress: Progress): string {
+  return `\`\`\`json\n${JSON.stringify(progress)}\n\`\`\``
+}
+
+function textOf(output: unknown): string {
+  if (typeof output === 'string') return output
+  return Array.isArray(output) ? output.map((each) => (isObject(each) && typeof each['text'] === 'string' ? each['text'] : '')).join('') : ''
+}
+
+export function snapshotOf(output: unknown): Progress | undefined {
+  const json = /```json\n(\{.*\})\n```/s.exec(textOf(output))?.[1]
+  if (json === undefined) return undefined
+  const stored: unknown = JSON.parse(json)
+  return isObject(stored) && typeof stored['session'] === 'string' ? parseProgress(stored['session'], json) : undefined
+}
+
 export async function storedProgress(store: Store, session: string): Promise<Progress | undefined> {
   const path = progressPath(store, session)
   return (await store.disk.exists(path)) ? parseProgress(session, await store.disk.read(path)) : undefined

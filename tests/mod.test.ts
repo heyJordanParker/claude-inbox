@@ -293,7 +293,7 @@ const mockPage = '<!doctype html><html><head><style>button { color: var(--primar
 
 test('a page drawing stores its HTML in the item, from html or from a project file, and keeps an https link', async () => {
   const mod = tested({ files: { '/work/docs/mock.html': mockPage } })
-  const given = { kind: 'page', title: 'The tracker, clickable', height: 520 }
+  const given = { kind: 'page' as const, title: 'The tracker, clickable', height: 520 }
 
   const inline = await filed(mod, 'propose', withIdeas([...solution.ideas, { idea: 'Press c to create a task.', drawing: { ...given, html: mockPage } }]))
   const fromFile = await filed(mod, 'propose', withIdeas([...solution.ideas, { idea: 'Press c to create a task.', drawing: { ...given, path: 'docs/mock.html' } }]))
