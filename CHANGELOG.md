@@ -4,6 +4,8 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-15
+
 ### Added
 
 - An agent's progress update draws the session's whole progress as a card in the chat, where the update happened, as Claude Code draws its to-do list. A card keeps the progress as it was then, after a resume too, and ctrl+o shows the raw call.
