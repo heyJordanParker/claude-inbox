@@ -338,7 +338,8 @@ function parsePreferences(value, path) {
   if (value !== undefined && (!isObject(value) || preferenceKeys.some((key) => value[key] !== undefined && typeof value[key] !== "boolean")))
     throw new Error(`${path} is not a map of cmod's preferences to true or false. Delete it, and cmod uses its defaults.`);
   const saved = isObject(value) ? value : {};
-  return { showsInstalledModErrors: saved["showsInstalledModErrors"] === true, servesWebUi: saved["servesWebUi"] === true, servesTailnet: saved["servesTailnet"] !== false, servesApi: saved["servesApi"] === true, runsAgentsAsSessions: saved["runsAgentsAsSessions"] === true, roundsBarEnds: saved["roundsBarEnds"] === true };
+  const until = saved["profileServeUntil"];
+  return { showsInstalledModErrors: saved["showsInstalledModErrors"] === true, servesWebUi: saved["servesWebUi"] === true, servesTailnet: saved["servesTailnet"] !== false, servesApi: saved["servesApi"] === true, runsAgentsAsSessions: saved["runsAgentsAsSessions"] === true, roundsBarEnds: saved["roundsBarEnds"] === true, ...typeof until === "string" && !Number.isNaN(Date.parse(until)) ? { profileServeUntil: until } : {} };
 }
 var nerdFontTerminals = ["herdr", "ghostty", "WezTerm"];
 function isNerdFontTerminal({ program, ...set }) {
@@ -363,7 +364,7 @@ function readHotkeys(hotkeys) {
     throw new Error(`package.json "cmod.hotkeys" is not a map of hotkeys to their title and optional default combo. ${fix}`);
   return { hotkeys: checkHotkeys('package.json "cmod"', hotkeys) };
 }
-var coreVersion = "20.18.14";
+var coreVersion = "20.21.9";
 var oldestCmodVersion = "20.13.0";
 function hotkeyCommand(mod, hotkey) {
   return `${mod}--${hotkey}`;
@@ -799,7 +800,7 @@ async function answerCall(name, api, e) {
   }
 }
 function dependencyCalls(claude, within) {
-  const methodsOf = (to) => new Proxy({}, { get: (_methods, method) => typeof method === "string" && method !== "then" ? (input) => within(`mod.dependencies.${to}.${method}`, claude.cmod.call({ to, method, input })) : undefined });
+  const methodsOf = (to) => new Proxy({}, { get: (_methods, method) => typeof method === "string" && method !== "then" ? (input) => within(`mod.dependencies.${to}.${method}`, whileInstalling(to, () => claude.cmod.call({ to, method, input }), claude.clock.after, callDeadline.ms)) : undefined });
   return new Proxy({}, { get: (_dependencies, to) => typeof to === "string" && to !== "then" ? methodsOf(to) : undefined });
 }
 function withBareRefusals(claude) {
@@ -828,18 +829,22 @@ function noMethod(name, method) {
 function isNoMethod(name, method, error) {
   return messageOf(error).endsWith(noMethod(name, method));
 }
+var installingText = " is installing. Try again when it's ready.";
 function stillInstalling(name) {
-  return `${name} is installing. Try again when it's ready.`;
+  return `${name}${installingText}`;
 }
 function isStillInstalling(name, error) {
   return messageOf(error).endsWith(stillInstalling(name));
 }
-async function whileCmodInstalls(call, after, givesUpMs) {
+function whileCmodInstalls(call, after, givesUpMs) {
+  return whileInstalling(cmodPluginName, call, after, givesUpMs);
+}
+async function whileInstalling(to, call, after, givesUpMs) {
   for (let waited = 0;; waited += installRetryMs) {
     try {
       return await call();
     } catch (error) {
-      if (!isStillInstalling(cmodPluginName, error) || waited >= givesUpMs)
+      if (!isStillInstalling(to, error) || waited >= givesUpMs)
         throw error;
       await new Promise((resolve) => after(installRetryMs, resolve));
     }
@@ -3260,9 +3265,13 @@ function createProviders({ name, call, changed, after, report }) {
     }
     return method === interfaceMethods.provided && asked.program === undefined ? run(asked) : undefined;
   };
+  const listening = new Map;
   const client = (named, identity) => providerClient(named, identity, (method, args) => {
     const asked = { interface: named, method, args, ...identity };
-    return beforeDeadline({ after }, callDeadline, methodName(named, method), () => identity.mod === name && identity.program === undefined ? run(asked) : call(identity.program === undefined ? identity.mod : cmodPluginName, interfaceMethods.provided, asked));
+    return beforeDeadline({ after }, callDeadline, methodName(named, method), async () => {
+      await Promise.all(listening.get(named) ?? []);
+      return identity.mod === name && identity.program === undefined ? run(asked) : call(identity.program === undefined ? identity.mod : cmodPluginName, interfaceMethods.provided, asked);
+    });
   }, (kind, event, matcher, listener, options) => {
     const id = `${named}#${nextListener += 1}`;
     heard.set(id, listener);
@@ -3272,6 +3281,10 @@ function createProviders({ name, call, changed, after, report }) {
       heard.delete(id);
       report(error);
     });
+    const pending = listening.get(named) ?? new Set;
+    pending.add(ready);
+    listening.set(named, pending);
+    ready.then(() => pending.delete(ready));
     return {
       ready,
       remove() {
@@ -5068,6 +5081,12 @@ function createUi({ name, claude, router, report, announce, mod, borrowed, nextD
     markdownIn,
     markdownDrawing,
     restyled: (stylers) => hear(stylers, true),
+    told: async () => {
+      if (queued === undefined)
+        return;
+      isCooling = false;
+      await tellQueued();
+    },
     relisted() {
       send({ parts: partList() });
     },
@@ -5926,7 +5945,10 @@ function drawnParts({ claude, report, press }) {
       if (isRefill && isUnanswered(error))
         return true;
       report(`draw:${mod}`, `${name} drew nothing`, error);
-      return keep(drawn.get(key)?.data ?? null, messageOf(error));
+      if (!isUnanswered(error))
+        return keep(drawn.get(key)?.data ?? null, messageOf(error));
+      claude.ui.invalidate("ui.render");
+      return false;
     }).finally(() => drawing.delete(key));
     drawing.set(key, pending);
     return pending;
@@ -6319,6 +6341,7 @@ function createLifecycle(definition, permissionRoutes = () => {
   let imports;
   let raise;
   let settingsLoaded;
+  let told;
   let failure;
   let pluginOptions = options;
   let drawCount = 0;
@@ -6524,6 +6547,7 @@ function createLifecycle(definition, permissionRoutes = () => {
     imports = active.imports;
     raise = active.raise;
     settingsLoaded = active.settingsLoaded;
+    told = active.area.told;
     router = activeRouter;
     phase = "active";
     stopWatchingRecord();
@@ -6832,6 +6856,9 @@ ${String(asked.input.session)}`, asked);
     },
     async settingsLoaded() {
       await settingsLoaded?.();
+    },
+    async told() {
+      await told?.();
     },
     async start(claudeCalls, read) {
       if (runtime !== undefined)
@@ -7432,8 +7459,8 @@ async function createMod(definition, runtime) {
     ...servedParts === undefined ? {} : { parts: servedParts }
   });
   const heardSession = async () => {
-    const held = await claude.cmod.call({ to: cmodPluginName, method: conversationMethods.currentSession, input: null }).catch((error) => {
-      if (!isStillInstalling(cmodPluginName, error) && !isNoMethod(cmodPluginName, conversationMethods.currentSession, error))
+    const held = await whileCmodInstalls(() => claude.cmod.call({ to: cmodPluginName, method: conversationMethods.currentSession, input: null }), claude.clock.after, callDeadline.ms).catch((error) => {
+      if (!isNoMethod(cmodPluginName, conversationMethods.currentSession, error))
         claude.ui.warn("session:held", `${definition.name} starts before it heard its session's metadata: ${messageOf(error)}`);
       return null;
     });
@@ -7583,7 +7610,7 @@ async function startMod($, eventInput, passOn) {
       append: (args) => $.session.append(args),
       send: (args) => $.session.send(args)
     },
-    prompt: { submit: (args) => $.prompt.submit(args) },
+    prompt: { submit: (args) => $.prompt.submit(args), read: () => $.prompt.read() },
     turn: { abort: (args) => $.turn.abort(args) },
     model: { complete: (request, options) => $.model.complete(request, options) },
     command: { register: (command) => $.command.register(command), list: () => $.command.list(), run: (args) => $.command.run(args) },
@@ -8330,7 +8357,7 @@ function plainText(node) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/deep-compare-strict.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/deep-compare-strict.js
 function deepCompareStrict(a, b) {
   const typeofa = typeof a;
   if (typeofa !== typeof b) {
@@ -8370,7 +8397,7 @@ function deepCompareStrict(a, b) {
   }
   return a === b;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/pointer.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/pointer.js
 function encodePointer(p) {
   return encodeURI(escapePointer(p));
 }
@@ -8378,7 +8405,7 @@ function escapePointer(p) {
   return p.replace(/~/g, "~0").replace(/\//g, "~1");
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/dereference.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/dereference.js
 var schemaArrayKeyword = {
   prefixItems: true,
   items: true,
@@ -8498,7 +8525,7 @@ function dereference(schema, lookup = Object.create(null), baseURI = initialBase
   }
   return lookup;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/format.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/format.js
 var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
 var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 var TIME = /^(\d\d):(\d\d):(\d\d)(\.\d+)?(z|[+-]\d\d(?::?\d\d)?)?$/i;
@@ -8590,14 +8617,14 @@ function regex(str) {
     return false;
   }
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/types.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/types.js
 var OutputFormat;
 (function(OutputFormat) {
   OutputFormat[OutputFormat["Flag"] = 1] = "Flag";
   OutputFormat[OutputFormat["Basic"] = 2] = "Basic";
   OutputFormat[OutputFormat["Detailed"] = 4] = "Detailed";
 })(OutputFormat || (OutputFormat = {}));
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/ucs2-length.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/ucs2-length.js
 function ucs2length(s) {
   let result = 0;
   let length = s.length;
@@ -8615,7 +8642,7 @@ function ucs2length(s) {
   }
   return result;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/validate.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/validate.js
 function validate(instance, schema, draft = "2019-09", lookup = dereference(schema), shortCircuit = true, recursiveAnchor = null, instanceLocation = "#", schemaLocation = "#", evaluated = Object.create(null)) {
   if (schema === true) {
     return { valid: true, errors: [] };
@@ -9373,7 +9400,7 @@ Known schemas:
   }
   return { valid: errors.length === 0, errors };
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/validator.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/validator.js
 class Validator {
   schema;
   draft;
@@ -15200,7 +15227,7 @@ function renderMermaidASCII(text, options = {}) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/drawings.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/drawings.ts
 var kinds = { files: "Files", api: "API", diff: "Diff", table: "Data", diagram: "Diagram", example: "Example", page: "Page" };
 var changeWords = { add: "added", edit: "edited", remove: "removed" };
 var diagramKinds = { graph: "flowchart", flowchart: "flowchart", sequenceDiagram: "sequence", stateDiagram: "state", "stateDiagram-v2": "state", classDiagram: "class", erDiagram: "entities", "xychart-beta": "chart" };
@@ -15360,7 +15387,7 @@ function drawnDiagram(mermaid) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/item.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/item.ts
 var longestTitle = 32;
 function titleOf(title, agent, project, session) {
   const line = title.split(`
@@ -15579,7 +15606,7 @@ function whereLine(project, isDiff) {
   return isDiff ? `what the work changed in ${projectName(project)}` : `in ${projectName(project)}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/markdown.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/markdown.ts
 var format3 = 7;
 function authorOf({ session, agent }) {
   return { session, ...agent === undefined ? {} : { agent } };
@@ -16115,7 +16142,7 @@ function parsePerson(id, text) {
   return { notes, answers, lastRead: field(fields, "lastRead", what, isCount) - 1, ...snoozedUntil === undefined ? {} : { snoozedUntil }, ...removedAt === undefined ? {} : { removedAt } };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/store.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/store.ts
 function storeIn(dataFolder, disk) {
   return { folder: dataFolder, items: `${dataFolder}/items`, revisions: `${dataFolder}/revisions`, person: `${dataFolder}/person`, changed: `${dataFolder}/changed`, deliveringSince: `${dataFolder}/delivering-since`, disk };
 }
@@ -16324,7 +16351,7 @@ function newId(title, taken) {
       return `${slug}-${index}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/progress.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/progress.ts
 class Invalid extends Error {
 }
 function validateSession(session) {
@@ -16584,7 +16611,7 @@ async function setProgress(store, rename, session, blocks, remove) {
   return progress;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/heard.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/heard.ts
 function marksIn(heard, id, start) {
   const known = heard[id];
   if (known === undefined)
@@ -16650,7 +16677,7 @@ function unfollowedWarning(item) {
   return { message: `No running session follows "${current2(item).title}"`, description: "Your answer is kept with the item, and reaches its session when it resumes." };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/board.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/board.ts
 var channel = "inbox:items";
 var idPrefix = "inbox:";
 var followsKey = (session) => `follows.${session}`;
@@ -16735,7 +16762,7 @@ function viewHolding(offered, from, id, itemsIn) {
   return offered.find((each) => holds(each.id))?.id ?? from;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/sessions.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/sessions.ts
 function sessionsPath(folder) {
   return `${folder}/sessions.json`;
 }
@@ -16786,7 +16813,7 @@ function taskCountsIn(file, now) {
   return Object.fromEntries(Object.entries(file.sessions).flatMap(([id, facts]) => facts.tasks === undefined ? [] : [[id, facts.tasks]]));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/tasks.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/tasks.ts
 var taskChannel = "inbox-tasks";
 var states = { ready: "planned", waiting: "waiting after", claimed: "active", blocked: "waiting on you", completed: "done" };
 function fieldsOf(task) {
@@ -16800,7 +16827,7 @@ function countsOf(tasks) {
   return { done: kept.filter((task) => stateOf(task) === "done").length, tasks: kept.length, waitingOnYou: kept.filter((task) => stateOf(task) === "waiting on you").length };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/tasks.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/tasks.ts
 var leaseSeconds = 3600;
 var renewMs = 20 * 60000;
 function isClosed(task) {
@@ -16907,7 +16934,7 @@ async function tellHolder(task, text) {
   await tell(text, holder === sessions.current.id ? sessions.current : await sessions.get(SessionId.parse(holder)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/actions.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/actions.ts
 function author() {
   const { id, agentType } = sessions.current;
   return { session: id, ...agentType === undefined ? {} : { agent: agentType } };
@@ -17166,7 +17193,7 @@ async function deliver(mod) {
   await Promise.all(itemsIn(mod).map((item) => deliverItem(mod, item.id, sending)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/tree.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/tree.ts
 function letter(index) {
   const own = String.fromCharCode(65 + index % 26);
   return index < 26 ? own : `${letter(Math.floor(index / 26) - 1)}${own}`;
@@ -17548,7 +17575,7 @@ function earlierNotes(item, person) {
   return person.notes.filter((note) => note.kept !== undefined || noteOn(item, person, note.path) !== note);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/answers.ts
 class Moved extends Error {
 }
 
@@ -17633,7 +17660,7 @@ function actionsOf(item, person, { hasNext, isCommenting }) {
   return [...request, ...closing, ...reject, ...comment, ...next];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/answers.ts
 var sending = new Set;
 async function answer2(mod, id, seen, given) {
   if (sending.has(id))
@@ -17820,7 +17847,7 @@ function forget(mod, id) {
   mod.state.session.folds = Object.fromEntries(Object.entries(mod.state.session.folds).filter(([key]) => !key.startsWith(`${id}:`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/timed.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/timed.ts
 var slowMs = 200;
 function timed(mod, name, run) {
   return (...args) => {
@@ -17833,7 +17860,7 @@ function timed(mod, name, run) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/gates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/gates.ts
 var checklistTools = /^(TaskCreate|TaskUpdate|TaskList|TaskGet|TodoWrite)$/;
 var checklistRefusal = "Claude Code's checklist is off in this session, because the user reads your tasks in the inbox. Keep them there: the inbox's plan tool adds tasks, its start tool takes one, finish ends it with evidence, wait waits on the user's answer, drop drops it with the reason, and read with your session id lists them.";
 function heldIn(mod) {
@@ -17909,7 +17936,7 @@ function toastWaiting(mod, open, isFirstLoad = false) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/fields.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/fields.ts
 function wordsIn(text, what) {
   const words = text.trim();
   if (words === "")
@@ -17961,7 +17988,7 @@ async function submitField(mod, action) {
     closeField(mod);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/links.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/links.tsx
 var itemLink = /\]\((http:\/\/127\.0\.0\.1:\d+\/items\/([^)\s/?#]+))\)/g;
 function itemLinks(source) {
   if (!source.includes("/items/"))
@@ -17983,7 +18010,7 @@ function LinkedBlock({ props, onOpen }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/components/progress.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/components/progress.tsx
 var indent = 2;
 var shortestBar = 8;
 function checked(text, isDone, look = {}) {
@@ -18171,7 +18198,7 @@ function ProgressCard({ progress, columns, isTitled }) {
   }, "Progress")), body);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/chat.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/chat.tsx
 var progressTool = "mcp__inbox__progress";
 var progressCommand = "progress";
 function cardOf(tool, output, isErrored) {
@@ -18212,7 +18239,7 @@ function ProgressOutput({ command, text, isErrored, columns, Default }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/views/file.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/views/file.tsx
 var fileView = {
   id: "file",
   title: "File",
@@ -18257,7 +18284,7 @@ async function showFile(mod, shownIn, project, path, diff) {
   await shownIn.open({ focus: true });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/components/chip.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/components/chip.tsx
 var tones = {
   label: { color: "inverseText", backgroundColor: "inactive" },
   folded: { color: "text", backgroundColor: "subtle" },
@@ -18270,7 +18297,7 @@ function chip(label, tone) {
   }, ` ${label} `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/components/drawing.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/components/drawing.tsx
 var changeColors = { add: "success", edit: "text", remove: "error" };
 function stats(diffs) {
   if (diffs.length === 0)
@@ -18522,7 +18549,7 @@ function DrawingView({ drawing, columns, keyPrefix, onFile }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/components/item.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/components/item.tsx
 var frameColumns = 10;
 var noteRoom = 3;
 function keyOf(item, path) {
@@ -19166,7 +19193,7 @@ function ItemView({ mod, item, place, columns, onFile, focus, next }) {
   })));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/views/inbox.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/views/inbox.tsx
 var checkColumns = 4;
 function check(isChecked) {
   return isChecked ? "[x]" : "[ ]";
@@ -19440,7 +19467,7 @@ function inboxView(onFile, onBrowser, focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/components/fold.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/components/fold.tsx
 function Fold({ mod, foldKey, label }) {
   const isOpen = isUnfolded2(mod, foldKey);
   return /* @__PURE__ */ h(Box, {
@@ -19456,7 +19483,7 @@ function Fold({ mod, foldKey, label }) {
   }, `${isOpen ? "▾" : "▸"} ${label}`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/views/tasks.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/views/tasks.tsx
 var goalField = "tasks:goal";
 var wordColumns = 8;
 var indent2 = 2;
@@ -19674,7 +19701,7 @@ function tasksView(onOpen, focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/state.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/state.ts
 var initialState = {
   memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, tasks: {}, goalTexts: {}, taskCounts: {}, inboxCount: { listed: 0, unread: 0 } },
   session: { view: "session", kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, fieldText: {}, keptCopies: [], file: null, heard: {}, claims: {}, unfolded: [], openField: null }
@@ -19735,7 +19762,7 @@ function resultOf2(value) {
   return JSON.stringify(value);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/declarations.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/declarations.ts
 var modifier = String.raw`(?:export|default|declare|public|protected|internal|static|async|abstract|final|sealed|open|override|readonly|inline|pub(?:\([^)]*\))?|unsafe|extern)\s+`;
 var keyword = String.raw`(?:function\*?|class|interface|type|enum|struct|trait|impl|fn|func|def|const|let|var|val|module|namespace|protocol|object|record|union|macro_rules!)`;
 var anywhere = new Set(["def", "fn", "func"]);
@@ -19768,7 +19795,7 @@ function headerOf(source) {
   return line.endsWith("{") ? `${line} … }` : line;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/pages.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/pages.ts
 var longestPage = 512000;
 var loadAttributes = ["src", "srcset", "poster", "data", "action", "formaction"];
 var remoteUrl = String.raw`(?:https?:)?\/\/[^\s"'<>)]+`;
@@ -19854,7 +19881,7 @@ var fonts = "--radius: 4px; --font-sans: 'Geist Mono', ui-monospace, SFMono-Regu
 var declared3 = (palette) => Object.entries(palette).map(([name, value]) => `--${name}: ${value};`).join(" ");
 var theme = `<style data-inbox-theme>:root { color-scheme: light dark; ${declared3(light)} ${fonts} } @media (prefers-color-scheme: dark) { :root { ${declared3(dark)} } } html, body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); }</style>`;
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/completion.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/completion.ts
 var contextLines = 3;
 async function completeContent(content, project) {
   const refusals = [];
@@ -20067,7 +20094,7 @@ function linesOf(text) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/templates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/templates.ts
 var taskLine2 = /^- \[ \] (.*?)( \(required\))?$/;
 function templatePaths(project, name) {
   return [`${project}/.claude/cmods/inbox/templates/${name}.md`, `~/.claude/cmods/inbox/templates/${name}.md`];
@@ -20083,7 +20110,7 @@ function parseTemplate(markdown, path) {
   return tasks;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/schemas.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/schemas.ts
 var change2 = { type: "string", enum: ["add", "remove", "edit"] };
 var line2 = (description) => ({ type: "string", pattern: "\\S", description });
 var heading2 = (description) => line2(`${description} It cannot hold a line break, or a space followed by {", which starts a heading's attributes in the stored Markdown.`);
@@ -20400,7 +20427,7 @@ var schemas = {
   progress: progressInput
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/tools.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/tools.ts
 var untyped = (schema) => schema;
 async function inboxUrl(mod) {
   const server = await savedServer(storeOf(mod));
@@ -20719,7 +20746,7 @@ function goalsTools(inboxTool) {
   ];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/widgets/goal.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/widgets/goal.tsx
 function goalLine(mod) {
   const goal = goalTextIn(mod);
   const { done, tasks, waitingOnYou } = countsOf(tasksIn(mod));
@@ -20748,7 +20775,7 @@ function goalWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/widgets/sessions.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/widgets/sessions.tsx
 var widestTitle = 16;
 var indent3 = 2;
 var gap = 2;
@@ -20821,7 +20848,7 @@ var sessionsWidget = {
   }
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/widgets/task.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/widgets/task.tsx
 function taskWidget(onOpen) {
   return {
     id: "active-task",
@@ -20845,7 +20872,7 @@ function taskWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/widgets/waiting.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/widgets/waiting.tsx
 function waitingWidget(onOpen) {
   return {
     id: "waiting",
@@ -20865,7 +20892,7 @@ function waitingWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/mod.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/mod.tsx
 var titleOf3 = (item) => current2(item).title;
 var inbox = defineMod({
   name: "inbox",
@@ -20987,7 +21014,7 @@ var inbox = defineMod({
   }
 });
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/hooks/register.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/hooks/register.ts
 function register(addHook, options) {
   registerMod(addHook, inbox, options);
 }
