@@ -4,6 +4,12 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-15
+
+### Fixed
+
+- The inbox no longer fails its calls with "is installing" while cmod installs, and its start reads the session's real goal and metadata, because it runs on @cmodjs/core 20.21.9. A widget whose draw ran late draws its next state at the next frame.
+
 ## [0.11.0] - 2026-12-15
 
 ### Added
