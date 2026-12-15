@@ -2,7 +2,7 @@ import { board, fs, messageOf, process, SessionId, sessions, type BoardClaim, ty
 import { tool } from '../node_modules/@cmodjs/core/jobs/tool.js'
 import { author, change, create, find, learnSessions, setGoal, load, personIn, ran, rememberProgress, senderIn, storeOf, itemsIn } from './actions.js'
 import { completeContent, type DeclaredContent } from './completion.js'
-import { setProgress, type Rename } from './progress.js'
+import { setProgress, snapshotText, type Rename } from './progress.js'
 import { parseTemplate, templatePaths, type TemplateTask } from './templates.js'
 import { byNewest, closingOf, current, deliveriesOf, isRunning, isWithAgent, kinds, revisionNumber, revisionOf, statusOf, type Deliveries, type Item, type Kind } from './items/item.js'
 import { format } from './items/markdown.js'
@@ -10,8 +10,8 @@ import { itemPath, savedServer, type Check } from './items/store.js'
 import { schemas } from './schemas.js'
 import type { InboxState } from './state.js'
 import { goalOf } from './items/sessions.js'
-import { countsOf, fieldsOf, stateOf } from './items/tasks.js'
-import { changed, dropClaim, holderOf, keepClaim, leaseSeconds, knownTasks, taskChannel, taskIn, tasksIn, waitsOnOf } from './tasks.js'
+import { countsOf, fieldsOf, stateOf, taskChannel } from './items/tasks.js'
+import { changed, dropClaim, holderOf, keepClaim, leaseSeconds, knownTasks, taskIn, tasksIn, waitsOnOf } from './tasks.js'
 
 type Input = Record<string, unknown>
 
@@ -200,11 +200,12 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
     ...goalsTools(inboxTool),
     inboxTool(
       'progress',
-      "Set this session's progress: the bars, checklists, notes, tables, and presets the user reads on the Tasks view beside the session. Call it each time the progress changes, with every block, because each call replaces the blocks set before. The user sees progress there and never in the chat, so leave it out of your replies. A long command, such as a test run, updates it while it runs with `inbox progress '<blocks JSON>'`, which takes the same list of blocks.",
+      "Set this session's progress: the bars, metrics, charts, checklists, notes, tables, and presets the user reads as a card in the chat after each call, with /progress, and on the Tasks view. Use a metric for a number with a target and a chart for a number over time, never a bar of 100. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The card is the user's status display, so call it when a number or a step the user tracks changes, and leave progress out of your replies. The result is the session's whole progress. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<block JSON>'`, and takes it away with `inbox progress <key> --remove`.",
       schemas.progress,
       async (input, mod) => {
-        rememberProgress(mod, await setProgress(storeOf(mod), rename, sessions.current.id, input['blocks']))
-        return "Set this session's progress."
+        const progress = await setProgress(storeOf(mod), rename, sessions.current.id, input['blocks'], input['remove'])
+        rememberProgress(mod, progress)
+        return snapshotText(progress)
       },
     ),
   ]

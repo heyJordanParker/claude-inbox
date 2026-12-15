@@ -278,6 +278,47 @@ test('a Solution that is only prose is refused, a screen sketch is not a drawing
   expect((await filed(mod, 'propose', withIdeas([{ idea: 'The page says so.', drawing: example }]))).kind).toBe('proposal')
 })
 
+test('an item holds no Board file: an attachment drawing and an idea that links attachment:<id> are both refused', async () => {
+  const mod = tested()
+
+  const drawn = await refusal(mod, 'propose', withIdeas([...solution.ideas, { idea: 'The list fits 12 cards.', drawing: { kind: 'attachment', file: '6649fe37-f812', alt: 'The inbox list.' } }]))
+  const linked = await refusal(mod, 'propose', withIdeas([...solution.ideas, { idea: 'The list fits 12 cards.\n\n![The inbox list.](attachment:6649fe37-f812)' }]))
+
+  expect(drawn).toContain('drawing')
+  expect(linked).toContain('attachment:')
+  expect(itemsIn(mod)).toEqual([])
+})
+
+const mockPage = '<!doctype html><html><head><style>button { color: var(--primary) }</style></head><body><h1>Tracker</h1><button>Create</button><a href="https://example.com/spec">The spec</a></body></html>'
+
+test('a page drawing stores its HTML in the item, from html or from a project file, and keeps an https link', async () => {
+  const mod = tested({ files: { '/work/docs/mock.html': mockPage } })
+  const given = { kind: 'page' as const, title: 'The tracker, clickable', height: 520 }
+
+  const inline = await filed(mod, 'propose', withIdeas([...solution.ideas, { idea: 'Press c to create a task.', drawing: { ...given, html: mockPage } }]))
+  const fromFile = await filed(mod, 'propose', withIdeas([...solution.ideas, { idea: 'Press c to create a task.', drawing: { ...given, path: 'docs/mock.html' } }]))
+
+  const pageOf = (item: Item) => (contentOf(item)?.kind === 'proposal' ? (contentOf(item) as Extract<Content, { kind: 'proposal' }>).problems[0]?.solution?.ideas.at(-1)?.drawing : undefined)
+  expect([pageOf(inline), pageOf(fromFile)]).toEqual([{ ...given, html: mockPage }, { ...given, html: mockPage }])
+  expect(await fileText(mod, `${itemsFolder}/${inline.id}.md`)).toContain(`~~~page {"title":"The tracker, clickable","height":520}\n${mockPage}\n~~~`)
+})
+
+test('a page that loads anything by URL, links over http, or sizes html or body to the viewport is refused with the reason', async () => {
+  const mod = tested()
+  const pageIdea = (html: string) => withIdeas([...solution.ideas, { idea: 'Press c to create a task.', drawing: { kind: 'page', title: 'The tracker', height: 520, html } }])
+
+  const image = await refusal(mod, 'propose', pageIdea('<html><body><img src="https://example.com/a.png"></body></html>'))
+  const style = await refusal(mod, 'propose', pageIdea('<html><head><style>@import url(//cdn.example.com/x.css)</style></head></html>'))
+  const plainLink = await refusal(mod, 'propose', pageIdea('<html><body><a href="http://example.com">x</a></body></html>'))
+  const viewport = await refusal(mod, 'propose', pageIdea('<html><head><style>html, body { height: 100vh }</style></head></html>'))
+
+  expect(image).toContain('https://example.com/a.png')
+  expect(style).toContain('//cdn.example.com/x.css')
+  expect(plainLink).toContain('http://example.com')
+  expect(viewport).toContain('vh')
+  expect(itemsIn(mod)).toEqual([])
+})
+
 test('a list of four items is accepted, one of five is refused, and two short lists in one idea are each counted alone', async () => {
   const mod = tested()
   const listing = (count: number) => ({ idea: `A task waits on:\n${Array.from({ length: count }, (_, index) => `- reason ${index + 1}`).join('\n')}` })

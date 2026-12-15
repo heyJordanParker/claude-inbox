@@ -8330,7 +8330,7 @@ function plainText(node) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/deep-compare-strict.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/deep-compare-strict.js
 function deepCompareStrict(a, b) {
   const typeofa = typeof a;
   if (typeofa !== typeof b) {
@@ -8370,7 +8370,7 @@ function deepCompareStrict(a, b) {
   }
   return a === b;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/pointer.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/pointer.js
 function encodePointer(p) {
   return encodeURI(escapePointer(p));
 }
@@ -8378,7 +8378,7 @@ function escapePointer(p) {
   return p.replace(/~/g, "~0").replace(/\//g, "~1");
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/dereference.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/dereference.js
 var schemaArrayKeyword = {
   prefixItems: true,
   items: true,
@@ -8498,7 +8498,7 @@ function dereference(schema, lookup = Object.create(null), baseURI = initialBase
   }
   return lookup;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/format.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/format.js
 var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
 var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 var TIME = /^(\d\d):(\d\d):(\d\d)(\.\d+)?(z|[+-]\d\d(?::?\d\d)?)?$/i;
@@ -8590,14 +8590,14 @@ function regex(str) {
     return false;
   }
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/types.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/types.js
 var OutputFormat;
 (function(OutputFormat) {
   OutputFormat[OutputFormat["Flag"] = 1] = "Flag";
   OutputFormat[OutputFormat["Basic"] = 2] = "Basic";
   OutputFormat[OutputFormat["Detailed"] = 4] = "Detailed";
 })(OutputFormat || (OutputFormat = {}));
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/ucs2-length.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/ucs2-length.js
 function ucs2length(s) {
   let result = 0;
   let length = s.length;
@@ -8615,7 +8615,7 @@ function ucs2length(s) {
   }
   return result;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/validate.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/validate.js
 function validate(instance, schema, draft = "2019-09", lookup = dereference(schema), shortCircuit = true, recursiveAnchor = null, instanceLocation = "#", schemaLocation = "#", evaluated = Object.create(null)) {
   if (schema === true) {
     return { valid: true, errors: [] };
@@ -9373,7 +9373,7 @@ Known schemas:
   }
   return { valid: errors.length === 0, errors };
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/vendor/json-schema/validator.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/vendor/json-schema/validator.js
 class Validator {
   schema;
   draft;
@@ -15200,8 +15200,8 @@ function renderMermaidASCII(text, options = {}) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/drawings.ts
-var kinds = { files: "Files", api: "API", diff: "Diff", table: "Data", diagram: "Diagram", example: "Example" };
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/drawings.ts
+var kinds = { files: "Files", api: "API", diff: "Diff", table: "Data", diagram: "Diagram", example: "Example", page: "Page" };
 var changeWords = { add: "added", edit: "edited", remove: "removed" };
 var diagramKinds = { graph: "flowchart", flowchart: "flowchart", sequenceDiagram: "sequence", stateDiagram: "state", "stateDiagram-v2": "state", classDiagram: "class", erDiagram: "entities", "xychart-beta": "chart" };
 function kindOf(drawing) {
@@ -15227,6 +15227,8 @@ function drawingLabel(drawing) {
     return `Data: ${drawing.table}`;
   if (drawing.kind === "diagram")
     return "Diagram";
+  if (drawing.kind === "page")
+    return `Page: ${drawing.title}`;
   return `Example: ${drawing.language}`;
 }
 function statsOf(diffs) {
@@ -15358,7 +15360,7 @@ function drawnDiagram(mermaid) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/item.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/item.ts
 var longestTitle = 32;
 function titleOf(title, agent, project, session) {
   const line = title.split(`
@@ -15577,7 +15579,7 @@ function whereLine(project, isDiff) {
   return isDiff ? `what the work changed in ${projectName(project)}` : `in ${projectName(project)}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/markdown.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/markdown.ts
 var format3 = 7;
 function authorOf({ session, agent }) {
   return { session, ...agent === undefined ? {} : { agent } };
@@ -15606,6 +15608,8 @@ function ideaText(text) {
     throw new Error(`An idea cannot start or end with a line break: ${JSON.stringify(text)}`);
   if (/^~{3,}/m.test(text))
     throw new Error(`An idea cannot hold a line that starts with "~~~", which fences a drawing in the stored Markdown. Fence code with \`\`\`: ${JSON.stringify(text)}`);
+  if (text.includes("](attachment:"))
+    throw new Error(`An idea cannot link a Board file with attachment:, because the inbox shows no files. Draw what the file shows instead: ${JSON.stringify(text)}`);
   const tokens = tokensOf(text);
   if (tokens.some((token) => ("heading" in token)))
     throw new Error(`An idea cannot hold a line that starts with "#" outside a \`\`\` code block, which is a heading in the stored Markdown: ${JSON.stringify(text)}`);
@@ -15650,6 +15654,8 @@ function drawingText(drawing) {
   }
   if (drawing.kind === "diagram")
     return fenced(`mermaid ${JSON.stringify({ drawn: drawing.drawn })}`, drawing.mermaid);
+  if (drawing.kind === "page")
+    return fenced(`page ${JSON.stringify({ title: drawing.title, height: drawing.height })}`, drawing.html);
   if (drawing.kind === "diff")
     return fenced(`diff ${JSON.stringify({ path: drawing.path })}`, diffOf(drawing));
   if (drawing.kind === "table" || drawing.kind === "api") {
@@ -15887,6 +15893,8 @@ function drawingOf(fences) {
     return { kind: "example", language: first.info, code: first.code };
   if (name === "mermaid")
     return { kind: "diagram", mermaid: first.code, drawn: String(attributes["drawn"]) };
+  if (name === "page")
+    return { kind: "page", title: String(attributes["title"]), height: Number(attributes["height"]), html: first.code };
   if (name === "diff")
     return codeDiffOf(String(attributes["path"]), first.code);
   if (name === "table" || name === "api")
@@ -16107,7 +16115,7 @@ function parsePerson(id, text) {
   return { notes, answers, lastRead: field(fields, "lastRead", what, isCount) - 1, ...snoozedUntil === undefined ? {} : { snoozedUntil }, ...removedAt === undefined ? {} : { removedAt } };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/store.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/store.ts
 function storeIn(dataFolder, disk) {
   return { folder: dataFolder, items: `${dataFolder}/items`, revisions: `${dataFolder}/revisions`, person: `${dataFolder}/person`, changed: `${dataFolder}/changed`, deliveringSince: `${dataFolder}/delivering-since`, disk };
 }
@@ -16316,7 +16324,7 @@ function newId(title, taken) {
       return `${slug}-${index}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/progress.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/progress.ts
 class Invalid extends Error {
 }
 function validateSession(session) {
@@ -16324,33 +16332,88 @@ function validateSession(session) {
     throw new Invalid(`${JSON.stringify(session)} is not a session id, which holds only letters, digits, - and _.`);
   return session;
 }
+function metricTone(metric) {
+  if (metric.target === undefined)
+    return "neutral";
+  const meets = metric.better === "higher" ? metric.value >= metric.target : metric.value <= metric.target;
+  return meets ? "success" : "critical";
+}
+var levels = "▁▂▃▄▅▆▇█";
+function sparkline(points) {
+  const [low, high] = [Math.min(...points), Math.max(...points)];
+  return points.map((point) => levels[high === low ? 0 : Math.round((point - low) / (high - low) * (levels.length - 1))]).join("");
+}
+var chartWidth = 240;
+var chartHeight = 40;
+function chartSource(points, stroke = "currentColor") {
+  const [low, high] = [Math.min(...points), Math.max(...points)];
+  const at = (point, index) => `${(index / (points.length - 1) * (chartWidth - 2) + 1).toFixed(1)},${(high === low ? chartHeight / 2 : chartHeight - 1 - (point - low) / (high - low) * (chartHeight - 2)).toFixed(1)}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${chartWidth} ${chartHeight}" width="${chartWidth}" height="${chartHeight}"><polyline fill="none" stroke="${stroke}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${points.map(at).join(" ")}"/></svg>`;
+}
 var line = (description) => ({ type: "string", pattern: "\\S", description });
 var label = line('What the block measures, in a few words, such as "Tests" or "Live check".');
+var tone = { type: "string", enum: ["success", "info", "warning", "critical"], description: "The color of the block, as a Buildkite annotation style: success, info, warning, or critical." };
+var unit = line("The unit after each number, such as ms, s, %, or kB.");
+var key = line("The name this block is set by. A later block with the same key replaces it, and a block with another key leaves it. Without one, the key is the label, else the kind and its place among blocks of that kind, such as note-2.");
 var block = {
   oneOf: [
     {
       type: "object",
       description: 'A bar that fills done of total, drawn as "Tests ███░░ 121 of 164".',
       properties: {
+        key,
         kind: { const: "bar" },
         label,
         done: { type: "number", minimum: 0, description: "How many are done, at most total." },
-        total: { type: "number", exclusiveMinimum: 0, description: "How many there are." }
+        total: { type: "number", exclusiveMinimum: 0, description: "How many there are." },
+        tone
       },
       required: ["kind", "label", "done", "total"],
       additionalProperties: false
     },
     {
       type: "object",
+      description: 'A metric: one number, drawn as "p95 latency 42 ms, target 30 ms or lower", in red while it misses its target and green once it meets it. Never a bar of 100 for a number that is not a count.',
+      properties: {
+        key,
+        kind: { const: "metric" },
+        label,
+        value: { type: "number", description: "The number now." },
+        unit,
+        target: { type: "number", description: "The number to reach. Give better with it." },
+        better: { type: "string", enum: ["higher", "lower"], description: "Whether a number above the target meets it, higher, or one below it, lower." }
+      },
+      required: ["kind", "label", "value"],
+      dependentRequired: { target: ["better"], better: ["target"] },
+      additionalProperties: false
+    },
+    {
+      type: "object",
+      description: "A chart: a number over time, oldest first, drawn as a line where the app draws pictures and as a ▁▃█ sparkline in the terminal.",
+      properties: {
+        key,
+        kind: { const: "chart" },
+        label,
+        points: { type: "array", minItems: 2, items: { type: "number" }, description: "Each measurement, oldest first." },
+        unit,
+        tone
+      },
+      required: ["kind", "label", "points"],
+      additionalProperties: false
+    },
+    {
+      type: "object",
       description: "A checklist: one ☑ or ☐ row per check.",
       properties: {
+        key,
         kind: { const: "checklist" },
         label,
         items: {
           type: "array",
           minItems: 1,
           items: { type: "object", properties: { text: line('The check, such as "answer sends".'), done: { type: "boolean" } }, required: ["text", "done"], additionalProperties: false }
-        }
+        },
+        tone
       },
       required: ["kind", "label", "items"],
       additionalProperties: false
@@ -16358,7 +16421,7 @@ var block = {
     {
       type: "object",
       description: `A note: one finding or status the user should see, such as "Bun's stream stalls on writes over 2 MB."`,
-      properties: { kind: { const: "note" }, text: line("The note, in one or two plain sentences.") },
+      properties: { key, kind: { const: "note" }, text: line("The note, in one or two plain sentences."), tone },
       required: ["kind", "text"],
       additionalProperties: false
     },
@@ -16366,10 +16429,12 @@ var block = {
       type: "object",
       description: "A table: a header row of columns, then each row with one cell per column. The view cuts a cell that does not fit.",
       properties: {
+        key,
         kind: { const: "table" },
         label,
         columns: { type: "array", minItems: 1, items: line("A column name.") },
-        rows: { type: "array", items: { type: "array", items: { type: "string" }, description: "One cell per column, in the columns' order." } }
+        rows: { type: "array", items: { type: "array", items: { type: "string" }, description: "One cell per column, in the columns' order." } },
+        tone
       },
       required: ["kind", "columns", "rows"],
       additionalProperties: false
@@ -16378,6 +16443,7 @@ var block = {
       type: "object",
       description: "The steps preset: steps in order, those before current ☑, current in bold, those after it dim.",
       properties: {
+        key,
         preset: { const: "steps" },
         label,
         steps: { type: "array", minItems: 1, items: line('One step, such as "Build".') },
@@ -16390,6 +16456,7 @@ var block = {
       type: "object",
       description: "The tasks preset: each task ☑ when done, in bold while active, dim while planned.",
       properties: {
+        key,
         preset: { const: "tasks" },
         label,
         tasks: {
@@ -16405,7 +16472,10 @@ var block = {
 };
 var progressInput = {
   type: "object",
-  properties: { blocks: { type: "array", items: block, description: "Every block of this session's progress, in the order the user reads them. They replace the blocks set before, and an empty list clears them." } },
+  properties: {
+    blocks: { type: "array", items: block, description: "The blocks to set. Each replaces the block with its key and leaves every other block, and a new key adds its block after the others. An empty list with nothing to remove clears every block." },
+    remove: { type: "array", items: line("The key of a block to take away."), description: "The keys of the blocks to take away." }
+  },
   required: ["blocks"],
   additionalProperties: false
 };
@@ -16432,7 +16502,38 @@ ${errors.map((error) => `- ${error.instanceLocation}: ${error.error}`).join(`
     if (problem !== undefined)
       throw new Invalid(`Block ${index + 1} is ${problem}.`);
   }
-  return checked;
+  const keyed = keysOf(checked);
+  const twice = keyed.find((each, index) => keyed.findIndex((other) => other.key === each.key) !== index);
+  if (twice !== undefined)
+    throw new Invalid(`Two blocks have the key ${JSON.stringify(twice.key)}, so give each its own key.`);
+  return keyed;
+}
+function keysOf(blocks) {
+  const counts = new Map;
+  return blocks.map((each) => {
+    if (each.key !== undefined)
+      return { ...each, key: each.key };
+    if ("label" in each && each.label !== undefined)
+      return { ...each, key: each.label };
+    const kind = "preset" in each ? each.preset : each.kind;
+    const count = (counts.get(kind) ?? 0) + 1;
+    counts.set(kind, count);
+    return { ...each, key: `${kind}-${count}` };
+  });
+}
+function keysToRemove(remove) {
+  if (remove === undefined)
+    return [];
+  if (!Array.isArray(remove) || remove.some((each) => typeof each !== "string"))
+    throw new Invalid("remove lists the keys of the blocks to take away.");
+  return remove;
+}
+function merged3(known, given, remove, at) {
+  if (given.length === 0 && remove.length === 0)
+    return [];
+  const setNow = given.map((each) => ({ ...each, at }));
+  const kept = known.filter((each) => !remove.includes(each.key)).map((each) => setNow.find((other) => other.key === each.key) ?? each);
+  return [...kept, ...setNow.filter((each) => !kept.some((other) => other.key === each.key))];
 }
 var progressFolder = (store) => `${store.folder}/progress`;
 function progressPath(store, session) {
@@ -16442,14 +16543,39 @@ function parseProgress(session, text) {
   const stored = JSON.parse(text);
   if (!isObject2(stored) || stored["session"] !== session || typeof stored["at"] !== "string")
     throw new Error(`it does not hold the progress of the session ${session}`);
-  return { session, blocks: validateBlocks(stored["blocks"]), at: stored["at"] };
+  const fileAt = stored["at"];
+  const given = Array.isArray(stored["blocks"]) ? stored["blocks"] : [];
+  const ats = given.map((each) => isObject2(each) && typeof each["at"] === "string" ? each["at"] : fileAt);
+  const blocks = validateBlocks(given.map((each) => isObject2(each) ? Object.fromEntries(Object.entries(each).filter(([name]) => name !== "at")) : each));
+  return { session, blocks: blocks.map((each, index) => ({ ...each, at: ats[index] ?? fileAt })), at: fileAt };
+}
+function snapshotText(progress) {
+  return `\`\`\`json
+${JSON.stringify(progress)}
+\`\`\``;
+}
+function textOf4(output) {
+  if (typeof output === "string")
+    return output;
+  return Array.isArray(output) ? output.map((each) => isObject2(each) && typeof each["text"] === "string" ? each["text"] : "").join("") : "";
+}
+function snapshotOf(output) {
+  const json = /```json\n(\{.*\})\n```/s.exec(textOf4(output))?.[1];
+  if (json === undefined)
+    return;
+  const stored = JSON.parse(json);
+  return isObject2(stored) && typeof stored["session"] === "string" ? parseProgress(stored["session"], json) : undefined;
 }
 async function storedProgress(store, session) {
   const path = progressPath(store, session);
   return await store.disk.exists(path) ? parseProgress(session, await store.disk.read(path)) : undefined;
 }
-async function setProgress(store, rename, session, blocks) {
-  const progress = { session: validateSession(session), blocks: validateBlocks(blocks), at: new Date().toISOString() };
+async function setProgress(store, rename, session, blocks, remove) {
+  const given = validateBlocks(blocks);
+  const removed = keysToRemove(remove);
+  const known = (await storedProgress(store, validateSession(session)))?.blocks ?? [];
+  const at = new Date().toISOString();
+  const progress = { session, blocks: merged3(known, given, removed, at), at };
   const path = progressPath(store, session);
   const partial = `${path}.${Math.random().toString(36).slice(2)}.tmp`;
   await store.disk.write(partial, `${JSON.stringify(progress)}
@@ -16458,7 +16584,7 @@ async function setProgress(store, rename, session, blocks) {
   return progress;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/heard.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/heard.ts
 function marksIn(heard, id, start) {
   const known = heard[id];
   if (known === undefined)
@@ -16524,7 +16650,7 @@ function unfollowedWarning(item) {
   return { message: `No running session follows "${current2(item).title}"`, description: "Your answer is kept with the item, and reaches its session when it resumes." };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/board.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/board.ts
 var channel = "inbox:items";
 var idPrefix = "inbox:";
 var followsKey = (session) => `follows.${session}`;
@@ -16609,7 +16735,7 @@ function viewHolding(offered, from, id, itemsIn) {
   return offered.find((each) => holds(each.id))?.id ?? from;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/sessions.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/sessions.ts
 function sessionsPath(folder) {
   return `${folder}/sessions.json`;
 }
@@ -16660,7 +16786,8 @@ function taskCountsIn(file, now) {
   return Object.fromEntries(Object.entries(file.sessions).flatMap(([id, facts]) => facts.tasks === undefined ? [] : [[id, facts.tasks]]));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/tasks.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/tasks.ts
+var taskChannel = "inbox-tasks";
 var states = { ready: "planned", waiting: "waiting after", claimed: "active", blocked: "waiting on you", completed: "done" };
 function fieldsOf(task) {
   return task.task ?? { state: "ready", needs: [], claim: null, blocked: null, result: null, reason: null };
@@ -16673,8 +16800,7 @@ function countsOf(tasks) {
   return { done: kept.filter((task) => stateOf(task) === "done").length, tasks: kept.length, waitingOnYou: kept.filter((task) => stateOf(task) === "waiting on you").length };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/tasks.ts
-var taskChannel = "tasks";
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/tasks.ts
 var leaseSeconds = 3600;
 var renewMs = 20 * 60000;
 function isClosed(task) {
@@ -16781,7 +16907,7 @@ async function tellHolder(task, text) {
   await tell(text, holder === sessions.current.id ? sessions.current : await sessions.get(SessionId.parse(holder)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/actions.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/actions.ts
 function author() {
   const { id, agentType } = sessions.current;
   return { session: id, ...agentType === undefined ? {} : { agent: agentType } };
@@ -17040,7 +17166,7 @@ async function deliver(mod) {
   await Promise.all(itemsIn(mod).map((item) => deliverItem(mod, item.id, sending)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/tree.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/tree.ts
 function letter(index) {
   const own = String.fromCharCode(65 + index % 26);
   return index < 26 ? own : `${letter(Math.floor(index / 26) - 1)}${own}`;
@@ -17385,14 +17511,16 @@ function titlePath(content, path) {
 function nodesUnder(nodes) {
   return nodes.flatMap((node) => [node, ...nodesUnder(childrenOf(node))]);
 }
+function ideaAt(content, nodes, path) {
+  const [, parent = "", index = ""] = /^(.*)\.i(\d+)$/.exec(path) ?? [];
+  const owner = nodes.find((node) => node.path === parent);
+  const ideas = owner !== undefined ? ideasOf2(owner) : content.kind === "options" && parent === "problem" ? content.problem.ideas : [];
+  return ideas[Number(index)];
+}
 function partAt(content, path) {
-  const idea = /^(.*)\.i(\d+)$/.exec(path);
   const nodes = nodesUnder(rootsOf(content));
-  if (idea !== null) {
-    const [, parent = "", index = ""] = idea;
-    const owner = nodes.find((node) => node.path === parent);
-    const ideas = owner !== undefined ? ideasOf2(owner) : content.kind === "options" && parent === "problem" ? content.problem.ideas : [];
-    const found = ideas[Number(index)];
+  if (/\.i\d+$/.test(path)) {
+    const found = ideaAt(content, nodes, path);
     return found === undefined ? undefined : { kind: "idea", words: found.idea };
   }
   const node = nodes.find((each) => each.path === path);
@@ -17420,7 +17548,7 @@ function earlierNotes(item, person) {
   return person.notes.filter((note) => note.kept !== undefined || noteOn(item, person, note.path) !== note);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/items/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/answers.ts
 class Moved extends Error {
 }
 
@@ -17505,7 +17633,7 @@ function actionsOf(item, person, { hasNext, isCommenting }) {
   return [...request, ...closing, ...reject, ...comment, ...next];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/answers.ts
 var sending = new Set;
 async function answer2(mod, id, seen, given) {
   if (sending.has(id))
@@ -17692,7 +17820,7 @@ function forget(mod, id) {
   mod.state.session.folds = Object.fromEntries(Object.entries(mod.state.session.folds).filter(([key]) => !key.startsWith(`${id}:`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/timed.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/timed.ts
 var slowMs = 200;
 function timed(mod, name, run) {
   return (...args) => {
@@ -17705,9 +17833,9 @@ function timed(mod, name, run) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/gates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/gates.ts
 var checklistTools = /^(TaskCreate|TaskUpdate|TaskList|TaskGet|TodoWrite)$/;
-var checklistRefusal = "Claude Code's checklist is off in this session, because the user reads your tasks in the inbox. Keep them there: mcp__inbox__plan adds tasks, mcp__inbox__start takes one, mcp__inbox__finish ends it with evidence, mcp__inbox__wait waits on the user's answer, mcp__inbox__drop drops it with the reason, and mcp__inbox__read with your session id lists them.";
+var checklistRefusal = "Claude Code's checklist is off in this session, because the user reads your tasks in the inbox. Keep them there: the inbox's plan tool adds tasks, its start tool takes one, finish ends it with evidence, wait waits on the user's answer, drop drops it with the reason, and read with your session id lists them.";
 function heldIn(mod) {
   return tasksIn(mod).filter((task) => stateOf(task) === "active" && mod.state.session.claims[task.id] !== undefined);
 }
@@ -17722,7 +17850,7 @@ function stopAnswer(mod, turn) {
     refuse: [
       "You cannot stop yet. These tasks are still active:",
       ...held.map((task) => `- ${task.id}: ${task.text}`),
-      "End each with mcp__inbox__finish and its evidence, mcp__inbox__wait on the inbox item you asked the user, or mcp__inbox__drop with the reason.",
+      "End each with the inbox's finish tool and its evidence, its wait tool on the inbox item you asked the user, or its drop tool with the reason.",
       "If you stop again with these left open, that stop passes and they stay open in the inbox."
     ].join(`
 `)
@@ -17781,7 +17909,7 @@ function toastWaiting(mod, open, isFirstLoad = false) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/fields.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/fields.ts
 function wordsIn(text, what) {
   const words = text.trim();
   if (words === "")
@@ -17833,7 +17961,7 @@ async function submitField(mod, action) {
     closeField(mod);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/links.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/links.tsx
 var itemLink = /\]\((http:\/\/127\.0\.0\.1:\d+\/items\/([^)\s/?#]+))\)/g;
 function itemLinks(source) {
   if (!source.includes("/items/"))
@@ -17855,7 +17983,236 @@ function LinkedBlock({ props, onOpen }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/views/file.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/components/progress.tsx
+var indent = 2;
+var shortestBar = 8;
+function checked(text, isDone, look = {}) {
+  return /* @__PURE__ */ h(Text, {
+    wrap: "wrap",
+    ...look
+  }, `${isDone ? "☑" : "☐"} ${text}`);
+}
+var toneColors = { success: "success", info: "info", warning: "warning", critical: "destructive" };
+function toneLook(tone) {
+  return tone === undefined ? {} : { color: paletteOf(drawnIn().theme)[toneColors[tone]] };
+}
+function measured(value, unit) {
+  return unit === undefined ? String(value) : unit === "%" ? `${value}%` : `${value} ${unit}`;
+}
+function MetricRow({ metric }) {
+  const value = measured(metric.value, metric.unit);
+  return /* @__PURE__ */ h(Text, {
+    wrap: "wrap"
+  }, /* @__PURE__ */ h(Text, {
+    bold: true
+  }, metric.label), " ", /* @__PURE__ */ h(Badge, {
+    tone: metricTone(metric)
+  }, value), metric.target === undefined ? "" : /* @__PURE__ */ h(Text, {
+    dimColor: true
+  }, ` target ${measured(metric.target, metric.unit)} or ${metric.better}`));
+}
+function Labeled({ label, tone, children }) {
+  if (label === undefined)
+    return /* @__PURE__ */ h(Box, {
+      flexDirection: "column"
+    }, children);
+  return /* @__PURE__ */ h(Box, {
+    flexDirection: "column"
+  }, /* @__PURE__ */ h(Text, {
+    bold: true,
+    wrap: "truncate-end",
+    ...toneLook(tone)
+  }, label), /* @__PURE__ */ h(Box, {
+    flexDirection: "column",
+    paddingLeft: indent
+  }, children));
+}
+function columnWidths(table, columns) {
+  const widths = table.columns.map((name, index) => Math.max(name.length, ...table.rows.map((row) => row[index]?.length ?? 0)));
+  const room = columns - (widths.length - 1);
+  for (let total = widths.reduce((sum, width) => sum + width, 0);total > room; total -= 1) {
+    const widest = widths.indexOf(Math.max(...widths));
+    if ((widths[widest] ?? 1) <= 1)
+      break;
+    widths[widest] = (widths[widest] ?? 1) - 1;
+  }
+  return widths;
+}
+function TableRows({ table, columns }) {
+  const widths = columnWidths(table, columns);
+  const row = (cells, isHeader) => /* @__PURE__ */ h(Box, {
+    columnGap: 1
+  }, cells.map((cell, index) => /* @__PURE__ */ h(Box, {
+    width: widths[index] ?? 1,
+    minWidth: widths[index] ?? 1,
+    flexShrink: 0
+  }, /* @__PURE__ */ h(Text, {
+    bold: isHeader,
+    wrap: "truncate-end"
+  }, cell))));
+  return /* @__PURE__ */ h(Box, {
+    flexDirection: "column"
+  }, row(table.columns, true), table.rows.map((cells) => row(cells, false)));
+}
+function BlockRows({ block, columns }) {
+  if ("preset" in block) {
+    if (block.preset === "steps")
+      return /* @__PURE__ */ h(Labeled, {
+        label: block.label
+      }, block.steps.map((step, index) => checked(step, index < block.current, index === block.current ? { bold: true } : index > block.current ? { dimColor: true } : {})));
+    return /* @__PURE__ */ h(Labeled, {
+      label: block.label
+    }, block.tasks.map((task) => checked(task.text, task.state === "done", task.state === "active" ? { bold: true } : task.state === "planned" ? { dimColor: true } : {})));
+  }
+  switch (block.kind) {
+    case "metric":
+      return /* @__PURE__ */ h(MetricRow, {
+        metric: block
+      });
+    case "chart": {
+      const last = block.points.at(-1) ?? 0;
+      return /* @__PURE__ */ h(Labeled, {
+        label: `${block.label}, now ${measured(last, block.unit)}`,
+        tone: block.tone
+      }, /* @__PURE__ */ h(Svg, {
+        label: `${block.label}: ${block.points.map((point) => measured(point, block.unit)).join(", ")}`,
+        source: chartSource(block.points, block.tone === undefined ? paletteOf(drawnIn().theme).primary : toneLook(block.tone).color ?? "currentColor"),
+        fallback: /* @__PURE__ */ h(Text, {
+          ...toneLook(block.tone)
+        }, sparkline(block.points))
+      }));
+    }
+    case "bar": {
+      const count = `${block.done} of ${block.total}`;
+      return /* @__PURE__ */ h(Box, {
+        columnGap: 1
+      }, /* @__PURE__ */ h(Box, {
+        flexShrink: 1
+      }, /* @__PURE__ */ h(Text, {
+        bold: true,
+        wrap: "truncate-end"
+      }, block.label)), /* @__PURE__ */ h(Box, {
+        flexShrink: 0
+      }, /* @__PURE__ */ h(Progress, {
+        value: block.done / block.total * 100,
+        ...block.tone === undefined ? {} : { tone: block.tone },
+        width: Math.max(columns - block.label.length - count.length - 2, shortestBar)
+      })), /* @__PURE__ */ h(Box, {
+        flexShrink: 0
+      }, /* @__PURE__ */ h(Text, null, count)));
+    }
+    case "checklist":
+      return /* @__PURE__ */ h(Labeled, {
+        label: block.label,
+        tone: block.tone
+      }, block.items.map((item) => checked(item.text, item.done)));
+    case "note":
+      return /* @__PURE__ */ h(Text, {
+        wrap: "wrap",
+        ...toneLook(block.tone)
+      }, block.text);
+    case "table":
+      return /* @__PURE__ */ h(Labeled, {
+        label: block.label,
+        tone: block.tone
+      }, /* @__PURE__ */ h(TableRows, {
+        table: block,
+        columns: columns - (block.label === undefined ? 0 : indent)
+      }));
+  }
+}
+function ProgressBlocks({ blocks, columns, now }) {
+  return /* @__PURE__ */ h(Box, {
+    flexDirection: "column"
+  }, blocks.map((block) => {
+    const age = elapsed(block.at, now);
+    return /* @__PURE__ */ h(Box, {
+      columnGap: 1
+    }, /* @__PURE__ */ h(Box, {
+      flexGrow: 1,
+      flexShrink: 1
+    }, /* @__PURE__ */ h(BlockRows, {
+      block,
+      columns: columns - age.length - 1
+    })), /* @__PURE__ */ h(Box, {
+      flexShrink: 0
+    }, /* @__PURE__ */ h(Text, {
+      dimColor: true
+    }, age)));
+  }));
+}
+var gutter = 5;
+var widestCard = 72;
+function ProgressCard({ progress, columns, isTitled }) {
+  const width = Math.min(columns - gutter, widestCard);
+  const body = /* @__PURE__ */ h(Box, null, /* @__PURE__ */ h(Box, {
+    width: gutter,
+    flexShrink: 0
+  }, /* @__PURE__ */ h(Text, {
+    dimColor: true
+  }, "  ⎿  ")), /* @__PURE__ */ h(Box, {
+    width,
+    flexDirection: "column"
+  }, progress.blocks.length === 0 ? /* @__PURE__ */ h(Text, {
+    dimColor: true
+  }, "No progress is set.") : /* @__PURE__ */ h(ProgressBlocks, {
+    blocks: progress.blocks,
+    columns: width,
+    now: Date.parse(progress.at)
+  })));
+  if (!isTitled)
+    return body;
+  return /* @__PURE__ */ h(Box, {
+    flexDirection: "column"
+  }, /* @__PURE__ */ h(Text, null, /* @__PURE__ */ h(Text, {
+    color: "success"
+  }, "⏺"), " ", /* @__PURE__ */ h(Text, {
+    bold: true
+  }, "Progress")), body);
+}
+
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/chat.tsx
+var progressTool = "mcp__inbox__progress";
+var progressCommand = "progress";
+function cardOf(tool, output, isErrored) {
+  return tool === progressTool && !isErrored ? snapshotOf(output) : undefined;
+}
+function ProgressCall({ tool, output, isErrored, isExpanded, columns, Default }) {
+  const progress = isExpanded === true ? undefined : cardOf(tool, output, isErrored);
+  return progress === undefined ? /* @__PURE__ */ h(Default, null) : /* @__PURE__ */ h(ProgressCard, {
+    progress,
+    columns,
+    isTitled: true
+  });
+}
+function ProgressResult({ tool, output, isErrored, isExpanded, Default }) {
+  return isExpanded !== true && cardOf(tool, output, isErrored) !== undefined ? /* @__PURE__ */ h(Box, null) : /* @__PURE__ */ h(Default, null);
+}
+function ProgressGroup({ calls, isExpanded, columns, Default }) {
+  const progress = isExpanded ? undefined : calls.map((call) => cardOf(call.tool, call.output, call.isErrored)).findLast((each) => each !== undefined);
+  if (progress === undefined)
+    return /* @__PURE__ */ h(Default, null);
+  const card = /* @__PURE__ */ h(ProgressCard, {
+    progress,
+    columns,
+    isTitled: true
+  });
+  if (calls.every((call) => call.tool === progressTool))
+    return card;
+  return /* @__PURE__ */ h(Box, {
+    flexDirection: "column"
+  }, /* @__PURE__ */ h(Default, null), card);
+}
+function ProgressOutput({ command, text, isErrored, columns, Default }) {
+  const progress = command === progressCommand && !isErrored ? snapshotOf(text) : undefined;
+  return progress === undefined ? /* @__PURE__ */ h(Default, null) : /* @__PURE__ */ h(ProgressCard, {
+    progress,
+    columns,
+    isTitled: false
+  });
+}
+
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/views/file.tsx
 var fileView = {
   id: "file",
   title: "File",
@@ -17900,7 +18257,7 @@ async function showFile(mod, shownIn, project, path, diff) {
   await shownIn.open({ focus: true });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/components/chip.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/components/chip.tsx
 var tones = {
   label: { color: "inverseText", backgroundColor: "inactive" },
   folded: { color: "text", backgroundColor: "subtle" },
@@ -17913,7 +18270,7 @@ function chip(label, tone) {
   }, ` ${label} `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/components/drawing.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/components/drawing.tsx
 var changeColors = { add: "success", edit: "text", remove: "error" };
 function stats(diffs) {
   if (diffs.length === 0)
@@ -17956,6 +18313,8 @@ function drawingSubject(drawing, project, keyPrefix, onFile) {
     return [/* @__PURE__ */ h(Text, null, drawing.table), ...counted(drawing.columns.map((column) => column.change))];
   if (drawing.kind === "diagram")
     return [/* @__PURE__ */ h(Text, null, diagramKindOf(drawing))];
+  if (drawing.kind === "page")
+    return [/* @__PURE__ */ h(Text, null, drawing.title)];
   return [/* @__PURE__ */ h(Text, {
     dimColor: true
   }, drawing.language)];
@@ -18146,6 +18505,10 @@ function DrawingView({ drawing, columns, keyPrefix, onFile }) {
       columns,
       keyPrefix
     });
+  if (drawing.kind === "page")
+    return /* @__PURE__ */ h(Text, {
+      dimColor: true
+    }, `${drawing.title}: press o to try it in the browser.`);
   if (drawing.language === "diff")
     return /* @__PURE__ */ h(Marked, {
       rows: diffRowsOf(drawing.code),
@@ -18159,7 +18522,7 @@ function DrawingView({ drawing, columns, keyPrefix, onFile }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/components/item.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/components/item.tsx
 var frameColumns = 10;
 var noteRoom = 3;
 function keyOf(item, path) {
@@ -18512,7 +18875,7 @@ function Section({ label, mark, children }) {
     flexWrap: "wrap"
   }, chip(label, "label"), mark), children);
 }
-function Labeled({ shared, path, label, text, status }) {
+function Labeled2({ shared, path, label, text, status }) {
   const key = keyOf(shared.item, path);
   return /* @__PURE__ */ h(Box, {
     key: `lead:${key}`,
@@ -18541,14 +18904,14 @@ function Labeled({ shared, path, label, text, status }) {
 function Lead({ shared }) {
   const content = current2(shared.item);
   if (content.kind === "question")
-    return /* @__PURE__ */ h(Labeled, {
+    return /* @__PURE__ */ h(Labeled2, {
       shared,
       path: "why",
       label: wording.whyItMatters,
       text: content.why
     });
   if (content.kind !== "options")
-    return /* @__PURE__ */ h(Labeled, {
+    return /* @__PURE__ */ h(Labeled2, {
       shared,
       path: "goal",
       label: wording.goal,
@@ -18556,7 +18919,7 @@ function Lead({ shared }) {
     });
   return /* @__PURE__ */ h(Box, {
     flexDirection: "column"
-  }, /* @__PURE__ */ h(Labeled, {
+  }, /* @__PURE__ */ h(Labeled2, {
     shared,
     path: "goal",
     label: wording.goal,
@@ -18803,7 +19166,7 @@ function ItemView({ mod, item, place, columns, onFile, focus, next }) {
   })));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/views/inbox.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/views/inbox.tsx
 var checkColumns = 4;
 function check(isChecked) {
   return isChecked ? "[x]" : "[ ]";
@@ -19077,7 +19440,7 @@ function inboxView(onFile, onBrowser, focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/components/fold.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/components/fold.tsx
 function Fold({ mod, foldKey, label }) {
   const isOpen = isUnfolded2(mod, foldKey);
   return /* @__PURE__ */ h(Box, {
@@ -19093,113 +19456,7 @@ function Fold({ mod, foldKey, label }) {
   }, `${isOpen ? "▾" : "▸"} ${label}`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/components/progress.tsx
-var indent = 2;
-var shortestBar = 8;
-function checked(text, isDone, look = {}) {
-  return /* @__PURE__ */ h(Text, {
-    wrap: "wrap",
-    ...look
-  }, `${isDone ? "☑" : "☐"} ${text}`);
-}
-function Labeled2({ label, children }) {
-  if (label === undefined)
-    return /* @__PURE__ */ h(Box, {
-      flexDirection: "column"
-    }, children);
-  return /* @__PURE__ */ h(Box, {
-    flexDirection: "column"
-  }, /* @__PURE__ */ h(Text, {
-    bold: true,
-    wrap: "truncate-end"
-  }, label), /* @__PURE__ */ h(Box, {
-    flexDirection: "column",
-    paddingLeft: indent
-  }, children));
-}
-function columnWidths(table, columns) {
-  const widths = table.columns.map((name, index) => Math.max(name.length, ...table.rows.map((row) => row[index]?.length ?? 0)));
-  const room = columns - (widths.length - 1);
-  for (let total = widths.reduce((sum, width) => sum + width, 0);total > room; total -= 1) {
-    const widest = widths.indexOf(Math.max(...widths));
-    if ((widths[widest] ?? 1) <= 1)
-      break;
-    widths[widest] = (widths[widest] ?? 1) - 1;
-  }
-  return widths;
-}
-function TableRows({ table, columns }) {
-  const widths = columnWidths(table, columns);
-  const row = (cells, isHeader) => /* @__PURE__ */ h(Box, {
-    columnGap: 1
-  }, cells.map((cell, index) => /* @__PURE__ */ h(Box, {
-    width: widths[index] ?? 1,
-    minWidth: widths[index] ?? 1,
-    flexShrink: 0
-  }, /* @__PURE__ */ h(Text, {
-    bold: isHeader,
-    wrap: "truncate-end"
-  }, cell))));
-  return /* @__PURE__ */ h(Box, {
-    flexDirection: "column"
-  }, row(table.columns, true), table.rows.map((cells) => row(cells, false)));
-}
-function BlockRows({ block, columns }) {
-  if ("preset" in block) {
-    if (block.preset === "steps")
-      return /* @__PURE__ */ h(Labeled2, {
-        label: block.label
-      }, block.steps.map((step, index) => checked(step, index < block.current, index === block.current ? { bold: true } : index > block.current ? { dimColor: true } : {})));
-    return /* @__PURE__ */ h(Labeled2, {
-      label: block.label
-    }, block.tasks.map((task) => checked(task.text, task.state === "done", task.state === "active" ? { bold: true } : task.state === "planned" ? { dimColor: true } : {})));
-  }
-  switch (block.kind) {
-    case "bar": {
-      const count = `${block.done} of ${block.total}`;
-      return /* @__PURE__ */ h(Box, {
-        columnGap: 1
-      }, /* @__PURE__ */ h(Box, {
-        flexShrink: 1
-      }, /* @__PURE__ */ h(Text, {
-        bold: true,
-        wrap: "truncate-end"
-      }, block.label)), /* @__PURE__ */ h(Box, {
-        flexShrink: 0
-      }, /* @__PURE__ */ h(Progress, {
-        value: block.done / block.total * 100,
-        width: Math.max(columns - block.label.length - count.length - 2, shortestBar)
-      })), /* @__PURE__ */ h(Box, {
-        flexShrink: 0
-      }, /* @__PURE__ */ h(Text, null, count)));
-    }
-    case "checklist":
-      return /* @__PURE__ */ h(Labeled2, {
-        label: block.label
-      }, block.items.map((item) => checked(item.text, item.done)));
-    case "note":
-      return /* @__PURE__ */ h(Text, {
-        wrap: "wrap"
-      }, block.text);
-    case "table":
-      return /* @__PURE__ */ h(Labeled2, {
-        label: block.label
-      }, /* @__PURE__ */ h(TableRows, {
-        table: block,
-        columns: columns - (block.label === undefined ? 0 : indent)
-      }));
-  }
-}
-function ProgressBlocks({ blocks, columns }) {
-  return /* @__PURE__ */ h(Box, {
-    flexDirection: "column"
-  }, blocks.map((block) => /* @__PURE__ */ h(BlockRows, {
-    block,
-    columns
-  })));
-}
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/views/tasks.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/views/tasks.tsx
 var goalField = "tasks:goal";
 var wordColumns = 8;
 var indent2 = 2;
@@ -19410,13 +19667,14 @@ function tasksView(onOpen, focus) {
         paddingLeft: indent2
       }, /* @__PURE__ */ h(ProgressBlocks, {
         blocks,
-        columns: columns - indent2
+        columns: columns - indent2,
+        now: Date.now()
       }))));
     }
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/state.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/state.ts
 var initialState = {
   memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, tasks: {}, goalTexts: {}, taskCounts: {}, inboxCount: { listed: 0, unread: 0 } },
   session: { view: "session", kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, fieldText: {}, keptCopies: [], file: null, heard: {}, claims: {}, unfolded: [], openField: null }
@@ -19477,7 +19735,7 @@ function resultOf2(value) {
   return JSON.stringify(value);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/declarations.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/declarations.ts
 var modifier = String.raw`(?:export|default|declare|public|protected|internal|static|async|abstract|final|sealed|open|override|readonly|inline|pub(?:\([^)]*\))?|unsafe|extern)\s+`;
 var keyword = String.raw`(?:function\*?|class|interface|type|enum|struct|trait|impl|fn|func|def|const|let|var|val|module|namespace|protocol|object|record|union|macro_rules!)`;
 var anywhere = new Set(["def", "fn", "func"]);
@@ -19510,7 +19768,93 @@ function headerOf(source) {
   return line.endsWith("{") ? `${line} … }` : line;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/completion.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/items/pages.ts
+var longestPage = 512000;
+var loadAttributes = ["src", "srcset", "poster", "data", "action", "formaction"];
+var remoteUrl = String.raw`(?:https?:)?\/\/[^\s"'<>)]+`;
+var loads = [
+  new RegExp(String.raw`\b(?:${loadAttributes.join("|")})\s*=\s*["']?\s*(${remoteUrl})`, "gi"),
+  new RegExp(String.raw`<link\b[^>]*\bhref\s*=\s*["']?\s*(${remoteUrl})`, "gi"),
+  new RegExp(String.raw`url\(\s*["']?\s*(${remoteUrl})`, "gi"),
+  new RegExp(String.raw`@import\s+["']\s*(${remoteUrl})`, "gi")
+];
+var plainLink = new RegExp(String.raw`<a\b[^>]*\bhref\s*=\s*["']?\s*((?:http:)?\/\/[^\s"'<>]+)`, "gi");
+var viewportHeight = /\b(?:html|body)\b[^{}]*\{[^}]*\b(?:min-|max-)?height\s*:\s*(?:\d*\.?\d+(?:d|s|l)?vh|100%)/i;
+function found(pattern, html) {
+  return [...html.matchAll(pattern)].flatMap((match) => match[1] === undefined ? [] : [match[1]]);
+}
+function pageRefusals(html) {
+  const tooLong = html.length > longestPage ? [`The page holds ${html.length} characters, and a page holds at most ${longestPage}.`] : [];
+  const loaded = [...new Set(loads.flatMap((pattern) => found(pattern, html)))].map((url) => `The page loads ${url}, and a page reaches no network. Inline it, an image as a data: URI.`);
+  const linked = [...new Set(found(plainLink, html))].map((url) => `The page links to ${url}, and a page opens only https: links.`);
+  const sized = viewportHeight.test(html) ? ["The page sizes html or body with vh or height: 100%, which loops in a frame that fits its page. Let the content set the height."] : [];
+  return [...tooLong, ...loaded, ...linked, ...sized];
+}
+var light = {
+  background: "#fafafa",
+  foreground: "#040404",
+  muted: "#f0f0f0",
+  "muted-foreground": "#646464",
+  card: "#f0f0f0",
+  "card-foreground": "#040404",
+  popover: "#fafafa",
+  "popover-foreground": "#040404",
+  secondary: "#f0f0f0",
+  "secondary-foreground": "#040404",
+  border: "#d9d9d9",
+  input: "#d9d9d9",
+  ring: "rgba(4, 4, 4, 0.14)",
+  primary: "#040404",
+  "primary-foreground": "#fafafa",
+  accent: "#e3e3e3",
+  "accent-foreground": "#040404",
+  destructive: "#c70000",
+  warning: "#d97706",
+  success: "#10b981",
+  info: "#3b82f6",
+  "code-background": "#f0f0f0",
+  "chart-1": "#0d9488",
+  "chart-2": "#d97706",
+  "chart-3": "#9333ea",
+  "chart-4": "#e11d48",
+  "chart-5": "#65a30d",
+  "chart-6": "#040404"
+};
+var dark = {
+  background: "#040404",
+  foreground: "#fafafa",
+  muted: "#161616",
+  "muted-foreground": "#909090",
+  card: "#161616",
+  "card-foreground": "#fafafa",
+  popover: "#040404",
+  "popover-foreground": "#fafafa",
+  secondary: "#161616",
+  "secondary-foreground": "#fafafa",
+  border: "#252525",
+  input: "#252525",
+  ring: "rgba(250, 250, 250, 0.22)",
+  primary: "#fafafa",
+  "primary-foreground": "#040404",
+  accent: "#1b1b1b",
+  "accent-foreground": "#fafafa",
+  destructive: "#ff7b72",
+  warning: "#fbbf24",
+  success: "#10b981",
+  info: "#3b82f6",
+  "code-background": "#161616",
+  "chart-1": "#2dd4bf",
+  "chart-2": "#fbbf24",
+  "chart-3": "#c084fc",
+  "chart-4": "#fb7185",
+  "chart-5": "#a3e635",
+  "chart-6": "#fafafa"
+};
+var fonts = "--radius: 4px; --font-sans: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace; --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;";
+var declared3 = (palette) => Object.entries(palette).map(([name, value]) => `--${name}: ${value};`).join(" ");
+var theme = `<style data-inbox-theme>:root { color-scheme: light dark; ${declared3(light)} ${fonts} } @media (prefers-color-scheme: dark) { :root { ${declared3(dark)} } } html, body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); }</style>`;
+
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/completion.ts
 var contextLines = 3;
 async function completeContent(content, project) {
   const refusals = [];
@@ -19623,6 +19967,15 @@ function fileRefusal(path, change, exists, isDone) {
 }
 async function completeDrawing(drawing, code, where, refusals, isDone) {
   const refuse = (reason) => void (reason === undefined ? undefined : refusals.push(`${where}: ${reason}`));
+  if (drawing.kind === "page") {
+    const { path, html: given, ...shown } = drawing;
+    const html = given ?? (path !== undefined && await code.exists(path) ? await code.text(path) : undefined);
+    if (html === undefined)
+      refuse(`${String(path)} does not exist, so the page cannot be read from it.`);
+    for (const reason of pageRefusals(html ?? ""))
+      refuse(reason);
+    return { ...shown, html: html ?? "" };
+  }
   if (drawing.kind === "files") {
     const files = await inOrder(drawing.files, async (file) => {
       refuse(fileRefusal(file.path, file.change, await code.exists(file.path), isDone));
@@ -19714,7 +20067,7 @@ function linesOf(text) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/templates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/templates.ts
 var taskLine2 = /^- \[ \] (.*?)( \(required\))?$/;
 function templatePaths(project, name) {
   return [`${project}/.claude/cmods/inbox/templates/${name}.md`, `~/.claude/cmods/inbox/templates/${name}.md`];
@@ -19730,7 +20083,7 @@ function parseTemplate(markdown, path) {
   return tasks;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/schemas.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/schemas.ts
 var change2 = { type: "string", enum: ["add", "remove", "edit"] };
 var line2 = (description) => ({ type: "string", pattern: "\\S", description });
 var heading2 = (description) => line2(`${description} It cannot hold a line break, or a space followed by {", which starts a heading's attributes in the stored Markdown.`);
@@ -19830,6 +20183,20 @@ var drawing2 = {
       description: "The change in use: the output a caller gets, a caller written against the new API, a command and what it prints, or Markdown as it reads.",
       properties: { kind: { const: "example" }, language: line2("A highlighter language, such as ts, json, sh, md, or text: one word that does not start with ~ or {."), code: line2("The example.") },
       required: ["kind", "language", "code"],
+      additionalProperties: false
+    },
+    {
+      type: "object",
+      description: "A finished HTML page shown live under the idea: a chart, a mockup, a clickable flow. Self-contained, with inline <style> and <script>, images as data: URIs, and https: links only. Use the theme variables on :root, such as var(--background), var(--foreground), var(--primary), and var(--chart-1), never fixed colors. Let the content set its height. Never restate the page in the idea.",
+      properties: {
+        kind: { const: "page" },
+        title: { type: "string", pattern: "^[^\\n]*\\S[^\\n]*$", maxLength: 200, description: "What the page shows, on one line of at most 200 characters. A Client that runs no HTML shows it." },
+        html: { type: "string", minLength: 1, maxLength: longestPage, description: "The whole page. Give html or path." },
+        path: line2("The project-relative path of the .html file. Give html or path."),
+        height: { type: "integer", minimum: 80, maximum: 2000, description: "The frame height in CSS pixels until the page reports its own." }
+      },
+      required: ["kind", "title", "height"],
+      oneOf: [{ required: ["html"] }, { required: ["path"] }],
       additionalProperties: false
     }
   ]
@@ -20033,7 +20400,7 @@ var schemas = {
   progress: progressInput
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/tools.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/tools.ts
 var untyped = (schema) => schema;
 async function inboxUrl(mod) {
   const server = await savedServer(storeOf(mod));
@@ -20178,9 +20545,10 @@ function inboxTools(loaded, shown) {
       return { ...summaryOf2(mod, base, item, deliveries), revision: revisionNumber(revisionOf(item)), content: current2(item), answers };
     }),
     ...goalsTools(inboxTool),
-    inboxTool("progress", "Set this session's progress: the bars, checklists, notes, tables, and presets the user reads on the Tasks view beside the session. Call it each time the progress changes, with every block, because each call replaces the blocks set before. The user sees progress there and never in the chat, so leave it out of your replies. A long command, such as a test run, updates it while it runs with `inbox progress '<blocks JSON>'`, which takes the same list of blocks.", schemas.progress, async (input, mod) => {
-      rememberProgress(mod, await setProgress(storeOf(mod), rename, sessions.current.id, input["blocks"]));
-      return "Set this session's progress.";
+    inboxTool("progress", "Set this session's progress: the bars, metrics, charts, checklists, notes, tables, and presets the user reads as a card in the chat after each call, with /progress, and on the Tasks view. Use a metric for a number with a target and a chart for a number over time, never a bar of 100. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The card is the user's status display, so call it when a number or a step the user tracks changes, and leave progress out of your replies. The result is the session's whole progress. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<block JSON>'`, and takes it away with `inbox progress <key> --remove`.", schemas.progress, async (input, mod) => {
+      const progress = await setProgress(storeOf(mod), rename, sessions.current.id, input["blocks"], input["remove"]);
+      rememberProgress(mod, progress);
+      return snapshotText(progress);
     })
   ];
 }
@@ -20351,7 +20719,7 @@ function goalsTools(inboxTool) {
   ];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/widgets/goal.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/widgets/goal.tsx
 function goalLine(mod) {
   const goal = goalTextIn(mod);
   const { done, tasks, waitingOnYou } = countsOf(tasksIn(mod));
@@ -20380,7 +20748,7 @@ function goalWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/widgets/sessions.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/widgets/sessions.tsx
 var widestTitle = 16;
 var indent3 = 2;
 var gap = 2;
@@ -20453,7 +20821,7 @@ var sessionsWidget = {
   }
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/widgets/task.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/widgets/task.tsx
 function taskWidget(onOpen) {
   return {
     id: "active-task",
@@ -20477,7 +20845,7 @@ function taskWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/widgets/waiting.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/widgets/waiting.tsx
 function waitingWidget(onOpen) {
   return {
     id: "waiting",
@@ -20497,12 +20865,8 @@ function waitingWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/src/mod.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/src/mod.tsx
 var titleOf3 = (item) => current2(item).title;
-var progressTool = "mcp__inbox__progress";
-function UnlessProgress({ tool, isExpanded, Default }) {
-  return tool === progressTool && isExpanded !== true ? /* @__PURE__ */ h(Box, null) : /* @__PURE__ */ h(Default, null);
-}
 var inbox = defineMod({
   name: "inbox",
   state: initialState,
@@ -20602,19 +20966,28 @@ var inbox = defineMod({
       props,
       onOpen: (id) => linked(current, id)
     }) });
-    mod.styles.add({ kind: ToolCall, render: (_, props) => /* @__PURE__ */ h(UnlessProgress, {
+    mod.use(slashCommand({
+      name: progressCommand,
+      description: "Show this session's progress: the bars, metrics, charts, and checklists its agent keeps",
+      immediate: true,
+      reply: async () => snapshotText({ session: sessions.current.id, blocks: (await storedProgress(store, sessions.current.id))?.blocks ?? [], at: new Date().toISOString() })
+    }));
+    mod.styles.add({ kind: ToolCall, render: (_, props) => /* @__PURE__ */ h(ProgressCall, {
       ...props
     }) });
-    mod.styles.add({ kind: ToolResult, render: (_, props) => /* @__PURE__ */ h(UnlessProgress, {
+    mod.styles.add({ kind: ToolResult, render: (_, props) => /* @__PURE__ */ h(ProgressResult, {
       ...props
     }) });
-    mod.styles.add({ kind: ToolGroup, render: (_, { calls, Default }) => calls.some((call) => call.tool === progressTool) ? /* @__PURE__ */ h(Default, {
-      isExpanded: true
-    }) : /* @__PURE__ */ h(Default, null) });
+    mod.styles.add({ kind: ToolGroup, render: (_, props) => /* @__PURE__ */ h(ProgressGroup, {
+      ...props
+    }) });
+    mod.styles.add({ kind: CommandOutput, render: (_, props) => /* @__PURE__ */ h(ProgressOutput, {
+      ...props
+    }) });
   }
 });
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-bocUxF/release/hooks/register.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-CmZuqU/release/hooks/register.ts
 function register(addHook, options) {
   registerMod(addHook, inbox, options);
 }

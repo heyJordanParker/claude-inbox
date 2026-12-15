@@ -2,6 +2,21 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [Unreleased]
+
+## [0.11.0] - 2026-12-15
+
+### Added
+
+- An agent's progress update draws the session's whole progress as a card in the chat, where the update happened, as Claude Code draws its to-do list. A card keeps the progress as it was then, after a resume too, and ctrl+o shows the raw call.
+- `/progress` draws the session's current progress as a card in the chat, as `/context` draws the context window. Typed while the agent works, it takes the progress at once, and Claude Code shows its card when the turn ends.
+- An agent's progress can hold a metric, red while it misses its target and green once it meets it, and a chart, a line in the apps that draw pictures and a sparkline in the terminal. Any block takes a success, info, warning, or critical color, and each block shows how long ago it was set. The progress tool tells agents to use a metric or a chart rather than a bar of 100.
+- An agent can put a live HTML page under an idea: a chart, a mockup, or a flow you click through. The browser inbox runs it in your light or dark colors, with no network, and opens its links in a new tab.
+
+### Removed
+
+- An item no longer shows a file an agent stored on the Board. An idea that links one with `attachment:` is refused, and the browser inbox serves no Board file.
+
 ## [0.10.25] - 2026-12-14
 
 ### Fixed

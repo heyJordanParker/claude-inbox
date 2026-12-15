@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { join } from 'node:path'
 import { BelowPrompt, Dashboard, Person, Prompt, Working, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod, type FakeSession } from '../node_modules/@cmodjs/core/testing.js'
 import { factsOf } from '../src/items/sessions.js'
@@ -88,9 +89,9 @@ test('plan adds Board tasks to this session, each waiting after the task it name
     { id: 't3', title: 'Test the bar', state: 'waiting after', after: ['t2'] },
   ])
   expect([...mod.board.messages.values()].map((each) => [each.channel, each.labels])).toEqual([
-    ['tasks', { session: 'test-session' }],
-    ['tasks', { session: 'test-session' }],
-    ['tasks', { session: 'test-session' }],
+    ['inbox-tasks', { session: 'test-session' }],
+    ['inbox-tasks', { session: 'test-session' }],
+    ['inbox-tasks', { session: 'test-session' }],
   ])
 })
 
@@ -185,7 +186,7 @@ test('finish and drop refuse a task another running session holds, naming it, an
 
 test("start takes a planned task of another session's list, so parallel sessions split one plan", async () => {
   const mod = tested()
-  await mod.board.methods.tasksCreate?.('planner', 'tasks', { text: 'Write the migration', labels: { session: 'planner' } })
+  await mod.board.methods.tasksCreate?.('planner', 'inbox-tasks', { text: 'Write the migration', labels: { session: 'planner' } })
 
   await called(mod, 'start', { task: 't1' })
   await called(mod, 'finish', { task: 't1', evidence: ['migrated'] })
@@ -206,11 +207,31 @@ test('the compaction note holds the goal and each open task, and a session with 
   expect(answer?.note?.split('\n')).toEqual(["Inbox: this session's goal and your open tasks.", 'Goal: You see progress in the Sidebar', 'Open tasks:', '- t2 planned: Color the bar'])
 })
 
-test("Claude Code's checklist tools are refused with a pointer to the inbox tools", async () => {
+test('plan puts its tasks on the inbox-tasks channel, a name cmod board tasks can list', async () => {
   const mod = tested()
   await mod.start()
 
-  expect(await mod.raise.beforeToolCall({ name: 'TaskCreate', input: { subject: 'Draw the bar' } })).toEqual({ refuse: expect.stringContaining('mcp__inbox__plan adds tasks') })
+  await called(mod, 'plan', { tasks: [{ title: 'Draw the bar' }] })
+
+  expect([...mod.board.messages.values()].map((each) => [each.channel, each.text])).toEqual([['inbox-tasks', 'Draw the bar']])
+})
+
+test("Claude Code's checklist tools are refused with a pointer to the inbox tools, named as every Harness shows them", async () => {
+  const mod = tested()
+  await mod.start()
+
+  const refused = await mod.raise.beforeToolCall({ name: 'TaskCreate', input: { subject: 'Draw the bar' } })
+
+  expect(refused).toEqual({ refuse: expect.stringContaining("the inbox's plan tool adds tasks") })
+  expect(JSON.stringify(refused)).not.toContain('mcp__')
+})
+
+test('the rule every session loads keeps progress out of replies and names the progress tool without a Harness prefix', async () => {
+  const rule = await Bun.file(join(import.meta.dir, '..', 'rules', 'inbox.md')).text()
+
+  expect(rule).toContain("Show your progress with the inbox's `progress` tool, never in a reply")
+  expect(rule).toContain("inbox progress <key> '<block JSON>'")
+  expect(rule).not.toContain('mcp__')
 })
 
 test('a rulebook refusal of a task title plans nothing, and a refusal of the evidence leaves the task active', async () => {

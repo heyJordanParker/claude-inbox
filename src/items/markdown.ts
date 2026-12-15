@@ -34,6 +34,7 @@ function headingText(text: string, what: string): string {
 function ideaText(text: string): string {
   if (text.startsWith('\n') || text.endsWith('\n')) throw new Error(`An idea cannot start or end with a line break: ${JSON.stringify(text)}`)
   if (/^~{3,}/m.test(text)) throw new Error(`An idea cannot hold a line that starts with "~~~", which fences a drawing in the stored Markdown. Fence code with \`\`\`: ${JSON.stringify(text)}`)
+  if (text.includes('](attachment:')) throw new Error(`An idea cannot link a Board file with attachment:, because the inbox shows no files. Draw what the file shows instead: ${JSON.stringify(text)}`)
   const tokens = tokensOf(text)
   if (tokens.some((token) => 'heading' in token)) throw new Error(`An idea cannot hold a line that starts with "#" outside a \`\`\` code block, which is a heading in the stored Markdown: ${JSON.stringify(text)}`)
   if (tokens.some((token) => 'line' in token && !token.line.includes('\n') && codeFence.test(token.line))) throw new Error(`An idea's \`\`\` code block must end with a \`\`\` line: ${JSON.stringify(text)}`)
@@ -71,6 +72,7 @@ function drawingText(drawing: Drawing): string {
     return fenced(drawing.language, drawing.code)
   }
   if (drawing.kind === 'diagram') return fenced(`mermaid ${JSON.stringify({ drawn: drawing.drawn })}`, drawing.mermaid)
+  if (drawing.kind === 'page') return fenced(`page ${JSON.stringify({ title: drawing.title, height: drawing.height })}`, drawing.html)
   if (drawing.kind === 'diff') return fenced(`diff ${JSON.stringify({ path: drawing.path })}`, diffOf(drawing))
   if (drawing.kind === 'table' || drawing.kind === 'api') {
     const { kind, ...attributes } = drawing
@@ -124,6 +126,23 @@ function revisionText(item: Item, index: number, itemFields: Fields): string {
   const revision = item.revisions[index]
   if (revision === undefined) throw new Error(`The inbox item ${item.id} has no revision ${revisionNumber(index)}.`)
   return documentText({ format: item.format, kind: item.kind, revision: revisionNumber(index), by: authorOf(revision), at: revision.at, ...itemFields }, contentText(revision.content))
+}
+
+export function withPageLinks(markdown: string, link: string): string {
+  const lines = markdown.split('\n')
+  const shown: string[] = []
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? ''
+    const page = /^(~{3,})page (\{.*\})$/.exec(line)
+    const end = page === null ? -1 : lines.findIndex((each, at) => at > index && new RegExp(`^~{${page[1]?.length ?? 3},}[ \\t]*$`).test(each))
+    if (page === null || end === -1) {
+      shown.push(line)
+      continue
+    }
+    shown.push(`[${String((JSON.parse(page[2] ?? '{}') as { readonly title?: unknown }).title)}](${link})`)
+    index = end
+  }
+  return shown.join('\n')
 }
 
 export function itemMarkdown(item: Item): string {
@@ -302,6 +321,7 @@ function drawingOf(fences: readonly Fence[]): Drawing {
   if (rest.length > 0) throw new Error(`Only a files drawing is followed by more blocks, and ${JSON.stringify(first.info)} is not one.`)
   if (isPlain) return { kind: 'example', language: first.info, code: first.code }
   if (name === 'mermaid') return { kind: 'diagram', mermaid: first.code, drawn: String(attributes['drawn']) }
+  if (name === 'page') return { kind: 'page', title: String(attributes['title']), height: Number(attributes['height']), html: first.code }
   if (name === 'diff') return codeDiffOf(String(attributes['path']), first.code)
   if (name === 'table' || name === 'api') return { kind: name, ...attributes } as Drawing
   throw new Error(`A block named ${JSON.stringify(name)} is no drawing the inbox knows.`)

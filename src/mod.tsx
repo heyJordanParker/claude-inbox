@@ -1,7 +1,6 @@
-import { board, defineMod, device, fs, http, messageOf, process, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View, type WidgetInit, type BoardEvent } from '../node_modules/@cmodjs/core/mod.js'
+import { board, CommandOutput, defineMod, device, fs, http, messageOf, process, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View, type WidgetInit, type BoardEvent } from '../node_modules/@cmodjs/core/mod.js'
 import { program } from '../node_modules/@cmodjs/core/jobs/program.js'
 import { slashCommand } from '../node_modules/@cmodjs/core/jobs/slash-command.js'
-import { Box } from '../node_modules/@cmodjs/core/ui/elements.js'
 import { List, Paragraph } from '../node_modules/@cmodjs/core/ui/markdown.js'
 import { followProgress, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo, itemsIn } from './actions.js'
 import { isWriting, markRead, setEditing, view } from './answers.js'
@@ -12,11 +11,14 @@ import { sessionsPath } from './items/sessions.js'
 import { repositoriesPath, savedServer, serverPath, type Server } from './items/store.js'
 import { closeField } from './fields.js'
 import { LinkedBlock } from './links.js'
+import { progressCommand, ProgressCall, ProgressGroup, ProgressOutput, ProgressResult } from './chat.js'
+import { snapshotText, storedProgress } from './progress.js'
 import { fileView, showFile } from './views/file.js'
 import { inboxView } from './views/inbox.js'
 import { tasksView } from './views/tasks.js'
 import { initialState, type InboxState } from './state.js'
-import { heard, renewClaims, renewMs, taskChannel } from './tasks.js'
+import { heard, renewClaims, renewMs } from './tasks.js'
+import { taskChannel } from './items/tasks.js'
 import { timed } from './timed.js'
 import { inboxTools } from './tools.js'
 import { goalWidget } from './widgets/goal.js'
@@ -25,12 +27,6 @@ import { taskWidget } from './widgets/task.js'
 import { waitingWidget } from './widgets/waiting.js'
 
 const titleOf = (item: Item) => contentOf(item).title
-
-const progressTool = 'mcp__inbox__progress'
-
-function UnlessProgress({ tool, isExpanded, Default }: { readonly tool: string; readonly isExpanded?: boolean; readonly Default: (props: Record<never, never>) => JSX.Element }): JSX.Element {
-  return tool === progressTool && isExpanded !== true ? <Box /> : <Default />
-}
 
 export const inbox = defineMod({
   name: 'inbox',
@@ -120,8 +116,17 @@ export const inbox = defineMod({
     mod.use(slashCommand({ name: 'inbox', description: 'Show or hide the inbox: the proposals, options, questions, and reports agents bring you', immediate: true, reply: (_, current) => toggle(current) }))
     mod.styles.add({ kind: Paragraph, render: (current, props) => <LinkedBlock props={props} onOpen={(id) => linked(current, id)} /> })
     mod.styles.add({ kind: List, render: (current, props) => <LinkedBlock props={props} onOpen={(id) => linked(current, id)} /> })
-    mod.styles.add({ kind: ToolCall, render: (_, props) => <UnlessProgress {...props} /> })
-    mod.styles.add({ kind: ToolResult, render: (_, props) => <UnlessProgress {...props} /> })
-    mod.styles.add({ kind: ToolGroup, render: (_, { calls, Default }) => (calls.some((call) => call.tool === progressTool) ? <Default isExpanded /> : <Default />) })
+    mod.use(
+      slashCommand({
+        name: progressCommand,
+        description: "Show this session's progress: the bars, metrics, charts, and checklists its agent keeps",
+        immediate: true,
+        reply: async () => snapshotText({ session: sessions.current.id, blocks: (await storedProgress(store, sessions.current.id))?.blocks ?? [], at: new Date().toISOString() }),
+      }),
+    )
+    mod.styles.add({ kind: ToolCall, render: (_, props) => <ProgressCall {...props} /> })
+    mod.styles.add({ kind: ToolResult, render: (_, props) => <ProgressResult {...props} /> })
+    mod.styles.add({ kind: ToolGroup, render: (_, props) => <ProgressGroup {...props} /> })
+    mod.styles.add({ kind: CommandOutput, render: (_, props) => <ProgressOutput {...props} /> })
   },
 })

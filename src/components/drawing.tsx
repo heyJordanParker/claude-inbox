@@ -45,6 +45,7 @@ export function drawingSubject(drawing: Drawing, project: string, keyPrefix: str
   if (drawing.kind === 'diff') return [opener(`${keyPrefix}open`, drawing.path, () => onFile(drawing.path, undefined)), <Text dimColor>{lineRange(drawing)}</Text>, ...stats([diffOf(drawing)])]
   if (drawing.kind === 'table') return [<Text>{drawing.table}</Text>, ...counted(drawing.columns.map((column) => column.change))]
   if (drawing.kind === 'diagram') return [<Text>{diagramKindOf(drawing)}</Text>]
+  if (drawing.kind === 'page') return [<Text>{drawing.title}</Text>]
   return [<Text dimColor>{drawing.language}</Text>]
 }
 
@@ -217,6 +218,7 @@ export function DrawingView({ drawing, columns, keyPrefix, onFile }: { readonly 
   if (drawing.kind === 'diff') return <Code key={keyPrefix} source={diffOf(drawing)} path={drawing.path} format="diff" />
   if (drawing.kind === 'table') return <Code key={keyPrefix} source={diffOf(drawing)} language="typescript" format="diff" />
   if (drawing.kind === 'diagram') return <Diagram mermaid={drawing.mermaid} drawn={drawing.drawn} columns={columns} keyPrefix={keyPrefix} />
+  if (drawing.kind === 'page') return <Text dimColor>{`${drawing.title}: press o to try it in the browser.`}</Text>
   if (drawing.language === 'diff') return <Marked rows={diffRowsOf(drawing.code)} keyPrefix={keyPrefix} onFile={onFile} />
   return <Code key={keyPrefix} source={drawing.code} language={drawing.language} />
 }

@@ -179,7 +179,7 @@ export function tasksView(onOpen: OpenItem, focus: Focus): ViewInit<InboxState> 
             <Box flexDirection="column">
               <Text bold>Progress</Text>
               <Box paddingLeft={indent}>
-                <ProgressBlocks blocks={blocks} columns={columns - indent} />
+                <ProgressBlocks blocks={blocks} columns={columns - indent} now={Date.now()} />
               </Box>
             </Box>
           )}

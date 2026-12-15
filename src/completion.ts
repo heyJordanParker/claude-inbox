@@ -1,6 +1,7 @@
 import { fs, messageOf, process } from '../node_modules/@cmodjs/core/mod.js'
 import { declarationsOf } from './declarations.js'
 import { drawnDiagram } from './items/drawings.js'
+import { pageRefusals } from './items/pages.js'
 import type { Change, Content, Declaration, Drawing, Idea, Problem, Shipped, Solution } from './items/item.js'
 
 export type DeclaredDrawing =
@@ -9,6 +10,7 @@ export type DeclaredDrawing =
   | { readonly kind: 'diff'; readonly path: string; readonly old: string; readonly new: string }
   | { readonly kind: 'diagram'; readonly mermaid: string }
   | Extract<Drawing, { kind: 'table' | 'example' }>
+  | { readonly kind: 'page'; readonly title: string; readonly height: number; readonly html?: string; readonly path?: string }
 
 export type DeclaredIdea = Omit<Idea, 'drawing'> & { readonly drawing?: DeclaredDrawing }
 
@@ -139,6 +141,13 @@ function fileRefusal(path: string, change: Change, exists: boolean, isDone: bool
 
 async function completeDrawing(drawing: DeclaredDrawing, code: ReturnType<typeof codeReader>, where: string, refusals: string[], isDone: boolean): Promise<Drawing> {
   const refuse = (reason: string | undefined) => void (reason === undefined ? undefined : refusals.push(`${where}: ${reason}`))
+  if (drawing.kind === 'page') {
+    const { path, html: given, ...shown } = drawing
+    const html = given ?? (path !== undefined && (await code.exists(path)) ? await code.text(path) : undefined)
+    if (html === undefined) refuse(`${String(path)} does not exist, so the page cannot be read from it.`)
+    for (const reason of pageRefusals(html ?? '')) refuse(reason)
+    return { ...shown, html: html ?? '' }
+  }
   if (drawing.kind === 'files') {
     const files = await inOrder(drawing.files, async (file) => {
       refuse(fileRefusal(file.path, file.change, await code.exists(file.path), isDone))

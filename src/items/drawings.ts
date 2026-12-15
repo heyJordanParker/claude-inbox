@@ -1,7 +1,7 @@
 import { renderMermaidASCII } from '../../node_modules/beautiful-mermaid/src/ascii/index.ts'
 import type { ApiChange, Change, CodeDiff, Diagram, Drawing, FileTree, TableChange } from './item.js'
 
-const kinds: Readonly<Record<Drawing['kind'], string>> = { files: 'Files', api: 'API', diff: 'Diff', table: 'Data', diagram: 'Diagram', example: 'Example' }
+const kinds: Readonly<Record<Drawing['kind'], string>> = { files: 'Files', api: 'API', diff: 'Diff', table: 'Data', diagram: 'Diagram', example: 'Example', page: 'Page' }
 
 export const changeWords: Readonly<Record<Change, string>> = { add: 'added', edit: 'edited', remove: 'removed' }
 
@@ -26,6 +26,7 @@ export function drawingLabel(drawing: Drawing): string {
   if (drawing.kind === 'diff') return `Diff: ${drawing.path}:${drawing.startLine}`
   if (drawing.kind === 'table') return `Data: ${drawing.table}`
   if (drawing.kind === 'diagram') return 'Diagram'
+  if (drawing.kind === 'page') return `Page: ${drawing.title}`
   return `Example: ${drawing.language}`
 }
 

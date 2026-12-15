@@ -1,5 +1,5 @@
 import { closingOf, isFollowed, personOf, revisedAt, revisionNumber, statusOf, type Answer, type Deliveries, type Item, type Kind, type Person, type PersonFiles, type Senders, type Status, type Summary } from './item.js'
-import { itemMarkdown, revisionMarkdown } from './markdown.js'
+import { itemMarkdown, revisionMarkdown, withPageLinks } from './markdown.js'
 
 export const channel = 'inbox:items'
 
@@ -197,14 +197,14 @@ function answerText(answer: Answer): string {
   return [answer.option === undefined ? [] : [answer.option], answer.words === undefined ? [] : [answer.words], notes].flat().join('\n')
 }
 
-export function boardThreadOf(item: Item, person: Person, deliveries: Deliveries, senders: Senders, repositories: Readonly<Record<string, string>>): BoardThread {
+export function boardThreadOf(item: Item, person: Person, deliveries: Deliveries, senders: Senders, repositories: Readonly<Record<string, string>>, itemLink: string): BoardThread {
   const root = threadIdOf(item.id)
   const [first] = item.revisions
   if (first === undefined) throw new Error(`The inbox item ${item.id} has no revision.`)
-  const message = messageOf(item, root, item.revisions.length === 1 ? itemMarkdown(item) : revisionMarkdown(item, 0), { ...labelsOf(item, person, deliveries, senders, repositories) }, actorOf(first.session), first.at, null)
+  const message = messageOf(item, root, withPageLinks(item.revisions.length === 1 ? itemMarkdown(item) : revisionMarkdown(item, 0), itemLink), { ...labelsOf(item, person, deliveries, senders, repositories) }, actorOf(first.session), first.at, null)
   const revisions = item.revisions.slice(1).map((revision, index) => {
     const number = revisionNumber(index + 1)
-    const text = index + 1 === item.revisions.length - 1 ? itemMarkdown(item) : revisionMarkdown(item, index + 1)
+    const text = withPageLinks(index + 1 === item.revisions.length - 1 ? itemMarkdown(item) : revisionMarkdown(item, index + 1), itemLink)
     return messageOf(item, `${root}/r${number}`, text, { revision: String(number) }, actorOf(revision.session), revision.at, root)
   })
   const answers = person.answers.map((answer, index) => messageOf(item, `${root}/a${index + 1}`, answerText(answer), { answer: answerLabelOf(answer), revision: String(revisionNumber(answer.revision)) }, actorOf(null), answer.at, root))

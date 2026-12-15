@@ -66,8 +66,6 @@ Pick the drawing by what the idea claims:
 
 Every path is relative to the repository the item is about. When that is not the folder your session started in, give the repository as `project`.
 
-To show a screenshot, a log, or any other file, store it with `cmod board upload <path>`, which answers its id, and put `![what it shows](attachment:<id>)` alone on its line in the idea. The inbox draws an image as the picture and other files by their type.
-
 A drawing the code contradicts is refused with the reason. Fix the declaration and call again.
 
 ## 5. Never index, summarize, or repeat

@@ -1,6 +1,8 @@
-import { Progress } from '../../node_modules/@cmodjs/core/ui/components.js'
-import { Box, Text, type TextProps } from '../../node_modules/@cmodjs/core/ui/elements.js'
-import type { Block } from '../progress.js'
+import { Badge, Progress } from '../../node_modules/@cmodjs/core/ui/components.js'
+import { Box, drawnIn, Svg, Text, type TextProps } from '../../node_modules/@cmodjs/core/ui/elements.js'
+import { paletteOf } from '../../node_modules/@cmodjs/core/ui/palette.js'
+import { elapsed } from '../items/item.js'
+import { chartSource, metricTone, sparkline, type Block, type Metric, type Progress as Snapshot, type Stamped, type Tone } from '../progress.js'
 
 type Table = Extract<Block, { readonly kind: 'table' }>
 
@@ -12,11 +14,31 @@ function checked(text: string, isDone: boolean, look: TextProps = {}): JSX.Eleme
   return <Text wrap="wrap" {...look}>{`${isDone ? '☑' : '☐'} ${text}`}</Text>
 }
 
-function Labeled({ label, children }: { readonly label: string | undefined; readonly children: JSX.Children }): JSX.Element {
+const toneColors = { success: 'success', info: 'info', warning: 'warning', critical: 'destructive' } as const
+
+function toneLook(tone: Tone | undefined): TextProps {
+  return tone === undefined ? {} : { color: paletteOf(drawnIn().theme)[toneColors[tone]] }
+}
+
+function measured(value: number, unit: string | undefined): string {
+  return unit === undefined ? String(value) : unit === '%' ? `${value}%` : `${value} ${unit}`
+}
+
+function MetricRow({ metric }: { readonly metric: Metric }): JSX.Element {
+  const value = measured(metric.value, metric.unit)
+  return (
+    <Text wrap="wrap">
+      <Text bold>{metric.label}</Text> <Badge tone={metricTone(metric)}>{value}</Badge>
+      {metric.target === undefined ? '' : <Text dimColor>{` target ${measured(metric.target, metric.unit)} or ${metric.better}`}</Text>}
+    </Text>
+  )
+}
+
+function Labeled({ label, tone, children }: { readonly label: string | undefined; readonly tone?: Tone | undefined; readonly children: JSX.Children }): JSX.Element {
   if (label === undefined) return <Box flexDirection="column">{children}</Box>
   return (
     <Box flexDirection="column">
-      <Text bold wrap="truncate-end">
+      <Text bold wrap="truncate-end" {...toneLook(tone)}>
         {label}
       </Text>
       <Box flexDirection="column" paddingLeft={indent}>
@@ -64,6 +86,16 @@ function BlockRows({ block, columns }: { readonly block: Block; readonly columns
     return <Labeled label={block.label}>{block.tasks.map((task) => checked(task.text, task.state === 'done', task.state === 'active' ? { bold: true } : task.state === 'planned' ? { dimColor: true } : {}))}</Labeled>
   }
   switch (block.kind) {
+    case 'metric':
+      return <MetricRow metric={block} />
+    case 'chart': {
+      const last = block.points.at(-1) ?? 0
+      return (
+        <Labeled label={`${block.label}, now ${measured(last, block.unit)}`} tone={block.tone}>
+          <Svg label={`${block.label}: ${block.points.map((point) => measured(point, block.unit)).join(', ')}`} source={chartSource(block.points, block.tone === undefined ? paletteOf(drawnIn().theme).primary : (toneLook(block.tone).color ?? 'currentColor'))} fallback={<Text {...toneLook(block.tone)}>{sparkline(block.points)}</Text>} />
+        </Labeled>
+      )
+    }
     case 'bar': {
       const count = `${block.done} of ${block.total}`
       return (
@@ -74,7 +106,7 @@ function BlockRows({ block, columns }: { readonly block: Block; readonly columns
             </Text>
           </Box>
           <Box flexShrink={0}>
-            <Progress value={(block.done / block.total) * 100} width={Math.max(columns - block.label.length - count.length - 2, shortestBar)} />
+            <Progress value={(block.done / block.total) * 100} {...(block.tone === undefined ? {} : { tone: block.tone })} width={Math.max(columns - block.label.length - count.length - 2, shortestBar)} />
           </Box>
           <Box flexShrink={0}>
             <Text>{count}</Text>
@@ -83,24 +115,61 @@ function BlockRows({ block, columns }: { readonly block: Block; readonly columns
       )
     }
     case 'checklist':
-      return <Labeled label={block.label}>{block.items.map((item) => checked(item.text, item.done))}</Labeled>
+      return <Labeled label={block.label} tone={block.tone}>{block.items.map((item) => checked(item.text, item.done))}</Labeled>
     case 'note':
-      return <Text wrap="wrap">{block.text}</Text>
+      return <Text wrap="wrap" {...toneLook(block.tone)}>{block.text}</Text>
     case 'table':
       return (
-        <Labeled label={block.label}>
+        <Labeled label={block.label} tone={block.tone}>
           <TableRows table={block} columns={columns - (block.label === undefined ? 0 : indent)} />
         </Labeled>
       )
   }
 }
 
-export function ProgressBlocks({ blocks, columns }: { readonly blocks: readonly Block[]; readonly columns: number }): JSX.Element {
+export function ProgressBlocks({ blocks, columns, now }: { readonly blocks: readonly Stamped[]; readonly columns: number; readonly now: number }): JSX.Element {
   return (
     <Box flexDirection="column">
-      {blocks.map((block) => (
-        <BlockRows block={block} columns={columns} />
-      ))}
+      {blocks.map((block) => {
+        const age = elapsed(block.at, now)
+        return (
+          <Box columnGap={1}>
+            <Box flexGrow={1} flexShrink={1}>
+              <BlockRows block={block} columns={columns - age.length - 1} />
+            </Box>
+            <Box flexShrink={0}>
+              <Text dimColor>{age}</Text>
+            </Box>
+          </Box>
+        )
+      })}
+    </Box>
+  )
+}
+
+const gutter = 5
+
+const widestCard = 72
+
+export function ProgressCard({ progress, columns, isTitled }: { readonly progress: Snapshot; readonly columns: number; readonly isTitled: boolean }): JSX.Element {
+  const width = Math.min(columns - gutter, widestCard)
+  const body = (
+    <Box>
+      <Box width={gutter} flexShrink={0}>
+        <Text dimColor>{'  ⎿  '}</Text>
+      </Box>
+      <Box width={width} flexDirection="column">
+        {progress.blocks.length === 0 ? <Text dimColor>No progress is set.</Text> : <ProgressBlocks blocks={progress.blocks} columns={width} now={Date.parse(progress.at)} />}
+      </Box>
+    </Box>
+  )
+  if (!isTitled) return body
+  return (
+    <Box flexDirection="column">
+      <Text>
+        <Text color="success">⏺</Text> <Text bold>Progress</Text>
+      </Text>
+      {body}
     </Box>
   )
 }
