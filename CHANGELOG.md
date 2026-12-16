@@ -4,6 +4,16 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-17
+
+### Added
+
+- Another app on this computer, such as cmod-web-ui, reads and answers the inbox through the `inbox/Inbox` interface: every item, one item, a file a drawing names, a page drawing, an answer, notes, read and unread, snooze, remove, and the answers waiting for another computer, with a `Change` for each change. It answers exactly what the browser inbox does, refusals included.
+
+### Changed
+
+- A page drawing carries its own security policy inside its page, so any app that shows it in a sandboxed frame keeps the page from reaching that app's data.
+
 ## [0.13.0] - 2026-12-17
 
 ### Changed
