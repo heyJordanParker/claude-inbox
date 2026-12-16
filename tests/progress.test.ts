@@ -199,7 +199,7 @@ const toolResult = (tool: string, output: unknown, isExpanded?: boolean) => ({ t
 
 const commandOutput = (command: string, text: string) => ({ command, args: '', text, isErrored: false })
 
-const unstyled = () => testMod(defineMod({ name: 'unstyled', state: {}, setup: () => undefined }))
+const unstyled = () => testMod(defineMod({ name: 'inbox', state: {}, setup: () => undefined }))
 
 const replied = (reply: Awaited<ReturnType<ReturnType<typeof tested>['mod']['type']>>): string => (typeof reply === 'string' ? reply : (reply?.text ?? ''))
 

@@ -5,7 +5,7 @@
     "": {
       "name": "inbox",
       "dependencies": {
-        "@cmodjs/core": "^20.22.0",
+        "@cmodjs/core": "^21.1.3",
         "beautiful-mermaid": "1.1.3",
       },
     },
@@ -13,7 +13,7 @@
   "packages": {
     "@babel/runtime": ["@babel/runtime@7.29.10", "", {}, "sha512-NpugTzbKgGrNe45Ui32cN8vCFFMxVtP/9rtfwv0nP5FRDAjvYBxJcLVpYA9mr1jxP6cnIT7x9LUzuDTbWYYNRA=="],
 
-    "@cmodjs/core": ["@cmodjs/core@20.22.3", "", { "dependencies": { "bun-types": "^1.4.2", "json-schema-to-ts": "^3.1.1" } }, "sha512-7SeY/HFabE62AD2zjhL4Wvdw1Iglg2MKWV0vzhphYZoMP/bg9rQi636EB+ZXI8NROGAg5bsKYjS7/rhumuCUIA=="],
+    "@cmodjs/core": ["@cmodjs/core@21.1.3", "", { "dependencies": { "bun-types": "^1.4.2", "json-schema-to-ts": "^3.1.1" } }, "sha512-OVfNbEAs2yTymIfo4e0BvlRt6qI6hVLkxIZcLeQYiJz7Mdc55XLsyAduVZQ3U81KofHFPEJrRCxxnoEACCGuSA=="],
 
     "@types/node": ["@types/node@26.6.5", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-uMzsv9stDdofIZBx4UGh4Z9ZgXnGC9seRDscilBcTHAeOFk67MZg/k9bWVfO+bk4qZmG+l52hRnLwUiH2LnJTg=="],
 
