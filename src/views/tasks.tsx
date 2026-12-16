@@ -1,12 +1,12 @@
 import { sessions, type BoardMessage, type Mod, type View, type ViewInit } from '../../node_modules/@cmodjs/core/mod.js'
 import { Progress } from '../../node_modules/@cmodjs/core/ui/components.js'
-import { Box, Button, Input, Text, type TextProps } from '../../node_modules/@cmodjs/core/ui/elements.js'
+import { Box, Button, Input, Markdown, Text, type TextProps } from '../../node_modules/@cmodjs/core/ui/elements.js'
 import { goalTextIn, itemsIn } from '../actions.js'
 import { setTyped } from '../answers.js'
 import { Fold } from '../components/fold.js'
-import { ProgressBlocks } from '../components/progress.js'
 import { changeGoal, correct, isUnfolded, submitField, toggleField, toggleUnfolded } from '../fields.js'
 import { current, senderOf } from '../items/item.js'
+import { progressMarkdown } from '../progress.js'
 import type { InboxState } from '../state.js'
 import { countsOf, fieldsOf, stateOf, type TaskState } from '../items/tasks.js'
 import { taskIn, tasksIn, waitsOnOf } from '../tasks.js'
@@ -159,7 +159,7 @@ export function tasksView(onOpen: OpenItem, focus: Focus): ViewInit<InboxState> 
     title: 'Tasks',
     render: (mod, { columns }) => {
       const tasks = tasksIn(mod)
-      const blocks = mod.state.memory.progress?.blocks ?? []
+      const progress = mod.state.memory.progress
       return (
         <Box flexDirection="column" gap={1}>
           <Header mod={mod} columns={columns} />
@@ -175,11 +175,11 @@ export function tasksView(onOpen: OpenItem, focus: Focus): ViewInit<InboxState> 
               ))}
             </Box>
           )}
-          {blocks.length === 0 ? null : (
+          {progress === null || progress.blocks.length === 0 ? null : (
             <Box flexDirection="column">
               <Text bold>Progress</Text>
               <Box paddingLeft={indent}>
-                <ProgressBlocks blocks={blocks} columns={columns - indent} now={Date.now()} />
+                <Markdown key="progress" text={progressMarkdown(progress)} />
               </Box>
             </Box>
           )}

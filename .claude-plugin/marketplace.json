@@ -10,8 +10,8 @@
       "description": "One inbox for every proposal, choice, question, and report your Claude Code agents bring you, across every session. Agents fill typed fields, the inbox checks them against the code and draws the Architecture, and your answer goes back to every session that follows the item.",
       "source": {
         "source": "archive",
-        "url": "https://github.com/heyJordanParker/claude-inbox/releases/download/v0.11.0/inbox-0.11.0.zip",
-        "sha256": "1b9ebc7cad548bcf2194461c3a496dddec16f9bac33a060de6a6e79c44e50e5c"
+        "url": "https://github.com/heyJordanParker/claude-inbox/releases/download/v0.11.1/inbox-0.11.1.zip",
+        "sha256": "5ababb8871fff179d1a5e4f9b8af8ee35ffdcd4fab3bc82ca640997cd194caf6"
       }
     },
     {

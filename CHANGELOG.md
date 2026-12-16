@@ -4,6 +4,25 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-16
+
+### Added
+
+- A progress block can be a script: a shell command the session's inbox runs every few seconds, minutes, or hours, or once, whose output is the block's Markdown. A script composes rows, tables, bars, numbers against their targets, and sparklines, and the block stays current with no agent turn while the session runs. `inbox progress <key> --command '<command>' --interval <seconds|once>` sets one from a shell. A failed run shows its error in place of the block.
+
+### Changed
+
+- An agent writes its progress as Markdown, with the tags replies draw: a `<progress>` bar, a `<mark>` for a number against its target, a task list, a table, or a sparkline for a number over time. Any look those tags draw, an agent can draw, and the card in the chat, `/progress`, and the Tasks view all draw the same Markdown. `inbox progress <key> '<markdown>'` sets one block from a long command.
+- `/progress` typed while the agent works shows the progress at once, and Claude Code adds its card to the chat when the turn ends. Claude reads the progress as Markdown, never as JSON.
+
+### Fixed
+
+- `/progress` draws the session's progress in its row, the bars, marks, and task lists included, between turns and after a resume, where it showed the raw tags after `inbox: `. The inbox runs on @cmodjs/core 21.1.3.
+
+### Removed
+
+- The typed progress blocks: bar, metric, chart, checklist, note, table, and the steps and tasks presets. A chart's line in the desktop, mobile, and VS Code apps goes with them, and a sparkline the agent writes shows there instead. Progress set before this version reads as none until the agent sets it again.
+
 ## [0.11.1] - 2026-12-15
 
 ### Fixed

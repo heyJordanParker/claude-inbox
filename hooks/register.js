@@ -364,7 +364,7 @@ function readHotkeys(hotkeys) {
     throw new Error(`package.json "cmod.hotkeys" is not a map of hotkeys to their title and optional default combo. ${fix}`);
   return { hotkeys: checkHotkeys('package.json "cmod"', hotkeys) };
 }
-var coreVersion = "20.21.9";
+var coreVersion = "21.1.3";
 var oldestCmodVersion = "20.13.0";
 function hotkeyCommand(mod, hotkey) {
   return `${mod}--${hotkey}`;
@@ -491,27 +491,27 @@ function releaseOf(value) {
 }
 var modNamePattern = /^[a-z][a-z0-9-]*$/;
 var metadataLimit = 262144;
-var settingCommands = { title: "rename", color: "color" };
-var startSettings = ["model", "effort"];
+var settingCommands = { color: "color" };
+var chosenSettings = ["title", "model", "effort"];
+var textSettings = [...chosenSettings, ...Object.keys(settingCommands)];
 function updateOf(input) {
   if (!isObject(input))
-    throw new Error("update takes { title, color, metadata, release }.");
-  const named = [...Object.keys(settingCommands), "metadata", "release"];
+    throw new Error("update takes { title, color, model, effort, metadata, release, repositoryUrl }.");
+  const named = [...textSettings, "metadata", "release", "repositoryUrl"];
   const unknown = Object.keys(input).filter((key) => !named.includes(key));
-  const atStart = unknown.filter((key) => startSettings.includes(key));
-  if (atStart.length > 0)
-    throw new Error(`update takes no ${atStart.join(" or ")}: Claude Code's /model and /effort change the person's default for every new session, so a session takes its ${atStart.join(" and ")} when it starts or forks.`);
   if (unknown.length > 0)
-    throw new Error(`update takes title, color, metadata, and release, not ${unknown.join(", ")}.`);
+    throw new Error(`update takes title, color, model, effort, metadata, release, and repositoryUrl, not ${unknown.join(", ")}.`);
   if (input["release"] !== undefined && input["release"] !== null)
     releaseOf(input["release"]);
-  for (const key of Object.keys(settingCommands)) {
+  if (input["repositoryUrl"] !== undefined && input["repositoryUrl"] !== null && (typeof input["repositoryUrl"] !== "string" || input["repositoryUrl"].trim() === ""))
+    throw new Error("update takes repositoryUrl as text, or null to clear a key the folder no longer names.");
+  for (const key of textSettings) {
     const value = input[key];
     if (value !== undefined && (typeof value !== "string" || value.trim() === ""))
       throw new Error(`update takes ${key} as text.`);
   }
   if (Object.values(input).every((value) => value === undefined))
-    throw new Error("update needs a change: title, color, metadata, or release.");
+    throw new Error("update needs a change: title, color, model, effort, metadata, release, or repositoryUrl.");
   return input;
 }
 var cmodPluginName = "cmod";
@@ -2315,7 +2315,7 @@ var conversationMethods = {
   harnesses: "cmod:harnesses",
   start: "cmod:start"
 };
-var sessionFields = { id: true, title: true, color: true, project: true, cwd: true, model: true, parent: true, isHeadless: true, metadata: true, startedAt: true, lastAt: true, forkedFrom: true, isRunning: true, agentType: true, effort: true, contextPercent: true, visitedAt: true, device: true, waitingFor: true, lastTurn: true, openCall: true, restore: true, task: true };
+var sessionFields = { id: true, title: true, color: true, project: true, cwd: true, model: true, parent: true, isHeadless: true, metadata: true, startedAt: true, lastAt: true, forkedFrom: true, isRunning: true, agentType: true, repository: true, repositoryUrl: true, root: true, effort: true, contextPercent: true, visitedAt: true, device: true, waitingFor: true, lastTurn: true, openCall: true, restore: true, task: true };
 async function usageOf(claude) {
   const [model, usage] = await Promise.all([claude.session.model(), claude.session.usage()]);
   const { tokens, window, percent } = usage.context;
@@ -3299,7 +3299,7 @@ function createProviders({ name, call, changed, after, report }) {
     provide(named, methods) {
       checkInterfaceName(named);
       provided.set(named, methods);
-      changed();
+      const ready = Promise.resolve(changed());
       const send = (method, event, payload) => toCmod(method, { interface: named, event, payload });
       return {
         remove() {
@@ -3307,7 +3307,8 @@ function createProviders({ name, call, changed, after, report }) {
             changed();
         },
         tell: (event, payload) => void send(interfaceMethods.tell, event, payload).catch(report),
-        ask: (event, payload) => send(interfaceMethods.ask, event, payload)
+        ask: (event, payload) => send(interfaceMethods.ask, event, payload),
+        ready
       };
     },
     async providers(named) {
@@ -4106,6 +4107,15 @@ function built(current, value) {
   const { name, props } = value[unbuilt];
   return build(current, name, props);
 }
+function drawnAs(facts, draw) {
+  const outerDrawnIn = keyedDrawnIn;
+  keyedDrawnIn = facts;
+  try {
+    return draw();
+  } finally {
+    keyedDrawnIn = outerDrawnIn;
+  }
+}
 function drawKeyed(keyPrefix, draw) {
   const outer = drawing;
   const outerDrawnIn = keyedDrawnIn;
@@ -4417,7 +4427,7 @@ function merged(updates) {
 }
 var keptDrawInputs = 200;
 var tellGapMs = 100;
-function createUi({ name, claude, router, report, announce, mod, borrowed, nextDraw, provided }) {
+function createUi({ name, claude, router, report, announce, mod, borrowed, nextDraw, provided, drawnIn }) {
   const panes = new Map;
   const paneLogs = new Map;
   const openPanes = new Set;
@@ -4448,7 +4458,6 @@ function createUi({ name, claude, router, report, announce, mod, borrowed, nextD
   let isRouted = false;
   let isResizeQueued = false;
   const widgets = new Map;
-  const widgetAreas = new Map;
   const parts = new Map;
   let shownParts = { open: [], shown: null, isFocused: false };
   const draws = new Map;
@@ -4550,6 +4559,7 @@ function createUi({ name, claude, router, report, announce, mod, borrowed, nextD
         resolve();
     }
   };
+  let startWaiters = [];
   const send = (update) => {
     if (collected !== undefined)
       return void collected.push(update);
@@ -4654,7 +4664,7 @@ function createUi({ name, claude, router, report, announce, mod, borrowed, nextD
     const pieces = read === undefined ? [] : read(text, renderOf);
     if (pieces.every((piece) => ("text" in piece)))
       return Markdown({ text });
-    return drawPieces(pieces.map((piece, index) => ({ drawing: drawnBlock(piece, at, Markdown, `${index}:`), isClaudesRow: false })), "pane");
+    return drawnAs(at.surface === "terminal" ? drawnIn() : plainTerminal, () => drawPieces(pieces.map((piece, index) => ({ drawing: drawnBlock(piece, at, Markdown, `${index}:`), isClaudesRow: false })), "pane"));
   };
   const routeMarkdown = (createReader) => {
     if (read !== undefined)
@@ -4889,14 +4899,10 @@ function createUi({ name, claude, router, report, announce, mod, borrowed, nextD
     send({ parts: partList() });
     return {
       id: init.id,
-      get area() {
-        return widgetAreas.get(init.id);
-      },
       remove() {
         if (widgets.get(init.id) !== init)
           return;
         widgets.delete(init.id);
-        widgetAreas.delete(init.id);
         forgetDraws(`widget:${init.id}`);
         send({ parts: partList() });
       }
@@ -5005,7 +5011,6 @@ function createUi({ name, claude, router, report, announce, mod, borrowed, nextD
     const widget = widgets.get(id);
     if (widget === undefined || !widget.areas.includes(given.area))
       return null;
-    widgetAreas.set(id, given.area);
     const context = given.area === TurnEnd2 && turn !== undefined ? { ...given, turn } : given;
     return drawPart(`widget:${id}`, `${widget.title} widget`, input, () => widget.render(mod(), context));
   };
@@ -5088,12 +5093,19 @@ function createUi({ name, claude, router, report, announce, mod, borrowed, nextD
       await tellQueued();
     },
     relisted() {
-      send({ parts: partList() });
+      const isStarting = beforeStart !== undefined;
+      const told = send({ parts: partList() });
+      return isStarting ? new Promise((resolve) => startWaiters.push(resolve)) : told ?? Promise.resolve();
     },
     started() {
       const held = merged(beforeStart ?? []);
       beforeStart = undefined;
-      send({ ...held, parts: partList(), isStart: true });
+      const waiting = startWaiters;
+      startWaiters = [];
+      Promise.resolve(send({ ...held, parts: partList(), isStart: true })).finally(() => {
+        for (const resolve of waiting)
+          resolve();
+      });
     },
     changed(key) {
       if (widgets.size > 0 || parts.size > 0)
@@ -5481,7 +5493,7 @@ function createToaster(claude, name, version) {
     loading: show("loading"),
     dismiss,
     promise(task, messages) {
-      const id = show("loading")(messages.loading);
+      const id = show("loading")(messages.loading, messages.id === undefined ? {} : { id: messages.id });
       const settled = Promise.resolve().then(() => typeof task === "function" ? task() : task).then((value) => {
         show("success")(typeof messages.success === "function" ? messages.success(value) : messages.success, { id });
         return value;
@@ -5492,7 +5504,7 @@ function createToaster(claude, name, version) {
       settled.catch(() => {
         return;
       });
-      return { unwrap: () => settled };
+      return id;
     }
   });
   const copy = async (text) => {
@@ -5709,7 +5721,7 @@ ${description ?? ""}`.includes(sentence));
     get shown() {
       return [...entries.values()].map(({ type, message, options }) => ({ type, message, ...typeof options.description === "string" ? { description: options.description } : {} }));
     },
-    draw(drawn, table, band, drawnIn) {
+    draw(drawn, table, band, drawnIn, markdown) {
       bandId = drawnIn;
       isHeld = band.hasSurvey === true;
       if (isHeld || entries.size === 0)
@@ -5728,7 +5740,7 @@ ${description ?? ""}`.includes(sentence));
           changed();
         }
       });
-      return drawWith(table, () => Box({ flexDirection: "column", children: [drawn, ...hidden > 0 ? [more] : [], ...all.slice(hidden).map((entry) => row(entry, band.bodyColumns))] }));
+      return drawWith(table, () => Box({ flexDirection: "column", children: [drawn, ...hidden > 0 ? [more] : [], ...all.slice(hidden).map((entry) => row(entry, band.bodyColumns))] }), markdown);
     }
   };
 }
@@ -5914,6 +5926,7 @@ function drawnParts({ claude, report, press }) {
   const generationOf = (mod, part) => Math.max(generations.get(mod) ?? 0, part === undefined ? 0 : generations.get(keyOf(mod, part)) ?? 0);
   const toldRefusals = new Set;
   const asked = new Map;
+  const unanswered = new Set;
   const draw = (mod, cached, input, name, isRefill) => {
     const key = keyOf(mod, cached);
     const part = partOf(input);
@@ -5939,15 +5952,18 @@ function drawnParts({ claude, report, press }) {
         claude.ui.invalidate("ui.render");
       return isChanged;
     };
-    const pending = drawing.get(key) ?? claude.cmod.call({ to: mod, method: partMethods.draw, input }).then((data) => keep(data ?? null), (error) => {
+    const pending = drawing.get(key) ?? claude.cmod.call({ to: mod, method: partMethods.draw, input }).then((data) => (unanswered.delete(key), keep(data ?? null)), (error) => {
       if (isStillInstalling(mod, error))
         return keep(drawn.get(key)?.data ?? null, undefined, true);
       if (isRefill && isUnanswered(error))
         return true;
-      report(`draw:${mod}`, `${name} drew nothing`, error);
-      if (!isUnanswered(error))
+      if (!isUnanswered(error)) {
+        report(`draw:${mod}`, `${name} drew nothing`, error);
         return keep(drawn.get(key)?.data ?? null, messageOf(error));
-      claude.ui.invalidate("ui.render");
+      }
+      if (!unanswered.has(key))
+        report(`draw:${mod}`, `${name} drew nothing`, error);
+      unanswered.add(key);
       return false;
     }).finally(() => drawing.delete(key));
     drawing.set(key, pending);
@@ -5979,9 +5995,10 @@ function drawnParts({ claude, report, press }) {
       return drawn.get(keyOf(mod, cached))?.failure;
     },
     emptyReason(mod, cached) {
-      const entry = drawn.get(keyOf(mod, cached));
+      const key = keyOf(mod, cached);
+      const entry = drawn.get(key);
       if (entry === undefined)
-        return { kind: "waiting" };
+        return { kind: unanswered.has(key) ? "failed" : "waiting" };
       if (entry.failure !== undefined)
         return { kind: "failed" };
       if (entry.refusal !== undefined)
@@ -6342,6 +6359,7 @@ function createLifecycle(definition, permissionRoutes = () => {
   let raise;
   let settingsLoaded;
   let told;
+  let markdownIn;
   let failure;
   let pluginOptions = options;
   let drawCount = 0;
@@ -6548,6 +6566,7 @@ function createLifecycle(definition, permissionRoutes = () => {
     raise = active.raise;
     settingsLoaded = active.settingsLoaded;
     told = active.area.told;
+    markdownIn = active.area.markdownIn;
     router = activeRouter;
     phase = "active";
     stopWatchingRecord();
@@ -6761,6 +6780,38 @@ function createLifecycle(definition, permissionRoutes = () => {
       resolve(false);
     });
   });
+  const hasRuntime = () => runtime !== undefined;
+  const startWith = async (claudeCalls, read) => {
+    const open = (href, press) => void openLink(claudeCalls, href, press.surface).then((done) => done === "copied" && runtime?.toaster.toast.success("Copied the link", { description: "Paste it in your browser." }), (error) => toastFailure({ id: "open-link", message: "Could not open the link", error, isCritical: true }));
+    const drawnFacts = followDrawnIn(claudeCalls, definition.name);
+    const naming = {
+      ...claudeCalls,
+      ui: {
+        ...claudeCalls.ui,
+        warn: (id, text) => runtime === undefined ? claudeCalls.ui.warn(id, text) : runtime.toaster.warn(id, text),
+        resolve: (e) => {
+          drawnFacts.drawn();
+          return forClaudeCode(claudeCalls.ui.resolve(e), e.surface, open, drawnFacts.facts());
+        }
+      },
+      session: { ...claudeCalls.session, id: async () => startingSession ?? claudeCalls.session.id() }
+    };
+    programs = locatingPrograms(naming);
+    const callingCmod = {
+      ...naming,
+      cmod: {
+        async call(input) {
+          if (input.to === definition.name)
+            await holdUntilStarted();
+          return answeringOwnCalls(claudeCalls, router).cmod.call(input);
+        }
+      }
+    };
+    runtime = { claude: programs.claude, toaster: createToaster(callingCmod, definition.name, () => plugin?.version), drawnIn: drawnFacts.facts };
+    readStarted = read;
+    drawCount = await claudeCalls.clock.now() * drawsPerMs;
+    await Promise.all([drawnFacts.read(), programs.refresh().then(() => begin().catch(report))]);
+  };
   const holdUntilStarted = (signal) => held(startSettled.then(whenActive), signal);
   const holdUntilInstalled = (signal) => held(startSettled.then(whenInstalled).then(whenActive), signal);
   const holdUntilActive = (signal) => {
@@ -6833,7 +6884,8 @@ ${String(asked.input.session)}`, asked);
     const render = e;
     if (event !== "ui.render" || render.component !== "AbovePrompt" || runtime === undefined)
       return answer;
-    return runtime.toaster.draw(await answer, runtime.claude.ui.resolve(render), render.props, render.requestId);
+    const table = runtime.claude.ui.resolve(render);
+    return runtime.toaster.draw(await answer, table, render.props, render.requestId, markdownIn?.(table, styledAt(render, render.props.bodyColumns)));
   };
   return {
     get phase() {
@@ -6863,36 +6915,14 @@ ${String(asked.input.session)}`, asked);
     async start(claudeCalls, read) {
       if (runtime !== undefined)
         return;
-      const open = (href, press) => void openLink(claudeCalls, href, press.surface).then((done) => done === "copied" && runtime?.toaster.toast.success("Copied the link", { description: "Paste it in your browser." }), (error) => toastFailure({ id: "open-link", message: "Could not open the link", error, isCritical: true }));
-      const drawnFacts = followDrawnIn(claudeCalls, definition.name);
-      const naming = {
-        ...claudeCalls,
-        ui: {
-          ...claudeCalls.ui,
-          warn: (id, text) => runtime === undefined ? claudeCalls.ui.warn(id, text) : runtime.toaster.warn(id, text),
-          resolve: (e) => {
-            drawnFacts.drawn();
-            return forClaudeCode(claudeCalls.ui.resolve(e), e.surface, open, drawnFacts.facts());
-          }
-        },
-        session: { ...claudeCalls.session, id: async () => startingSession ?? claudeCalls.session.id() }
-      };
-      programs = locatingPrograms(naming);
-      const callingCmod = {
-        ...naming,
-        cmod: {
-          async call(input) {
-            if (input.to === definition.name)
-              await holdUntilStarted();
-            return answeringOwnCalls(claudeCalls, router).cmod.call(input);
-          }
-        }
-      };
-      runtime = { claude: programs.claude, toaster: createToaster(callingCmod, definition.name, () => plugin?.version) };
-      readStarted = read;
       try {
-        drawCount = await claudeCalls.clock.now() * drawsPerMs;
-        await Promise.all([drawnFacts.read(), programs.refresh().then(() => begin().catch(report))]);
+        await startWith(claudeCalls, read);
+      } catch (error) {
+        if (!hasRuntime()) {
+          phase = "failed";
+          failure ??= new Error(`${definition.name}: did not start: ${messageOf(error)}`, { cause: error });
+        }
+        throw error;
       } finally {
         settleStart();
       }
@@ -6959,7 +6989,10 @@ async function createMod(definition, runtime) {
   const borrowed = (styler, cached, input, scope) => {
     const name = `The markdown style of ${styler}`;
     parts?.fill(styler, cached, input, name)?.then(() => claude.ui.invalidate("ui.render"));
-    return parts?.element(styler, cached, `${styler}/markdown:${scope}:`, name, `markdown:${styler}`) ?? undefined;
+    const drawn = parts?.element(styler, cached, `${styler}/markdown:${scope}:`, name, `markdown:${styler}`);
+    if (drawn !== undefined)
+      return drawn ?? undefined;
+    return parts?.emptyReason(styler, cached).kind === "waiting" ? Box({}) : undefined;
   };
   const provided = createProviders({
     name: definition.name,
@@ -6968,7 +7001,7 @@ async function createMod(definition, runtime) {
     after: (ms, run) => claude.clock.after(ms, run),
     report: (error) => report({ id: "interfaces", message: "A provider listener failed", error })
   });
-  const area = createUi({ name: definition.name, claude, router, report, announce, mod: () => mod, borrowed, nextDraw: runtime.nextDraw, provided: () => provided.provided() });
+  const area = createUi({ name: definition.name, claude, router, report, announce, mod: () => mod, borrowed, nextDraw: runtime.nextDraw, provided: () => provided.provided(), drawnIn: runtime.drawnIn });
   leavePress = area.leavePress;
   const files = createModFiles({ name: definition.name, served: () => provided.serveProvider(filesInterface), places, report });
   const askParent = async () => {
@@ -7446,6 +7479,7 @@ async function createMod(definition, runtime) {
     report,
     hasPermissionCheck: () => runtime.permissionRoutes() !== undefined,
     answerInput: area.answerInput,
+    markdownIn: area.markdownIn,
     spawnCmod: (args, env) => spawnCmod(claude, args, session, env),
     isInstalledCopy: runtime.isInstalledCopy,
     watches,
@@ -7610,7 +7644,7 @@ async function startMod($, eventInput, passOn) {
       append: (args) => $.session.append(args),
       send: (args) => $.session.send(args)
     },
-    prompt: { submit: (args) => $.prompt.submit(args), read: () => $.prompt.read() },
+    prompt: { submit: (args) => $.prompt.submit(args), read: () => $.prompt.read(), fill: (args) => $.prompt.fill(args) },
     turn: { abort: (args) => $.turn.abort(args) },
     model: { complete: (request, options) => $.model.complete(request, options) },
     command: { register: (command) => $.command.register(command), list: () => $.command.list(), run: (args) => $.command.run(args) },
@@ -8083,6 +8117,83 @@ function addressOf(line) {
 // node_modules/@cmodjs/core/jobs/slash-command.js
 import { parse as parse2 } from "./cmod-vendor.js";
 
+// node_modules/@cmodjs/core/runtime/command-replies.js
+var keptReplies = 200;
+async function hashOf(text) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from(new TextEncoder().encode(text))));
+  return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+function repliesIn(row) {
+  return row.split(": ").map((_part, index, parts) => parts.slice(index).join(": "));
+}
+function serveCommandReplies({ claude, router, name, command, registered, isImmediate, toast, markdownIn }) {
+  const held = new Map;
+  const toastId = `command:${command}`;
+  let isTurnRunning = false;
+  let toasted;
+  const dismiss = () => {
+    if (toasted === undefined)
+      return;
+    toasted = undefined;
+    toast.dismiss(toastId);
+  };
+  const storeKey = async () => sessionKeyOf(name, "commandReplies", await claude.session.id());
+  const kept = async (row) => {
+    const replies = repliesIn(row);
+    const reply = replies.find((each) => held.has(each));
+    if (reply !== undefined)
+      return held.get(reply);
+    const stored = await claude.store.get(await storeKey());
+    if (!isObject(stored))
+      return;
+    for (const each of replies) {
+      const data = stored[await hashOf(each)];
+      if (data !== undefined)
+        return data;
+    }
+    return;
+  };
+  router.add("classic.UserPromptSubmit", async (e, next) => {
+    isTurnRunning = true;
+    return next(e);
+  });
+  router.add("classic.Stop", async (e, next) => {
+    isTurnRunning = false;
+    dismiss();
+    return next(e);
+  });
+  router.add("ui.render", async (e, next) => {
+    if (e.component !== "CommandOutput" || e.props.command !== registered())
+      return next(e);
+    if (toasted !== undefined && repliesIn(e.props.text).includes(toasted))
+      dismiss();
+    const data = await kept(e.props.text);
+    if (data === undefined)
+      return next(e);
+    const table = claude.ui.resolve(e);
+    return drawWith(table, () => elementOf(data, `${name}/command:`, () => {
+      return;
+    }), markdownIn(table, styledAt(e)));
+  });
+  return {
+    async answered(text, element) {
+      if (isImmediate && isTurnRunning) {
+        toasted = text;
+        toast(`/${command}`, { id: toastId, description: element ?? Markdown({ text }), duration: Infinity });
+      }
+      if (element === undefined)
+        return;
+      const data = elementData(element, () => -1);
+      held.set(text, data);
+      const key = await storeKey();
+      const stored = await claude.store.get(key);
+      const hash = await hashOf(text);
+      const others = Object.entries(isObject(stored) ? stored : {}).filter(([each]) => each !== hash);
+      await claude.store.set(key, Object.fromEntries([...others, [hash, data]].slice(-keptReplies)));
+    }
+  };
+}
+
 // node_modules/@cmodjs/core/jobs/permissions/find-project-scope.js
 import { basename as basename4, dirname as dirname2, resolve as resolve6 } from "./cmod-vendor.js";
 
@@ -8104,7 +8215,7 @@ function slashCommand(options) {
   const { name, description, argumentHint, immediate, reply } = options;
   return (job) => {
     const { mod, announce, reserveName } = job;
-    const { claude, router, report, answerInput } = engineOf(mod);
+    const { claude, router, report, answerInput, markdownIn } = engineOf(mod);
     if (!commandName.test(name))
       throw new Error(`${mod.name}: "${name}" is not a slash command name. Use 1 to 64 letters, digits, "_", or "-", without the slash.`);
     const reserved = reserveName("slashCommand", name, `${mod.name}: the slash command /${name} is already added. Give each slashCommand its own name.`);
@@ -8115,11 +8226,18 @@ function slashCommand(options) {
       report({ id: `command:${name}`, message: `/${name} is not added`, error });
     });
     announce(`/${name}`);
+    const replies = serveCommandReplies({ claude, router, name: mod.name, command: name, registered: () => registered, isImmediate: immediate === true, toast: mod.toast, markdownIn });
     const answering = router.add("command.run", async (e, next) => {
       if (e.command !== registered)
         return next(e);
       try {
-        return await answerInput(async () => answerOf(mod.name, await withinDeadline(mod, deadline, `/${name}`, () => reply({ args: e.args, positionals: splitWords(e.args) }, mod))), () => next(e));
+        return await answerInput(async () => {
+          const answered = await withinDeadline(mod, deadline, `/${name}`, () => reply({ args: e.args, positionals: splitWords(e.args) }, mod));
+          const text = typeof answered === "string" ? answered : answered?.text;
+          if (text !== undefined)
+            await replies.answered(text, answered !== undefined && typeof answered !== "string" && "element" in answered ? answered.element : undefined);
+          return answerOf(mod.name, answered);
+        }, () => next(e));
       } catch (error) {
         return { text: `/${name} failed: ${oneLine(error)}` };
       }
@@ -8170,7 +8288,7 @@ var ThematicBreak = blockKind("ThematicBreak", "thematicBreak");
 var HtmlBlock = blockKind("HtmlBlock", "html");
 var Details = blockKind("Details", "details");
 var Attachment = blockKind("Attachment", "attachment");
-var keptReplies = 64;
+var keptReplies2 = 64;
 var keptChars = 2000000;
 var extensions = [gfm()];
 var mdastExtensions = [gfmFromMarkdown()];
@@ -8199,7 +8317,7 @@ function createReader() {
   const grew = (replyId, reply) => {
     growing.delete(replyId);
     growing.set(replyId, reply);
-    if (growing.size > keptReplies)
+    if (growing.size > keptReplies2)
       growing.delete(growing.keys().next().value);
   };
   const blocksOf = (text, replyId) => {
@@ -8357,7 +8475,7 @@ function plainText(node) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/deep-compare-strict.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/vendor/json-schema/deep-compare-strict.js
 function deepCompareStrict(a, b) {
   const typeofa = typeof a;
   if (typeofa !== typeof b) {
@@ -8397,7 +8515,7 @@ function deepCompareStrict(a, b) {
   }
   return a === b;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/pointer.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/vendor/json-schema/pointer.js
 function encodePointer(p) {
   return encodeURI(escapePointer(p));
 }
@@ -8405,7 +8523,7 @@ function escapePointer(p) {
   return p.replace(/~/g, "~0").replace(/\//g, "~1");
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/dereference.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/vendor/json-schema/dereference.js
 var schemaArrayKeyword = {
   prefixItems: true,
   items: true,
@@ -8525,7 +8643,7 @@ function dereference(schema, lookup = Object.create(null), baseURI = initialBase
   }
   return lookup;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/format.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/vendor/json-schema/format.js
 var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
 var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 var TIME = /^(\d\d):(\d\d):(\d\d)(\.\d+)?(z|[+-]\d\d(?::?\d\d)?)?$/i;
@@ -8617,14 +8735,14 @@ function regex(str) {
     return false;
   }
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/types.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/vendor/json-schema/types.js
 var OutputFormat;
 (function(OutputFormat) {
   OutputFormat[OutputFormat["Flag"] = 1] = "Flag";
   OutputFormat[OutputFormat["Basic"] = 2] = "Basic";
   OutputFormat[OutputFormat["Detailed"] = 4] = "Detailed";
 })(OutputFormat || (OutputFormat = {}));
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/ucs2-length.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/vendor/json-schema/ucs2-length.js
 function ucs2length(s) {
   let result = 0;
   let length = s.length;
@@ -8642,7 +8760,7 @@ function ucs2length(s) {
   }
   return result;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/validate.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/vendor/json-schema/validate.js
 function validate(instance, schema, draft = "2019-09", lookup = dereference(schema), shortCircuit = true, recursiveAnchor = null, instanceLocation = "#", schemaLocation = "#", evaluated = Object.create(null)) {
   if (schema === true) {
     return { valid: true, errors: [] };
@@ -9400,7 +9518,7 @@ Known schemas:
   }
   return { valid: errors.length === 0, errors };
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/vendor/json-schema/validator.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/vendor/json-schema/validator.js
 class Validator {
   schema;
   draft;
@@ -15227,7 +15345,7 @@ function renderMermaidASCII(text, options = {}) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/drawings.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/items/drawings.ts
 var kinds = { files: "Files", api: "API", diff: "Diff", table: "Data", diagram: "Diagram", example: "Example", page: "Page" };
 var changeWords = { add: "added", edit: "edited", remove: "removed" };
 var diagramKinds = { graph: "flowchart", flowchart: "flowchart", sequenceDiagram: "sequence", stateDiagram: "state", "stateDiagram-v2": "state", classDiagram: "class", erDiagram: "entities", "xychart-beta": "chart" };
@@ -15387,7 +15505,7 @@ function drawnDiagram(mermaid) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/item.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/items/item.ts
 var longestTitle = 32;
 function titleOf(title, agent, project, session) {
   const line = title.split(`
@@ -15606,7 +15724,7 @@ function whereLine(project, isDiff) {
   return isDiff ? `what the work changed in ${projectName(project)}` : `in ${projectName(project)}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/markdown.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/items/markdown.ts
 var format3 = 7;
 function authorOf({ session, agent }) {
   return { session, ...agent === undefined ? {} : { agent } };
@@ -16142,7 +16260,7 @@ function parsePerson(id, text) {
   return { notes, answers, lastRead: field(fields, "lastRead", what, isCount) - 1, ...snoozedUntil === undefined ? {} : { snoozedUntil }, ...removedAt === undefined ? {} : { removedAt } };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/store.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/items/store.ts
 function storeIn(dataFolder, disk) {
   return { folder: dataFolder, items: `${dataFolder}/items`, revisions: `${dataFolder}/revisions`, person: `${dataFolder}/person`, changed: `${dataFolder}/changed`, deliveringSince: `${dataFolder}/delivering-since`, disk };
 }
@@ -16351,7 +16469,7 @@ function newId(title, taken) {
       return `${slug}-${index}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/progress.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/progress.ts
 class Invalid extends Error {
 }
 function validateSession(session) {
@@ -16359,144 +16477,33 @@ function validateSession(session) {
     throw new Invalid(`${JSON.stringify(session)} is not a session id, which holds only letters, digits, - and _.`);
   return session;
 }
-function metricTone(metric) {
-  if (metric.target === undefined)
-    return "neutral";
-  const meets = metric.better === "higher" ? metric.value >= metric.target : metric.value <= metric.target;
-  return meets ? "success" : "critical";
-}
-var levels = "▁▂▃▄▅▆▇█";
-function sparkline(points) {
-  const [low, high] = [Math.min(...points), Math.max(...points)];
-  return points.map((point) => levels[high === low ? 0 : Math.round((point - low) / (high - low) * (levels.length - 1))]).join("");
-}
-var chartWidth = 240;
-var chartHeight = 40;
-function chartSource(points, stroke = "currentColor") {
-  const [low, high] = [Math.min(...points), Math.max(...points)];
-  const at = (point, index) => `${(index / (points.length - 1) * (chartWidth - 2) + 1).toFixed(1)},${(high === low ? chartHeight / 2 : chartHeight - 1 - (point - low) / (high - low) * (chartHeight - 2)).toFixed(1)}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${chartWidth} ${chartHeight}" width="${chartWidth}" height="${chartHeight}"><polyline fill="none" stroke="${stroke}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${points.map(at).join(" ")}"/></svg>`;
-}
+var isScripted = (block) => ("command" in block);
+var longestInterval = Math.floor(2147483647 / 1000);
 var line = (description) => ({ type: "string", pattern: "\\S", description });
-var label = line('What the block measures, in a few words, such as "Tests" or "Live check".');
-var tone = { type: "string", enum: ["success", "info", "warning", "critical"], description: "The color of the block, as a Buildkite annotation style: success, info, warning, or critical." };
-var unit = line("The unit after each number, such as ms, s, %, or kB.");
-var key = line("The name this block is set by. A later block with the same key replaces it, and a block with another key leaves it. Without one, the key is the label, else the kind and its place among blocks of that kind, such as note-2.");
-var block = {
-  oneOf: [
-    {
-      type: "object",
-      description: 'A bar that fills done of total, drawn as "Tests ███░░ 121 of 164".',
-      properties: {
-        key,
-        kind: { const: "bar" },
-        label,
-        done: { type: "number", minimum: 0, description: "How many are done, at most total." },
-        total: { type: "number", exclusiveMinimum: 0, description: "How many there are." },
-        tone
-      },
-      required: ["kind", "label", "done", "total"],
-      additionalProperties: false
-    },
-    {
-      type: "object",
-      description: 'A metric: one number, drawn as "p95 latency 42 ms, target 30 ms or lower", in red while it misses its target and green once it meets it. Never a bar of 100 for a number that is not a count.',
-      properties: {
-        key,
-        kind: { const: "metric" },
-        label,
-        value: { type: "number", description: "The number now." },
-        unit,
-        target: { type: "number", description: "The number to reach. Give better with it." },
-        better: { type: "string", enum: ["higher", "lower"], description: "Whether a number above the target meets it, higher, or one below it, lower." }
-      },
-      required: ["kind", "label", "value"],
-      dependentRequired: { target: ["better"], better: ["target"] },
-      additionalProperties: false
-    },
-    {
-      type: "object",
-      description: "A chart: a number over time, oldest first, drawn as a line where the app draws pictures and as a ▁▃█ sparkline in the terminal.",
-      properties: {
-        key,
-        kind: { const: "chart" },
-        label,
-        points: { type: "array", minItems: 2, items: { type: "number" }, description: "Each measurement, oldest first." },
-        unit,
-        tone
-      },
-      required: ["kind", "label", "points"],
-      additionalProperties: false
-    },
-    {
-      type: "object",
-      description: "A checklist: one ☑ or ☐ row per check.",
-      properties: {
-        key,
-        kind: { const: "checklist" },
-        label,
-        items: {
-          type: "array",
-          minItems: 1,
-          items: { type: "object", properties: { text: line('The check, such as "answer sends".'), done: { type: "boolean" } }, required: ["text", "done"], additionalProperties: false }
-        },
-        tone
-      },
-      required: ["kind", "label", "items"],
-      additionalProperties: false
-    },
-    {
-      type: "object",
-      description: `A note: one finding or status the user should see, such as "Bun's stream stalls on writes over 2 MB."`,
-      properties: { key, kind: { const: "note" }, text: line("The note, in one or two plain sentences."), tone },
-      required: ["kind", "text"],
-      additionalProperties: false
-    },
-    {
-      type: "object",
-      description: "A table: a header row of columns, then each row with one cell per column. The view cuts a cell that does not fit.",
-      properties: {
-        key,
-        kind: { const: "table" },
-        label,
-        columns: { type: "array", minItems: 1, items: line("A column name.") },
-        rows: { type: "array", items: { type: "array", items: { type: "string" }, description: "One cell per column, in the columns' order." } },
-        tone
-      },
-      required: ["kind", "columns", "rows"],
-      additionalProperties: false
-    },
-    {
-      type: "object",
-      description: "The steps preset: steps in order, those before current ☑, current in bold, those after it dim.",
-      properties: {
-        key,
-        preset: { const: "steps" },
-        label,
-        steps: { type: "array", minItems: 1, items: line('One step, such as "Build".') },
-        current: { type: "integer", minimum: 0, description: "The step under way, counted from 0. The number of steps means every step is done." }
-      },
-      required: ["preset", "steps", "current"],
-      additionalProperties: false
-    },
-    {
-      type: "object",
-      description: "The tasks preset: each task ☑ when done, in bold while active, dim while planned.",
-      properties: {
-        key,
-        preset: { const: "tasks" },
-        label,
-        tasks: {
-          type: "array",
-          minItems: 1,
-          items: { type: "object", properties: { text: line("The task."), state: { type: "string", enum: ["planned", "active", "done"] } }, required: ["text", "state"], additionalProperties: false }
-        }
-      },
-      required: ["preset", "tasks"],
-      additionalProperties: false
-    }
-  ]
+var key = line('The name this block is set by, such as "tests". A later block with the same key replaces it, and a block with another key leaves it.');
+var written = {
+  type: "object",
+  properties: {
+    key,
+    markdown: line('What the user sees, as Markdown with the tags replies draw, such as **Tests** <progress value="121" max="164"></progress> 121 of 164, <mark class="success">290 ms</mark>, a - [x] task list, or a table. Show a number over time as a sparkline of ▁▂▃▄▅▆▇█.')
+  },
+  required: ["key", "markdown"],
+  additionalProperties: false
 };
+var scripted = {
+  type: "object",
+  properties: {
+    key,
+    command: line(`A shell command the inbox runs with /bin/sh -c in the session's folder, such as "bun test 2>&1 | bun scripts/progress.ts". Whatever it prints is the block's Markdown, so it composes rows, tables, <progress> bars, <mark> numbers, and sparklines freely. A failed run shows its error in place of the block.`),
+    interval: {
+      oneOf: [{ type: "integer", minimum: 1, maximum: longestInterval }, { const: "once" }],
+      description: `The seconds between runs, from 1 to ${longestInterval}, or "once" to run it once. The command runs while the session runs, and never starts again while a run goes on.`
+    }
+  },
+  required: ["key", "command", "interval"],
+  additionalProperties: false
+};
+var block = { oneOf: [written, scripted] };
 var progressInput = {
   type: "object",
   properties: {
@@ -16507,46 +16514,17 @@ var progressInput = {
   additionalProperties: false
 };
 var validator2 = new Validator(progressInput, "2020-12", false);
-function problemOf(block) {
-  if ("preset" in block)
-    return block.preset === "steps" && block.current > block.steps.length ? `a steps preset whose current step, ${block.current}, is above the number of steps, ${block.steps.length}` : undefined;
-  if (block.kind === "bar")
-    return block.done > block.total ? `a bar whose done, ${block.done}, is above its total, ${block.total}` : undefined;
-  if (block.kind !== "table")
-    return;
-  const uneven = block.rows.findIndex((row) => row.length !== block.columns.length);
-  return uneven === -1 ? undefined : `a table whose row ${uneven + 1} holds ${block.rows[uneven]?.length} cells, not one for each of its ${block.columns.length} columns`;
-}
 function validateBlocks(blocks) {
   const { valid, errors } = validator2.validate({ blocks });
   if (!valid)
     throw new Invalid(`The blocks are not valid:
 ${errors.map((error) => `- ${error.instanceLocation}: ${error.error}`).join(`
 `)}`);
-  const checked = blocks;
-  for (const [index, each] of checked.entries()) {
-    const problem = problemOf(each);
-    if (problem !== undefined)
-      throw new Invalid(`Block ${index + 1} is ${problem}.`);
-  }
-  const keyed = keysOf(checked);
-  const twice = keyed.find((each, index) => keyed.findIndex((other) => other.key === each.key) !== index);
+  const checked = blocks.map((each) => isScripted(each) ? { key: each.key, command: each.command, interval: each.interval } : { key: each.key, markdown: each.markdown });
+  const twice = checked.find((each, index) => checked.findIndex((other) => other.key === each.key) !== index);
   if (twice !== undefined)
     throw new Invalid(`Two blocks have the key ${JSON.stringify(twice.key)}, so give each its own key.`);
-  return keyed;
-}
-function keysOf(blocks) {
-  const counts = new Map;
-  return blocks.map((each) => {
-    if (each.key !== undefined)
-      return { ...each, key: each.key };
-    if ("label" in each && each.label !== undefined)
-      return { ...each, key: each.label };
-    const kind = "preset" in each ? each.preset : each.kind;
-    const count = (counts.get(kind) ?? 0) + 1;
-    counts.set(kind, count);
-    return { ...each, key: `${kind}-${count}` };
-  });
+  return checked;
 }
 function keysToRemove(remove) {
   if (remove === undefined)
@@ -16558,7 +16536,7 @@ function keysToRemove(remove) {
 function merged3(known, given, remove, at) {
   if (given.length === 0 && remove.length === 0)
     return [];
-  const setNow = given.map((each) => ({ ...each, at }));
+  const setNow = given.map((each) => isScripted(each) ? { ...each, markdown: "", at } : { ...each, at });
   const kept = known.filter((each) => !remove.includes(each.key)).map((each) => setNow.find((other) => other.key === each.key) ?? each);
   return [...kept, ...setNow.filter((each) => !kept.some((other) => other.key === each.key))];
 }
@@ -16571,47 +16549,68 @@ function parseProgress(session, text) {
   if (!isObject2(stored) || stored["session"] !== session || typeof stored["at"] !== "string")
     throw new Error(`it does not hold the progress of the session ${session}`);
   const fileAt = stored["at"];
-  const given = Array.isArray(stored["blocks"]) ? stored["blocks"] : [];
-  const ats = given.map((each) => isObject2(each) && typeof each["at"] === "string" ? each["at"] : fileAt);
-  const blocks = validateBlocks(given.map((each) => isObject2(each) ? Object.fromEntries(Object.entries(each).filter(([name]) => name !== "at")) : each));
-  return { session, blocks: blocks.map((each, index) => ({ ...each, at: ats[index] ?? fileAt })), at: fileAt };
+  const given = (Array.isArray(stored["blocks"]) ? stored["blocks"] : []).filter((each) => isObject2(each) && typeof each["markdown"] === "string");
+  const blocks = validateBlocks(given.map((each) => typeof each["command"] === "string" ? { key: each["key"], command: each["command"], interval: each["interval"] } : { key: each["key"], markdown: each["markdown"] }));
+  return {
+    session,
+    blocks: blocks.map((each, index) => {
+      const { at, markdown, ranAt } = given[index] ?? {};
+      const stamp = typeof at === "string" ? at : fileAt;
+      if (!isScripted(each))
+        return { ...each, at: stamp };
+      return { ...each, markdown: String(markdown), ...typeof ranAt === "string" ? { ranAt } : {}, at: stamp };
+    }),
+    at: fileAt
+  };
 }
-function snapshotText(progress) {
-  return `\`\`\`json
-${JSON.stringify(progress)}
-\`\`\``;
-}
-function textOf4(output) {
-  if (typeof output === "string")
-    return output;
-  return Array.isArray(output) ? output.map((each) => isObject2(each) && typeof each["text"] === "string" ? each["text"] : "").join("") : "";
-}
-function snapshotOf(output) {
-  const json = /```json\n(\{.*\})\n```/s.exec(textOf4(output))?.[1];
-  if (json === undefined)
-    return;
-  const stored = JSON.parse(json);
-  return isObject2(stored) && typeof stored["session"] === "string" ? parseProgress(stored["session"], json) : undefined;
+function progressMarkdown(progress) {
+  return progress.blocks.length === 0 ? "No progress is set." : progress.blocks.map((each) => each.markdown).filter((markdown) => markdown !== "").join(`
+
+`);
 }
 async function storedProgress(store, session) {
   const path = progressPath(store, session);
   return await store.disk.exists(path) ? parseProgress(session, await store.disk.read(path)) : undefined;
 }
-async function setProgress(store, rename, session, blocks, remove) {
-  const given = validateBlocks(blocks);
-  const removed = keysToRemove(remove);
-  const known = (await storedProgress(store, validateSession(session)))?.blocks ?? [];
-  const at = new Date().toISOString();
-  const progress = { session, blocks: merged3(known, given, removed, at), at };
-  const path = progressPath(store, session);
+async function saved(store, rename, progress) {
+  const path = progressPath(store, progress.session);
   const partial = `${path}.${Math.random().toString(36).slice(2)}.tmp`;
   await store.disk.write(partial, `${JSON.stringify(progress)}
 `);
   await rename(partial, path);
   return progress;
 }
+async function setProgress(store, rename, session, blocks, remove) {
+  const given = validateBlocks(blocks);
+  const removed = keysToRemove(remove);
+  const known = (await storedProgress(store, validateSession(session)))?.blocks ?? [];
+  const at = new Date().toISOString();
+  return saved(store, rename, { session, blocks: merged3(known, given, removed, at), at });
+}
+async function setRun(store, rename, session, run) {
+  const known = await storedProgress(store, session);
+  const index = known?.blocks.findIndex((each) => each.key === run.key && each.at === run.at && isScripted(each)) ?? -1;
+  if (known === undefined || index === -1)
+    return;
+  const at = new Date().toISOString();
+  return saved(store, rename, { session, blocks: known.blocks.map((each, place) => place === index ? run : each), at });
+}
+function dueIn(block, now) {
+  if (block.interval === "once" || block.ranAt === undefined)
+    return;
+  const left = Date.parse(block.ranAt) + block.interval * 1000 - now;
+  return left > 0 ? left : undefined;
+}
+var codeSpan = (text) => {
+  const fence = "`".repeat(Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length)) + 1);
+  return `${fence}${text.startsWith("`") || text.endsWith("`") ? ` ${text} ` : text}${fence}`;
+};
+function failureOf(command, code) {
+  const reason = code === 126 ? "not executable" : code === 127 ? "not found or missing dependency" : `exited unexpectedly with code ${code}`;
+  return `<mark class="danger">Error</mark> Command ${codeSpan(command)} ${reason}`;
+}
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/heard.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/items/heard.ts
 function marksIn(heard, id, start) {
   const known = heard[id];
   if (known === undefined)
@@ -16677,7 +16676,7 @@ function unfollowedWarning(item) {
   return { message: `No running session follows "${current2(item).title}"`, description: "Your answer is kept with the item, and reaches its session when it resumes." };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/board.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/items/board.ts
 var channel = "inbox:items";
 var idPrefix = "inbox:";
 var followsKey = (session) => `follows.${session}`;
@@ -16762,7 +16761,7 @@ function viewHolding(offered, from, id, itemsIn) {
   return offered.find((each) => holds(each.id))?.id ?? from;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/sessions.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/items/sessions.ts
 function sessionsPath(folder) {
   return `${folder}/sessions.json`;
 }
@@ -16813,7 +16812,7 @@ function taskCountsIn(file, now) {
   return Object.fromEntries(Object.entries(file.sessions).flatMap(([id, facts]) => facts.tasks === undefined ? [] : [[id, facts.tasks]]));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/tasks.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/items/tasks.ts
 var taskChannel = "inbox-tasks";
 var states = { ready: "planned", waiting: "waiting after", claimed: "active", blocked: "waiting on you", completed: "done" };
 function fieldsOf(task) {
@@ -16827,7 +16826,7 @@ function countsOf(tasks) {
   return { done: kept.filter((task) => stateOf(task) === "done").length, tasks: kept.length, waitingOnYou: kept.filter((task) => stateOf(task) === "waiting on you").length };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/tasks.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/tasks.ts
 var leaseSeconds = 3600;
 var renewMs = 20 * 60000;
 function isClosed(task) {
@@ -16934,7 +16933,7 @@ async function tellHolder(task, text) {
   await tell(text, holder === sessions.current.id ? sessions.current : await sessions.get(SessionId.parse(holder)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/actions.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/actions.ts
 function author() {
   const { id, agentType } = sessions.current;
   return { session: id, ...agentType === undefined ? {} : { agent: agentType } };
@@ -17063,8 +17062,80 @@ async function remembered(mod, fresh) {
 }
 function rememberProgress(mod, progress) {
   const known = mod.state.memory.progress;
-  if (progress.session === sessions.current.id && (known?.session !== progress.session || known.at <= progress.at))
-    mod.state.memory.progress = progress;
+  if (progress.session !== sessions.current.id || known?.session === progress.session && known.at > progress.at)
+    return;
+  mod.state.memory.progress = progress;
+  runScripts(mod, progress);
+}
+var rename = (from, to) => ran(["mv", "-f", from, to]);
+var progressWrites = new WeakMap;
+function writingProgress(mod, write) {
+  const next = (progressWrites.get(mod) ?? Promise.resolve()).catch(() => {
+    return;
+  }).then(write);
+  progressWrites.set(mod, next);
+  return next;
+}
+async function recorded(mod, session, run) {
+  const progress = await writingProgress(mod, () => setRun(storeOf(mod), rename, session, run));
+  if (progress !== undefined)
+    rememberProgress(mod, progress);
+}
+var scripts = new WeakMap;
+function runScripts(mod, progress) {
+  const running = scripts.get(mod) ?? new Map;
+  scripts.set(mod, running);
+  const set = progress.blocks.filter((each) => isScripted(each));
+  for (const [key, script] of running) {
+    if (set.some((each) => each.key === key && each.at === script.at))
+      continue;
+    script.stop();
+    running.delete(key);
+  }
+  for (const block of set)
+    if (running.get(block.key)?.at !== block.at)
+      running.set(block.key, scheduled(mod, progress.session, block));
+}
+function scheduled(mod, session, block) {
+  let isRunning = false;
+  const timers = [];
+  const run = async () => {
+    if (isRunning)
+      return;
+    isRunning = true;
+    try {
+      const markdown = await printed(block.command);
+      await recorded(mod, session, { ...block, markdown, ranAt: new Date().toISOString() });
+    } catch (error) {
+      mod.log(`could not run the ${block.key} progress block's command ${JSON.stringify(block.command)}: ${messageOf(error)}`);
+    } finally {
+      isRunning = false;
+    }
+  };
+  const repeat = () => {
+    if (block.interval !== "once")
+      timers.push(mod.every(block.interval * 1000, run));
+  };
+  const due = dueIn(block, Date.now());
+  if (due === undefined) {
+    (block.markdown === "" ? Promise.resolve() : recorded(mod, session, { ...block, markdown: "" })).then(run);
+    repeat();
+  } else {
+    timers.push(mod.after(due, () => {
+      repeat();
+      return run();
+    }));
+  }
+  return { at: block.at, stop: () => timers.forEach((timer) => timer.stop()) };
+}
+async function printed(command) {
+  const child = process.spawn(["/bin/sh", "-c", command]);
+  let stdout = "";
+  for await (const piece of child)
+    if (piece.stream === "stdout")
+      stdout += piece.text;
+  const { code } = await child.result;
+  return code === 0 ? stdout.trimEnd() : failureOf(command, code ?? 1);
 }
 async function loadProgress(mod, session) {
   try {
@@ -17193,7 +17264,7 @@ async function deliver(mod) {
   await Promise.all(itemsIn(mod).map((item) => deliverItem(mod, item.id, sending)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/tree.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/items/tree.ts
 function letter(index) {
   const own = String.fromCharCode(65 + index % 26);
   return index < 26 ? own : `${letter(Math.floor(index / 26) - 1)}${own}`;
@@ -17575,7 +17646,7 @@ function earlierNotes(item, person) {
   return person.notes.filter((note) => note.kept !== undefined || noteOn(item, person, note.path) !== note);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/items/answers.ts
 class Moved extends Error {
 }
 
@@ -17660,7 +17731,7 @@ function actionsOf(item, person, { hasNext, isCommenting }) {
   return [...request, ...closing, ...reject, ...comment, ...next];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/answers.ts
 var sending = new Set;
 async function answer2(mod, id, seen, given) {
   if (sending.has(id))
@@ -17847,7 +17918,7 @@ function forget(mod, id) {
   mod.state.session.folds = Object.fromEntries(Object.entries(mod.state.session.folds).filter(([key]) => !key.startsWith(`${id}:`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/timed.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/timed.ts
 var slowMs = 200;
 function timed(mod, name, run) {
   return (...args) => {
@@ -17860,7 +17931,7 @@ function timed(mod, name, run) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/gates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/gates.ts
 var checklistTools = /^(TaskCreate|TaskUpdate|TaskList|TaskGet|TodoWrite)$/;
 var checklistRefusal = "Claude Code's checklist is off in this session, because the user reads your tasks in the inbox. Keep them there: the inbox's plan tool adds tasks, its start tool takes one, finish ends it with evidence, wait waits on the user's answer, drop drops it with the reason, and read with your session id lists them.";
 function heldIn(mod) {
@@ -17936,7 +18007,7 @@ function toastWaiting(mod, open, isFirstLoad = false) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/fields.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/fields.ts
 function wordsIn(text, what) {
   const words = text.trim();
   if (words === "")
@@ -17988,7 +18059,7 @@ async function submitField(mod, action) {
     closeField(mod);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/links.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/links.tsx
 var itemLink = /\]\((http:\/\/127\.0\.0\.1:\d+\/items\/([^)\s/?#]+))\)/g;
 function itemLinks(source) {
   if (!source.includes("/items/"))
@@ -18010,182 +18081,29 @@ function LinkedBlock({ props, onOpen }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/components/progress.tsx
-var indent = 2;
-var shortestBar = 8;
-function checked(text, isDone, look = {}) {
-  return /* @__PURE__ */ h(Text, {
-    wrap: "wrap",
-    ...look
-  }, `${isDone ? "☑" : "☐"} ${text}`);
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/chat.tsx
+var progressTool = "mcp__inbox__progress";
+function markdownOf(output) {
+  if (typeof output === "string")
+    return output;
+  return Array.isArray(output) ? output.map((each) => typeof each === "object" && each !== null && ("text" in each) && typeof each.text === "string" ? each.text : "").join("") : undefined;
 }
-var toneColors = { success: "success", info: "info", warning: "warning", critical: "destructive" };
-function toneLook(tone) {
-  return tone === undefined ? {} : { color: paletteOf(drawnIn().theme)[toneColors[tone]] };
+function progressOf2(tool, output, isErrored) {
+  return tool === progressTool && !isErrored ? markdownOf(output) : undefined;
 }
-function measured(value, unit) {
-  return unit === undefined ? String(value) : unit === "%" ? `${value}%` : `${value} ${unit}`;
-}
-function MetricRow({ metric }) {
-  const value = measured(metric.value, metric.unit);
-  return /* @__PURE__ */ h(Text, {
-    wrap: "wrap"
-  }, /* @__PURE__ */ h(Text, {
-    bold: true
-  }, metric.label), " ", /* @__PURE__ */ h(Badge, {
-    tone: metricTone(metric)
-  }, value), metric.target === undefined ? "" : /* @__PURE__ */ h(Text, {
-    dimColor: true
-  }, ` target ${measured(metric.target, metric.unit)} or ${metric.better}`));
-}
-function Labeled({ label, tone, children }) {
-  if (label === undefined)
-    return /* @__PURE__ */ h(Box, {
-      flexDirection: "column"
-    }, children);
-  return /* @__PURE__ */ h(Box, {
-    flexDirection: "column"
-  }, /* @__PURE__ */ h(Text, {
-    bold: true,
-    wrap: "truncate-end",
-    ...toneLook(tone)
-  }, label), /* @__PURE__ */ h(Box, {
-    flexDirection: "column",
-    paddingLeft: indent
-  }, children));
-}
-function columnWidths(table, columns) {
-  const widths = table.columns.map((name, index) => Math.max(name.length, ...table.rows.map((row) => row[index]?.length ?? 0)));
-  const room = columns - (widths.length - 1);
-  for (let total = widths.reduce((sum, width) => sum + width, 0);total > room; total -= 1) {
-    const widest = widths.indexOf(Math.max(...widths));
-    if ((widths[widest] ?? 1) <= 1)
-      break;
-    widths[widest] = (widths[widest] ?? 1) - 1;
-  }
-  return widths;
-}
-function TableRows({ table, columns }) {
-  const widths = columnWidths(table, columns);
-  const row = (cells, isHeader) => /* @__PURE__ */ h(Box, {
-    columnGap: 1
-  }, cells.map((cell, index) => /* @__PURE__ */ h(Box, {
-    width: widths[index] ?? 1,
-    minWidth: widths[index] ?? 1,
-    flexShrink: 0
-  }, /* @__PURE__ */ h(Text, {
-    bold: isHeader,
-    wrap: "truncate-end"
-  }, cell))));
-  return /* @__PURE__ */ h(Box, {
-    flexDirection: "column"
-  }, row(table.columns, true), table.rows.map((cells) => row(cells, false)));
-}
-function BlockRows({ block, columns }) {
-  if ("preset" in block) {
-    if (block.preset === "steps")
-      return /* @__PURE__ */ h(Labeled, {
-        label: block.label
-      }, block.steps.map((step, index) => checked(step, index < block.current, index === block.current ? { bold: true } : index > block.current ? { dimColor: true } : {})));
-    return /* @__PURE__ */ h(Labeled, {
-      label: block.label
-    }, block.tasks.map((task) => checked(task.text, task.state === "done", task.state === "active" ? { bold: true } : task.state === "planned" ? { dimColor: true } : {})));
-  }
-  switch (block.kind) {
-    case "metric":
-      return /* @__PURE__ */ h(MetricRow, {
-        metric: block
-      });
-    case "chart": {
-      const last = block.points.at(-1) ?? 0;
-      return /* @__PURE__ */ h(Labeled, {
-        label: `${block.label}, now ${measured(last, block.unit)}`,
-        tone: block.tone
-      }, /* @__PURE__ */ h(Svg, {
-        label: `${block.label}: ${block.points.map((point) => measured(point, block.unit)).join(", ")}`,
-        source: chartSource(block.points, block.tone === undefined ? paletteOf(drawnIn().theme).primary : toneLook(block.tone).color ?? "currentColor"),
-        fallback: /* @__PURE__ */ h(Text, {
-          ...toneLook(block.tone)
-        }, sparkline(block.points))
-      }));
-    }
-    case "bar": {
-      const count = `${block.done} of ${block.total}`;
-      return /* @__PURE__ */ h(Box, {
-        columnGap: 1
-      }, /* @__PURE__ */ h(Box, {
-        flexShrink: 1
-      }, /* @__PURE__ */ h(Text, {
-        bold: true,
-        wrap: "truncate-end"
-      }, block.label)), /* @__PURE__ */ h(Box, {
-        flexShrink: 0
-      }, /* @__PURE__ */ h(Progress, {
-        value: block.done / block.total * 100,
-        ...block.tone === undefined ? {} : { tone: block.tone },
-        width: Math.max(columns - block.label.length - count.length - 2, shortestBar)
-      })), /* @__PURE__ */ h(Box, {
-        flexShrink: 0
-      }, /* @__PURE__ */ h(Text, null, count)));
-    }
-    case "checklist":
-      return /* @__PURE__ */ h(Labeled, {
-        label: block.label,
-        tone: block.tone
-      }, block.items.map((item) => checked(item.text, item.done)));
-    case "note":
-      return /* @__PURE__ */ h(Text, {
-        wrap: "wrap",
-        ...toneLook(block.tone)
-      }, block.text);
-    case "table":
-      return /* @__PURE__ */ h(Labeled, {
-        label: block.label,
-        tone: block.tone
-      }, /* @__PURE__ */ h(TableRows, {
-        table: block,
-        columns: columns - (block.label === undefined ? 0 : indent)
-      }));
-  }
-}
-function ProgressBlocks({ blocks, columns, now }) {
-  return /* @__PURE__ */ h(Box, {
-    flexDirection: "column"
-  }, blocks.map((block) => {
-    const age = elapsed(block.at, now);
-    return /* @__PURE__ */ h(Box, {
-      columnGap: 1
-    }, /* @__PURE__ */ h(Box, {
-      flexGrow: 1,
-      flexShrink: 1
-    }, /* @__PURE__ */ h(BlockRows, {
-      block,
-      columns: columns - age.length - 1
-    })), /* @__PURE__ */ h(Box, {
-      flexShrink: 0
-    }, /* @__PURE__ */ h(Text, {
-      dimColor: true
-    }, age)));
-  }));
-}
-var gutter = 5;
-var widestCard = 72;
-function ProgressCard({ progress, columns, isTitled }) {
-  const width = Math.min(columns - gutter, widestCard);
+function ProgressCard({ markdown, isTitled }) {
   const body = /* @__PURE__ */ h(Box, null, /* @__PURE__ */ h(Box, {
-    width: gutter,
+    width: 5,
     flexShrink: 0
   }, /* @__PURE__ */ h(Text, {
     dimColor: true
   }, "  ⎿  ")), /* @__PURE__ */ h(Box, {
-    width,
+    flexGrow: 1,
+    flexShrink: 1,
     flexDirection: "column"
-  }, progress.blocks.length === 0 ? /* @__PURE__ */ h(Text, {
-    dimColor: true
-  }, "No progress is set.") : /* @__PURE__ */ h(ProgressBlocks, {
-    blocks: progress.blocks,
-    columns: width,
-    now: Date.parse(progress.at)
+  }, /* @__PURE__ */ h(Markdown, {
+    key: "progress",
+    text: markdown
   })));
   if (!isTitled)
     return body;
@@ -18197,31 +18115,22 @@ function ProgressCard({ progress, columns, isTitled }) {
     bold: true
   }, "Progress")), body);
 }
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/chat.tsx
-var progressTool = "mcp__inbox__progress";
-var progressCommand = "progress";
-function cardOf(tool, output, isErrored) {
-  return tool === progressTool && !isErrored ? snapshotOf(output) : undefined;
-}
-function ProgressCall({ tool, output, isErrored, isExpanded, columns, Default }) {
-  const progress = isExpanded === true ? undefined : cardOf(tool, output, isErrored);
+function ProgressCall({ tool, output, isErrored, isExpanded, Default }) {
+  const progress = isExpanded === true ? undefined : progressOf2(tool, output, isErrored);
   return progress === undefined ? /* @__PURE__ */ h(Default, null) : /* @__PURE__ */ h(ProgressCard, {
-    progress,
-    columns,
+    markdown: progress,
     isTitled: true
   });
 }
 function ProgressResult({ tool, output, isErrored, isExpanded, Default }) {
-  return isExpanded !== true && cardOf(tool, output, isErrored) !== undefined ? /* @__PURE__ */ h(Box, null) : /* @__PURE__ */ h(Default, null);
+  return isExpanded !== true && progressOf2(tool, output, isErrored) !== undefined ? /* @__PURE__ */ h(Box, null) : /* @__PURE__ */ h(Default, null);
 }
-function ProgressGroup({ calls, isExpanded, columns, Default }) {
-  const progress = isExpanded ? undefined : calls.map((call) => cardOf(call.tool, call.output, call.isErrored)).findLast((each) => each !== undefined);
+function ProgressGroup({ calls, isExpanded, Default }) {
+  const progress = isExpanded ? undefined : calls.map((call) => progressOf2(call.tool, call.output, call.isErrored)).findLast((each) => each !== undefined);
   if (progress === undefined)
     return /* @__PURE__ */ h(Default, null);
   const card = /* @__PURE__ */ h(ProgressCard, {
-    progress,
-    columns,
+    markdown: progress,
     isTitled: true
   });
   if (calls.every((call) => call.tool === progressTool))
@@ -18230,16 +18139,8 @@ function ProgressGroup({ calls, isExpanded, columns, Default }) {
     flexDirection: "column"
   }, /* @__PURE__ */ h(Default, null), card);
 }
-function ProgressOutput({ command, text, isErrored, columns, Default }) {
-  const progress = command === progressCommand && !isErrored ? snapshotOf(text) : undefined;
-  return progress === undefined ? /* @__PURE__ */ h(Default, null) : /* @__PURE__ */ h(ProgressCard, {
-    progress,
-    columns,
-    isTitled: false
-  });
-}
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/views/file.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/views/file.tsx
 var fileView = {
   id: "file",
   title: "File",
@@ -18284,7 +18185,7 @@ async function showFile(mod, shownIn, project, path, diff) {
   await shownIn.open({ focus: true });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/components/chip.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/components/chip.tsx
 var tones = {
   label: { color: "inverseText", backgroundColor: "inactive" },
   folded: { color: "text", backgroundColor: "subtle" },
@@ -18297,7 +18198,7 @@ function chip(label, tone) {
   }, ` ${label} `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/components/drawing.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/components/drawing.tsx
 var changeColors = { add: "success", edit: "text", remove: "error" };
 function stats(diffs) {
   if (diffs.length === 0)
@@ -18549,7 +18450,7 @@ function DrawingView({ drawing, columns, keyPrefix, onFile }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/components/item.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/components/item.tsx
 var frameColumns = 10;
 var noteRoom = 3;
 function keyOf(item, path) {
@@ -18902,7 +18803,7 @@ function Section({ label, mark, children }) {
     flexWrap: "wrap"
   }, chip(label, "label"), mark), children);
 }
-function Labeled2({ shared, path, label, text, status }) {
+function Labeled({ shared, path, label, text, status }) {
   const key = keyOf(shared.item, path);
   return /* @__PURE__ */ h(Box, {
     key: `lead:${key}`,
@@ -18931,14 +18832,14 @@ function Labeled2({ shared, path, label, text, status }) {
 function Lead({ shared }) {
   const content = current2(shared.item);
   if (content.kind === "question")
-    return /* @__PURE__ */ h(Labeled2, {
+    return /* @__PURE__ */ h(Labeled, {
       shared,
       path: "why",
       label: wording.whyItMatters,
       text: content.why
     });
   if (content.kind !== "options")
-    return /* @__PURE__ */ h(Labeled2, {
+    return /* @__PURE__ */ h(Labeled, {
       shared,
       path: "goal",
       label: wording.goal,
@@ -18946,7 +18847,7 @@ function Lead({ shared }) {
     });
   return /* @__PURE__ */ h(Box, {
     flexDirection: "column"
-  }, /* @__PURE__ */ h(Labeled2, {
+  }, /* @__PURE__ */ h(Labeled, {
     shared,
     path: "goal",
     label: wording.goal,
@@ -19193,7 +19094,7 @@ function ItemView({ mod, item, place, columns, onFile, focus, next }) {
   })));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/views/inbox.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/views/inbox.tsx
 var checkColumns = 4;
 function check(isChecked) {
   return isChecked ? "[x]" : "[ ]";
@@ -19467,7 +19368,7 @@ function inboxView(onFile, onBrowser, focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/components/fold.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/components/fold.tsx
 function Fold({ mod, foldKey, label }) {
   const isOpen = isUnfolded2(mod, foldKey);
   return /* @__PURE__ */ h(Box, {
@@ -19483,10 +19384,10 @@ function Fold({ mod, foldKey, label }) {
   }, `${isOpen ? "▾" : "▸"} ${label}`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/views/tasks.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/views/tasks.tsx
 var goalField = "tasks:goal";
 var wordColumns = 8;
-var indent2 = 2;
+var indent = 2;
 var words = { active: "Active", "waiting on you": "Waiting", "waiting after": "Waiting", planned: "Planned", done: "Done", dropped: "Dropped" };
 var looks = { active: { bold: true }, "waiting on you": { bold: true, color: "claude" }, "waiting after": { dimColor: true }, planned: { dimColor: true }, done: { color: "success" }, dropped: { dimColor: true } };
 function detailOf(mod, task) {
@@ -19666,7 +19567,7 @@ function tasksView(onOpen, focus) {
     title: "Tasks",
     render: (mod, { columns }) => {
       const tasks = tasksIn(mod);
-      const blocks = mod.state.memory.progress?.blocks ?? [];
+      const progress = mod.state.memory.progress;
       return /* @__PURE__ */ h(Box, {
         flexDirection: "column",
         gap: 1
@@ -19686,22 +19587,21 @@ function tasksView(onOpen, focus) {
         task,
         onOpen,
         focus
-      }))), blocks.length === 0 ? null : /* @__PURE__ */ h(Box, {
+      }))), progress === null || progress.blocks.length === 0 ? null : /* @__PURE__ */ h(Box, {
         flexDirection: "column"
       }, /* @__PURE__ */ h(Text, {
         bold: true
       }, "Progress"), /* @__PURE__ */ h(Box, {
-        paddingLeft: indent2
-      }, /* @__PURE__ */ h(ProgressBlocks, {
-        blocks,
-        columns: columns - indent2,
-        now: Date.now()
+        paddingLeft: indent
+      }, /* @__PURE__ */ h(Markdown, {
+        key: "progress",
+        text: progressMarkdown(progress)
       }))));
     }
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/state.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/state.ts
 var initialState = {
   memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, tasks: {}, goalTexts: {}, taskCounts: {}, inboxCount: { listed: 0, unread: 0 } },
   session: { view: "session", kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, fieldText: {}, keptCopies: [], file: null, heard: {}, claims: {}, unfolded: [], openField: null }
@@ -19762,7 +19662,7 @@ function resultOf2(value) {
   return JSON.stringify(value);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/declarations.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/declarations.ts
 var modifier = String.raw`(?:export|default|declare|public|protected|internal|static|async|abstract|final|sealed|open|override|readonly|inline|pub(?:\([^)]*\))?|unsafe|extern)\s+`;
 var keyword = String.raw`(?:function\*?|class|interface|type|enum|struct|trait|impl|fn|func|def|const|let|var|val|module|namespace|protocol|object|record|union|macro_rules!)`;
 var anywhere = new Set(["def", "fn", "func"]);
@@ -19795,7 +19695,7 @@ function headerOf(source) {
   return line.endsWith("{") ? `${line} … }` : line;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/items/pages.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/items/pages.ts
 var longestPage = 512000;
 var loadAttributes = ["src", "srcset", "poster", "data", "action", "formaction"];
 var remoteUrl = String.raw`(?:https?:)?\/\/[^\s"'<>)]+`;
@@ -19881,7 +19781,7 @@ var fonts = "--radius: 4px; --font-sans: 'Geist Mono', ui-monospace, SFMono-Regu
 var declared3 = (palette) => Object.entries(palette).map(([name, value]) => `--${name}: ${value};`).join(" ");
 var theme = `<style data-inbox-theme>:root { color-scheme: light dark; ${declared3(light)} ${fonts} } @media (prefers-color-scheme: dark) { :root { ${declared3(dark)} } } html, body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); }</style>`;
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/completion.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/completion.ts
 var contextLines = 3;
 async function completeContent(content, project) {
   const refusals = [];
@@ -20094,7 +19994,7 @@ function linesOf(text) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/templates.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/templates.ts
 var taskLine2 = /^- \[ \] (.*?)( \(required\))?$/;
 function templatePaths(project, name) {
   return [`${project}/.claude/cmods/inbox/templates/${name}.md`, `~/.claude/cmods/inbox/templates/${name}.md`];
@@ -20110,7 +20010,7 @@ function parseTemplate(markdown, path) {
   return tasks;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/schemas.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/schemas.ts
 var change2 = { type: "string", enum: ["add", "remove", "edit"] };
 var line2 = (description) => ({ type: "string", pattern: "\\S", description });
 var heading2 = (description) => line2(`${description} It cannot hold a line break, or a space followed by {", which starts a heading's attributes in the stored Markdown.`);
@@ -20427,7 +20327,7 @@ var schemas = {
   progress: progressInput
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/tools.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/tools.ts
 var untyped = (schema) => schema;
 async function inboxUrl(mod) {
   const server = await savedServer(storeOf(mod));
@@ -20572,14 +20472,13 @@ function inboxTools(loaded, shown) {
       return { ...summaryOf2(mod, base, item, deliveries), revision: revisionNumber(revisionOf(item)), content: current2(item), answers };
     }),
     ...goalsTools(inboxTool),
-    inboxTool("progress", "Set this session's progress: the bars, metrics, charts, checklists, notes, tables, and presets the user reads as a card in the chat after each call, with /progress, and on the Tasks view. Use a metric for a number with a target and a chart for a number over time, never a bar of 100. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The card is the user's status display, so call it when a number or a step the user tracks changes, and leave progress out of your replies. The result is the session's whole progress. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<block JSON>'`, and takes it away with `inbox progress <key> --remove`.", schemas.progress, async (input, mod) => {
-      const progress = await setProgress(storeOf(mod), rename, sessions.current.id, input["blocks"], input["remove"]);
+    inboxTool("progress", "Set this session's progress: Markdown blocks the user reads as a card in the chat after each call, with /progress, and on the Tasks view. Write each block as Markdown with the tags replies draw: a <progress value max> bar with its count, a <mark> for a number against its target, a task list, a table, or a sparkline of ▁▂▃▄▅▆▇█ for a number over time. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The card is the user's status display, so call it when a number or a step the user tracks changes, and leave progress out of your replies. The result is the session's whole progress. A block can instead be a script: `{ key, command, interval }` runs the shell command every `interval` seconds, or `\"once\"`, while the session runs, and whatever it prints is the block's Markdown, so a number stays current with no call of yours. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<markdown>'`, sets a script block with `inbox progress <key> --command '<command>' --interval <seconds|once>`, and takes a block away with `inbox progress <key> --remove`.", schemas.progress, async (input, mod) => {
+      const progress = await writingProgress(mod, () => setProgress(storeOf(mod), rename, sessions.current.id, input["blocks"], input["remove"]));
       rememberProgress(mod, progress);
-      return snapshotText(progress);
+      return progressMarkdown(progress);
     })
   ];
 }
-var rename = (from, to) => ran(["mv", "-f", from, to]);
 function deliverable(mod, ids) {
   return ids.map((id) => {
     const item = find(mod, id);
@@ -20746,7 +20645,7 @@ function goalsTools(inboxTool) {
   ];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/widgets/goal.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/widgets/goal.tsx
 function goalLine(mod) {
   const goal = goalTextIn(mod);
   const { done, tasks, waitingOnYou } = countsOf(tasksIn(mod));
@@ -20775,9 +20674,9 @@ function goalWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/widgets/sessions.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/widgets/sessions.tsx
 var widestTitle = 16;
-var indent3 = 2;
+var indent2 = 2;
 var gap = 2;
 function rowsOf(mod) {
   const { senders, goalTexts, taskCounts } = mod.state.memory;
@@ -20817,14 +20716,14 @@ var sessionsWidget = {
     const met = widthOf2(rows, (row) => row.met);
     const status = widthOf2(rows, (row) => row.status);
     const cells = 2 + (met === 0 ? 0 : 1) + (status === 0 ? 0 : 1);
-    const goal = Math.max(1, columns - indent3 - title - met - status - gap * (cells - 1));
+    const goal = Math.max(1, columns - indent2 - title - met - status - gap * (cells - 1));
     return /* @__PURE__ */ h(Box, {
       flexDirection: "column"
     }, /* @__PURE__ */ h(Text, {
       bold: true
     }, "Sessions"), /* @__PURE__ */ h(Box, {
       flexDirection: "column",
-      paddingLeft: indent3
+      paddingLeft: indent2
     }, rows.map((row) => /* @__PURE__ */ h(Box, {
       key: `session:${row.session}`,
       columnGap: gap
@@ -20848,7 +20747,7 @@ var sessionsWidget = {
   }
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/widgets/task.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/widgets/task.tsx
 function taskWidget(onOpen) {
   return {
     id: "active-task",
@@ -20872,7 +20771,7 @@ function taskWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/widgets/waiting.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/widgets/waiting.tsx
 function waitingWidget(onOpen) {
   return {
     id: "waiting",
@@ -20892,7 +20791,7 @@ function waitingWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/src/mod.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/src/mod.tsx
 var titleOf3 = (item) => current2(item).title;
 var inbox = defineMod({
   name: "inbox",
@@ -20994,10 +20893,16 @@ var inbox = defineMod({
       onOpen: (id) => linked(current, id)
     }) });
     mod.use(slashCommand({
-      name: progressCommand,
+      name: "progress",
       description: "Show this session's progress: the bars, metrics, charts, and checklists its agent keeps",
       immediate: true,
-      reply: async () => snapshotText({ session: sessions.current.id, blocks: (await storedProgress(store, sessions.current.id))?.blocks ?? [], at: new Date().toISOString() })
+      reply: async () => {
+        const markdown = progressMarkdown({ session: sessions.current.id, blocks: (await storedProgress(store, sessions.current.id))?.blocks ?? [], at: new Date().toISOString() });
+        return { text: markdown, element: /* @__PURE__ */ h(ProgressCard, {
+          markdown,
+          isTitled: false
+        }) };
+      }
     }));
     mod.styles.add({ kind: ToolCall, render: (_, props) => /* @__PURE__ */ h(ProgressCall, {
       ...props
@@ -21008,13 +20913,10 @@ var inbox = defineMod({
     mod.styles.add({ kind: ToolGroup, render: (_, props) => /* @__PURE__ */ h(ProgressGroup, {
       ...props
     }) });
-    mod.styles.add({ kind: CommandOutput, render: (_, props) => /* @__PURE__ */ h(ProgressOutput, {
-      ...props
-    }) });
   }
 });
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-2RyksL/release/hooks/register.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-8fOwGs/release/hooks/register.ts
 function register(addHook, options) {
   registerMod(addHook, inbox, options);
 }

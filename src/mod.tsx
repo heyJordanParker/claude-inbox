@@ -1,4 +1,4 @@
-import { board, CommandOutput, defineMod, device, fs, http, messageOf, process, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View, type WidgetInit, type BoardEvent } from '../node_modules/@cmodjs/core/mod.js'
+import { board, defineMod, device, fs, http, messageOf, process, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type View, type WidgetInit, type BoardEvent } from '../node_modules/@cmodjs/core/mod.js'
 import { program } from '../node_modules/@cmodjs/core/jobs/program.js'
 import { slashCommand } from '../node_modules/@cmodjs/core/jobs/slash-command.js'
 import { List, Paragraph } from '../node_modules/@cmodjs/core/ui/markdown.js'
@@ -11,8 +11,8 @@ import { sessionsPath } from './items/sessions.js'
 import { repositoriesPath, savedServer, serverPath, type Server } from './items/store.js'
 import { closeField } from './fields.js'
 import { LinkedBlock } from './links.js'
-import { progressCommand, ProgressCall, ProgressGroup, ProgressOutput, ProgressResult } from './chat.js'
-import { snapshotText, storedProgress } from './progress.js'
+import { ProgressCall, ProgressCard, ProgressGroup, ProgressResult } from './chat.js'
+import { progressMarkdown, storedProgress } from './progress.js'
 import { fileView, showFile } from './views/file.js'
 import { inboxView } from './views/inbox.js'
 import { tasksView } from './views/tasks.js'
@@ -118,15 +118,17 @@ export const inbox = defineMod({
     mod.styles.add({ kind: List, render: (current, props) => <LinkedBlock props={props} onOpen={(id) => linked(current, id)} /> })
     mod.use(
       slashCommand({
-        name: progressCommand,
+        name: 'progress',
         description: "Show this session's progress: the bars, metrics, charts, and checklists its agent keeps",
         immediate: true,
-        reply: async () => snapshotText({ session: sessions.current.id, blocks: (await storedProgress(store, sessions.current.id))?.blocks ?? [], at: new Date().toISOString() }),
+        reply: async () => {
+          const markdown = progressMarkdown({ session: sessions.current.id, blocks: (await storedProgress(store, sessions.current.id))?.blocks ?? [], at: new Date().toISOString() })
+          return { text: markdown, element: <ProgressCard markdown={markdown} isTitled={false} /> }
+        },
       }),
     )
     mod.styles.add({ kind: ToolCall, render: (_, props) => <ProgressCall {...props} /> })
     mod.styles.add({ kind: ToolResult, render: (_, props) => <ProgressResult {...props} /> })
     mod.styles.add({ kind: ToolGroup, render: (_, props) => <ProgressGroup {...props} /> })
-    mod.styles.add({ kind: CommandOutput, render: (_, props) => <ProgressOutput {...props} /> })
   },
 })
