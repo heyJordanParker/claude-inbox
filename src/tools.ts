@@ -1,10 +1,10 @@
 import { board, fs, messageOf, process, SessionId, sessions, type BoardClaim, type BoardMessage, type Job, type Mod, type Tool } from '../node_modules/@cmodjs/core/mod.js'
 import { tool } from '../node_modules/@cmodjs/core/jobs/tool.js'
-import { author, change, create, find, learnSessions, setGoal, load, personIn, ran, rememberProgress, senderIn, storeOf, itemsIn } from './actions.js'
+import { author, change, create, find, learnSessions, setGoal, load, personIn, rememberProgress, rename, senderIn, writingProgress, storeOf, itemsIn } from './actions.js'
 import { completeContent, type DeclaredContent } from './completion.js'
-import { setProgress, snapshotText, type Rename } from './progress.js'
+import { progressMarkdown, setProgress } from './progress.js'
 import { parseTemplate, templatePaths, type TemplateTask } from './templates.js'
-import { byNewest, closingOf, current, deliveriesOf, isRunning, isWithAgent, kinds, revisionNumber, revisionOf, statusOf, type Deliveries, type Item, type Kind } from './items/item.js'
+import { byNewest, closingOf, current, deliveriesOf, isWithAgent, kinds, revisionNumber, revisionOf, statusOf, type Deliveries, type Item, type Kind } from './items/item.js'
 import { format } from './items/markdown.js'
 import { itemPath, savedServer, type Check } from './items/store.js'
 import { schemas } from './schemas.js'
@@ -200,18 +200,17 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
     ...goalsTools(inboxTool),
     inboxTool(
       'progress',
-      "Set this session's progress: the bars, metrics, charts, checklists, notes, tables, and presets the user reads as a card in the chat after each call, with /progress, and on the Tasks view. Use a metric for a number with a target and a chart for a number over time, never a bar of 100. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The card is the user's status display, so call it when a number or a step the user tracks changes, and leave progress out of your replies. The result is the session's whole progress. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<block JSON>'`, and takes it away with `inbox progress <key> --remove`.",
+      "Set this session's progress: Markdown blocks the user reads as a card in the chat after each call, with /progress, and on the Tasks view. Write each block as Markdown with the tags replies draw: a <progress value max> bar with its count, a <mark> for a number against its target, a task list, a table, or a sparkline of ▁▂▃▄▅▆▇█ for a number over time. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The card is the user's status display, so call it when a number or a step the user tracks changes, and leave progress out of your replies. The result is the session's whole progress. A block can instead be a script: `{ key, command, interval }` runs the shell command every `interval` seconds, or `\"once\"`, while the session runs, and whatever it prints is the block's Markdown, so a number stays current with no call of yours. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<markdown>'`, sets a script block with `inbox progress <key> --command '<command>' --interval <seconds|once>`, and takes a block away with `inbox progress <key> --remove`.",
       schemas.progress,
       async (input, mod) => {
-        const progress = await setProgress(storeOf(mod), rename, sessions.current.id, input['blocks'], input['remove'])
+        const progress = await writingProgress(mod, () => setProgress(storeOf(mod), rename, sessions.current.id, input['blocks'], input['remove']))
         rememberProgress(mod, progress)
-        return snapshotText(progress)
+        return progressMarkdown(progress)
       },
     ),
   ]
 }
 
-const rename: Rename = (from, to) => ran(['mv', '-f', from, to])
 
 function deliverable(mod: Mod<InboxState>, ids: readonly string[]): Item[] {
   return ids.map((id) => {
@@ -243,8 +242,6 @@ function summaryOf(mod: Mod<InboxState>, base: string | undefined, item: Item, d
     link: linkOf(mod, base, item),
   }
 }
-
-const whose = (session: string) => (session === sessions.current.id ? 'This session' : `Session ${session}`)
 
 function standing(mod: Mod<InboxState>): string {
   const { done, tasks } = countsOf(tasksIn(mod))

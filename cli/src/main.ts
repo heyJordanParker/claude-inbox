@@ -11,7 +11,7 @@ import { cmodCall, cmodProgram, cmodSessions, cmodStore, cmodTasks, provideInter
 import { disk, run } from './disk.js'
 import { serve, type Options, type Serving } from './server.js'
 
-const usage = 'Usage: inbox serve --data <folder>\n       inbox progress [--data <folder>] [--session <id>] <key> <block JSON>\n       inbox progress [--data <folder>] [--session <id>] <key> --remove\n       inbox progress [--data <folder>] [--session <id>] [<blocks JSON>]\n       inbox --version'
+const usage = 'Usage: inbox serve --data <folder>\n       inbox progress [--data <folder>] [--session <id>] <key> [<markdown>]\n       inbox progress [--data <folder>] [--session <id>] <key> --command <command> --interval <seconds|once>\n       inbox progress [--data <folder>] [--session <id>] <key> --remove\n       inbox --version'
 
 function refuse(command: string, reason: string): never {
   console.error(`inbox ${command}: ${reason}\n${usage}`)
@@ -27,23 +27,26 @@ function orRefused<Value>(command: string, read: () => Value): Value {
 }
 
 async function setProgressFrom(given: readonly string[]): Promise<void> {
-  const { values, positionals } = orRefused('progress', () => parseArgs({ args: [...given], options: { data: { type: 'string' }, session: { type: 'string' }, remove: { type: 'boolean' } }, allowPositionals: true }))
-  if (positionals.length > 2) refuse('progress', 'it takes a key and one block, or a list of blocks, so quote the JSON.')
+  const { values, positionals } = orRefused('progress', () => parseArgs({ args: [...given], options: { data: { type: 'string' }, session: { type: 'string' }, remove: { type: 'boolean' }, command: { type: 'string' }, interval: { type: 'string' } }, allowPositionals: true }))
+  if (positionals.length > 2) refuse('progress', 'it takes a key and one Markdown block, so quote the Markdown.')
   const named = values.session ?? (await currentSession())
   const folder = values.data ?? `${cmodStore}/data/inbox`
   if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) refuse('progress', `${folder} is not a folder.`)
-  const [first, second] = positionals
+  const [key, markdown] = positionals
+  if (key === undefined) refuse('progress', 'give the key of the block.')
   if (values.remove === true) {
-    if (first === undefined || second !== undefined) refuse('progress', '--remove takes the key of the block to take away, and no block.')
-    return written(folder, named, [], [first])
+    if (markdown !== undefined) refuse('progress', '--remove takes the key of the block to take away, and no Markdown.')
+    if (values.command !== undefined) refuse('progress', '--remove takes the key of the block to take away, and no command.')
+    return written(folder, named, [], [key])
   }
-  if (second !== undefined) {
-    const block: unknown = orRefused('progress', () => JSON.parse(second))
-    return written(folder, named, [{ ...(block as object), key: first }], [])
+  if (values.command !== undefined) {
+    if (markdown !== undefined) refuse('progress', '--command takes the key of the block and no Markdown, because the command prints the Markdown.')
+    if (values.interval === undefined) refuse('progress', '--command needs --interval, the seconds between runs or once.')
+    return written(folder, named, [{ key, command: values.command, interval: values.interval === 'once' ? 'once' : Number(values.interval) }], [])
   }
-  if (first === undefined && process.stdin.isTTY) refuse('progress', 'give the blocks as an argument or on stdin.')
-  const text = first ?? (await Bun.stdin.text())
-  return written(folder, named, orRefused('progress', () => JSON.parse(text)), [])
+  if (values.interval !== undefined) refuse('progress', '--interval goes with --command.')
+  if (markdown === undefined && process.stdin.isTTY) refuse('progress', 'give the Markdown as an argument or on stdin.')
+  return written(folder, named, [{ key, markdown: markdown ?? (await Bun.stdin.text()) }], [])
 }
 
 async function currentSession(): Promise<string> {

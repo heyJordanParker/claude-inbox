@@ -230,7 +230,7 @@ test('the rule every session loads keeps progress out of replies and names the p
   const rule = await Bun.file(join(import.meta.dir, '..', 'rules', 'inbox.md')).text()
 
   expect(rule).toContain("Show your progress with the inbox's `progress` tool, never in a reply")
-  expect(rule).toContain("inbox progress <key> '<block JSON>'")
+  expect(rule).toContain("inbox progress <key> '<markdown>'")
   expect(rule).not.toContain('mcp__')
 })
 

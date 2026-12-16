@@ -174,7 +174,7 @@ function boardProvider(reply: (thread: string, given: Reply) => Promise<unknown>
   const board = Promise.withResolvers<Board>()
   const provide: Provide = async (boardMethods) => {
     board.resolve(boardMethods)
-    return { board: { tell: (event: string, payload: unknown) => void boardTold.push([event, payload]), ask: async () => [], remove: () => undefined }, reply, onDeviceChange: (listener: (device: string) => unknown) => void deviceListeners.push(listener) }
+    return { board: { ready: Promise.resolve(), tell: (event: string, payload: unknown) => void boardTold.push([event, payload]), ask: async () => [], remove: () => undefined }, reply, onDeviceChange: (listener: (device: string) => unknown) => void deviceListeners.push(listener) }
   }
   const deviceChanged = async (device: string) => {
     for (const listener of deviceListeners) await listener(device)
