@@ -174,7 +174,7 @@ function boardProvider(reply: (thread: string, given: Reply) => Promise<unknown>
   const board = Promise.withResolvers<Board>()
   const provide: Provide = async (boardMethods) => {
     board.resolve(boardMethods)
-    return { board: { ready: Promise.resolve(), tell: (event: string, payload: unknown) => void boardTold.push([event, payload]), ask: async () => [], remove: () => undefined }, reply, onDeviceChange: (listener: (device: string) => unknown) => void deviceListeners.push(listener) }
+    return { board: { ready: Promise.resolve(), tell: (event: string, payload: unknown) => void boardTold.push([event, payload]), ask: async () => [], remove: () => undefined }, inbox: { ready: Promise.resolve(), tell: () => undefined, ask: async () => [], remove: () => undefined }, reply, onDeviceChange: (listener: (device: string) => unknown) => void deviceListeners.push(listener) }
   }
   const deviceChanged = async (device: string) => {
     for (const listener of deviceListeners) await listener(device)
@@ -912,6 +912,15 @@ test("a page's theme is the browser inbox's own palette, in light and in dark", 
   const pageOf = (block: string) => Object.fromEntries(Object.keys(mapped).map((name) => [name, valuesIn(block)[name]]))
 
   expect([pageOf(pageLight), pageOf(pageDark)]).toEqual([inboxOf(lightBlock), inboxOf(darkBlock)])
+})
+
+test('a page document carries the page policy first in its head', () => {
+  const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">`
+  const pages = ['<!doctype html><html><head><script>fetch("/api")</script></head><body></body></html>', '<html><body><script>fetch("/api")</script></body></html>', '<script>fetch("/api")</script><p>A fragment</p>']
+
+  const placesOf = (document: string) => ({ policy: document.indexOf(policy), script: document.indexOf('<script') })
+
+  expect(pages.map((page) => placesOf(pageDocument(page))).map(({ policy, script }) => policy >= 0 && policy < script)).toEqual([true, true, true])
 })
 
 async function boardServed() {

@@ -1,27 +1,25 @@
 import { watch } from 'node:fs'
-import { readFile, realpath } from 'node:fs/promises'
-import { join, sep } from 'node:path'
 import type { Provided } from '../../node_modules/@cmodjs/core/mod.js'
-import { answer, dropNote, markRead, markUnread, Moved, NotOffered, remove, setNote, snooze, type Given } from '../../src/items/answers.js'
-import { isUnheard } from '../../src/items/heard.js'
+import { Moved, NotOffered } from '../../src/items/answers.js'
 import { boardThreadOf, person, threadIdOf } from '../../src/items/board.js'
-import { deliveriesOf, isUnnamed, personOf, sessionsOf, summaryOf, type Item, type Person, type Senders, type Surface } from '../../src/items/item.js'
+import { deliveriesOf, isUnnamed, personOf, sessionsOf, summaryOf, type Item, type Person, type Senders } from '../../src/items/item.js'
 import { factsOf, leaseMs, renewLeaseMs, sessionsFileText, sessionsPath, type SessionFacts, type SessionsFacts } from '../../src/items/sessions.js'
-import { pageDocument } from '../../src/items/pages.js'
+import { pagePolicy } from '../../src/items/pages.js'
 import { countsOf, type TaskMessage } from '../../src/items/tasks.js'
-import { drawingAt } from '../../src/items/tree.js'
-import { itemOf, itemPath, readerOf, reasonOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
+import { readerOf, reasonOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
 import mermaid from '../build/mermaid.txt' with { type: 'file' }
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
 import style from '../build/style.txt' with { type: 'file' }
 import { boardOf, type Board } from './board.js'
+import { inboxOf, Refusal, type Change, type Inbox } from './inbox.js'
 import { outboxOf, type Reply } from './outbox.js'
 
 export type { Board }
 
-export type Provide = (board: Board) => Promise<{
+export type Provide = (board: Board, inbox: Inbox) => Promise<{
   readonly board: Provided<'cmod/Board'>
+  readonly inbox: Provided<'inbox/Inbox'>
   readonly reply: (thread: string, reply: Reply) => Promise<unknown>
   readonly onDeviceChange: (listener: (device: string) => unknown) => void
 }>
@@ -73,13 +71,11 @@ const quietAfterMs = 60_000
 
 const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
-const isSurface = (value: unknown): value is Surface => value === 'sidebar' || value === 'browser'
-
 const threadReplyRoute = /^\/api\/threads\/([^/]+)\/replies$/
 
 const pageRoute = /^\/api\/items\/([a-z0-9-]+)\/pages\/(\d+)\/([a-z0-9.]+)$/
 
-const pageCsp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts"
+const pageCsp = `${pagePolicy}; frame-ancestors 'self'; sandbox allow-scripts`
 
 const itemRoute = /^\/api\/items\/([a-z0-9-]+)(?:\/(answer|notes|read|unread|snooze|remove|file))?$/
 
@@ -87,15 +83,6 @@ const assets: Readonly<Record<string, { readonly path: string; readonly type: st
   '/app.js': { path: script, type: 'text/javascript;charset=utf-8' },
   '/app.css': { path: style, type: 'text/css;charset=utf-8' },
   '/mermaid.js': { path: mermaid, type: 'text/javascript;charset=utf-8' },
-}
-
-class Refusal extends Error {
-  readonly status: number
-
-  constructor(status: number, message: string) {
-    super(message)
-    this.status = status
-  }
 }
 
 function json(status: number, body: unknown): Response {
@@ -126,19 +113,6 @@ function buildOf(shellText: string): string {
   const build = /<meta name="inbox-build" content="([0-9a-f]+)" \/>/.exec(shellText)?.[1]
   if (build === undefined) throw new Error('The built shell names no build, so cli/build.ts did not write it.')
   return build
-}
-
-function drawnPaths(value: unknown): string[] {
-  if (Array.isArray(value)) return value.flatMap(drawnPaths)
-  if (typeof value !== 'object' || value === null) return []
-  const fields = value as Readonly<Record<string, unknown>>
-  const named = (fields['kind'] === 'api' || fields['kind'] === 'diff') && typeof fields['path'] === 'string' ? [fields['path']] : []
-  const listed = fields['kind'] === 'files' ? drawnFiles(fields['files']) : []
-  return [...named, ...listed, ...Object.values(fields).flatMap(drawnPaths)]
-}
-
-function drawnFiles(files: unknown): string[] {
-  return Array.isArray(files) ? files.flatMap((file: { readonly path?: unknown }) => (typeof file.path === 'string' ? [file.path] : [])) : []
 }
 
 async function bodyOf(request: Request): Promise<Readonly<Record<string, unknown>>> {
@@ -172,20 +146,6 @@ function replyOf(body: Readonly<Record<string, unknown>>): Reply {
   return { text, id, ...(labels === undefined ? {} : { labels: labels as Record<string, string> }) }
 }
 
-function seenOf(body: Readonly<Record<string, unknown>>): number {
-  const { seen } = body
-  if (typeof seen !== 'number' || !Number.isInteger(seen) || seen < 0) throw new Refusal(400, '"seen" must be the revision number the person saw.')
-  return seen
-}
-
-function givenOf(body: Readonly<Record<string, unknown>>): Given {
-  const { kind, option, words } = body
-  if (typeof kind !== 'string') throw new Refusal(400, '"kind" must be a string.')
-  if (option !== undefined && typeof option !== 'string') throw new Refusal(400, '"option" must be a string.')
-  if (words !== undefined && typeof words !== 'string') throw new Refusal(400, '"words" must be a string.')
-  return { kind: kind as Given['kind'],...(option === undefined ? {} : { option }), ...(words === undefined ? {} : { words }) }
-}
-
 export async function serve({ store, port, senders: listSenders, repositoryOf, provide, sessions, tasks, cmodCall }: Options): Promise<Serving> {
   const tailnet = tailnetOf(process.env)
   const items = new Map<string, Item>()
@@ -209,8 +169,10 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   let writing: Promise<void> = Promise.resolve()
 
   const broadcast = (changed: Changed): void => {
-    const frame = `event: changed\ndata: ${JSON.stringify({ ...changed, items: changed.items.map(summaryOf), senders })}\n\n`
+    const change: Change = { ...changed, items: changed.items.map(summaryOf), senders }
+    const frame = `event: changed\ndata: ${JSON.stringify(change)}\n\n`
     for (const stream of streams) stream.enqueue(frame)
+    provided?.inbox.tell('Change', change)
   }
 
   const namedSessions = (): Set<string> => new Set([...items.values()].flatMap(sessionsOf))
@@ -385,21 +347,14 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     savedText = text
   }
 
-  const found = async (id: string): Promise<Item> => {
-    if (!(await store.disk.exists(itemPath(store, id)))) throw new Refusal(404, `The inbox has no item ${id}.`)
-    return itemOf(store, id)
-  }
-
   const events = async (request: Request, url: URL, server: Bun.Server<undefined>): Promise<Response> => {
-    const asked = url.searchParams.get('project')
-    const projects = [...new Set([...[...items.values()].map((item) => item.project), ...(asked === null ? [] : [asked])])]
-    const repositories = Object.fromEntries(await Promise.all(projects.map(async (project) => [project, await repositoryIn(project)] as const)))
+    const listed = await inbox.items(url.searchParams.get('project') ?? undefined)
     const build = buildOf(await Bun.file(shell).text())
     let opened: ReadableStreamDefaultController<string> | undefined
     const body = new ReadableStream<string>({
       start(controller) {
         opened = controller
-        controller.enqueue(`event: listed\ndata: ${JSON.stringify({ items: [...items.values()].map(summaryOf), person: Object.fromEntries(person), repositories, senders, build })}\n\n`)
+        controller.enqueue(`event: listed\ndata: ${JSON.stringify({ ...listed, build })}\n\n`)
         streams.add(controller)
       },
       cancel() {
@@ -410,43 +365,25 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     return new Response(body, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'content-security-policy': csp } })
   }
 
-  const fileOf = async (item: Item, url: URL): Promise<Response> => {
-    const asked = url.searchParams.get('path')
-    if (asked === null || !item.revisions.some((revision) => drawnPaths(revision.content).includes(asked))) throw new Refusal(403, `No drawing of ${item.id} names ${asked ?? 'that path'}.`)
-    const root = await realpath(item.project)
-    const path = await realpath(join(item.project, asked)).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') throw new Refusal(404, `${asked} does not exist in ${item.project}.`)
-      throw error
-    })
-    if (!path.startsWith(`${root}${sep}`)) throw new Refusal(403, `${asked} is outside ${item.project}.`)
-    return new Response(await readFile(path, 'utf8'), { headers: { 'content-type': 'text/plain;charset=utf-8', 'content-security-policy': csp } })
-  }
-
   const onItem = async (request: Request, url: URL, id: string, action: string | undefined): Promise<Response> => {
-    if (action === undefined && request.method === 'GET') return compressed(request, items.get(id) ?? (await found(id)))
-    const item = await found(id)
-    if (action === 'file' && request.method === 'GET') return fileOf(item, url)
+    if (action === undefined && request.method === 'GET') return compressed(request, await inbox.item(id))
+    if (action === 'file' && request.method === 'GET') return new Response((await inbox.file(id, url.searchParams.get('path') ?? undefined)).text, { headers: { 'content-type': 'text/plain;charset=utf-8', 'content-security-policy': csp } })
     if (action === 'answer' && request.method === 'POST') {
       const body = await bodyOf(request)
-      const answered = await answer(store, id, seenOf(body), givenOf(body))
-      return json(200, { person: answered, isUnheard: isUnheard(item, answered, senders) })
+      return json(200, await inbox.answer(id, body['seen'], body))
     }
-    if (action === 'notes' && (request.method === 'PUT' || request.method === 'DELETE')) {
-      const { path, revision, words, base, from, kept } = await bodyOf(request)
-      if (typeof path !== 'string' || typeof revision !== 'number' || !Number.isInteger(revision)) throw new Refusal(400, '"path" must be a string and "revision" a revision number.')
-      if (kept !== undefined && !isSurface(kept)) throw new Refusal(400, '"kept" must be "sidebar" or "browser".')
-      if (request.method === 'DELETE') return json(200, { person: await dropNote(store, item, path, revision, kept) })
-      if (typeof words !== 'string' || typeof base !== 'number' || !Number.isInteger(base) || !isSurface(from)) throw new Refusal(400, '"words" must be a string, "base" the note version it was typed on, and "from" "sidebar" or "browser".')
-      return json(200, { person: await setNote(store, item, path, revision, words, { base, from }) })
+    if (action === 'notes' && request.method === 'PUT') {
+      const { path, revision, words, base, from } = await bodyOf(request)
+      return json(200, await inbox.setNote(id, path, revision, words, base, from))
     }
-    if (action === 'read' && request.method === 'POST') return json(200, { person: await markRead(store, item, seenOf(await bodyOf(request))) })
-    if (action === 'unread' && request.method === 'POST') return json(200, { person: await markUnread(store, item) })
-    if (action === 'remove' && request.method === 'POST') return json(200, { person: await remove(store, item, new Date().toISOString()) })
-    if (action === 'snooze' && request.method === 'POST') {
-      const { until } = await bodyOf(request)
-      if (until !== null && (typeof until !== 'string' || Number.isNaN(Date.parse(until)))) throw new Refusal(400, '"until" must be a time or null.')
-      return json(200, { person: await snooze(store, item, until) })
+    if (action === 'notes' && request.method === 'DELETE') {
+      const { path, revision, kept } = await bodyOf(request)
+      return json(200, await inbox.dropNote(id, path, revision, kept))
     }
+    if (action === 'read' && request.method === 'POST') return json(200, await inbox.read(id, (await bodyOf(request))['seen']))
+    if (action === 'unread' && request.method === 'POST') return json(200, await inbox.unread(id))
+    if (action === 'remove' && request.method === 'POST') return json(200, await inbox.remove(id))
+    if (action === 'snooze' && request.method === 'POST') return json(200, await inbox.snooze(id, (await bodyOf(request))['until']))
     throw new Refusal(405, `${request.method} ${url.pathname} is not an inbox route.`)
   }
 
@@ -466,13 +403,11 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       return page(request, pathname)
     }
     if (pathname === '/api/events' && request.method === 'GET') return events(request, url, server)
-    if (pathname === '/api/outbox' && request.method === 'GET') return json(200, { pending: outbox.pending() })
+    if (pathname === '/api/outbox' && request.method === 'GET') return json(200, await inbox.outbox())
     const [, pageItem, pageRevision, pagePath] = pageRoute.exec(pathname) ?? []
     if (pageItem !== undefined && pageRevision !== undefined && pagePath !== undefined && request.method === 'GET') {
-      const content = (await found(pageItem)).revisions[Number(pageRevision) - 1]?.content
-      const page = content === undefined ? undefined : drawingAt(content, pagePath)
-      if (page?.kind !== 'page') throw new Refusal(404, `Revision ${pageRevision} of ${pageItem} holds no page at ${pagePath}.`)
-      return new Response(pageDocument(page.html), { headers: { 'content-type': 'text/html;charset=utf-8', 'content-security-policy': pageCsp, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=31536000, immutable' } })
+      const { html } = await inbox.page(pageItem, Number(pageRevision), pagePath)
+      return new Response(html, { headers: { 'content-type': 'text/html;charset=utf-8', 'content-security-policy': pageCsp, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=31536000, immutable' } })
     }
     if (pathname === '/api/rpc' && request.method === 'POST') return json(200, await forwarded(cmodCall, await bodyOf(request)))
     if (pathname === '/api/items' && request.method === 'GET') return compressed(request, [...items.values()])
@@ -485,6 +420,8 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   }
 
   await poll()
+  const outbox = await outboxOf({ path: `${store.folder}/outbox.json`, disk: store.disk, reply: (thread, given) => (provided === undefined ? Promise.reject(new Error('inbox serve is not connected to cmod serve, so it reaches no other computer.')) : provided.reply(thread, given)) })
+  const inbox = inboxOf({ store, items: () => items, person: () => person, senders: () => senders, repositoryIn, outbox })
   const server = Bun.serve({
     hostname: host,
     port,
@@ -523,21 +460,21 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   const sessionsWatch = sessions?.onChange((change) => learnSender(change))
   const tasksWatch = tasks?.onTask((task) => heardTask(task))
   const renewing = setInterval(() => void writeSessions(true), renewLeaseMs)
-  const outbox = await outboxOf({ path: `${store.folder}/outbox.json`, disk: store.disk, reply: (thread, given) => (provided === undefined ? Promise.reject(new Error('inbox serve is not connected to cmod serve, so it reaches no other computer.')) : provided.reply(thread, given)) })
   const itemLink = (id: string) => `${tailnet === undefined ? `http://127.0.0.1:${server.port ?? port}` : `https://${tailnet.name}`}/items/${id}`
   const board = boardOf({ store, items: () => [...items.values()], person: () => person, senders: () => senders, repositoryIn, itemLink })
-  provide?.(board).then(
+  provide?.(board, inbox).then(
     (given) => {
       provided = given
       given.onDeviceChange((device) => outbox.deviceBack(device).catch((error: unknown) => console.error(`inbox serve could not resend the answers kept for ${device}:`, error)))
     },
-    (error: unknown) => console.error('inbox serve could not provide cmod/Board, so the Board holds no inbox thread:', error),
+    (error: unknown) => console.error('inbox serve could not provide cmod/Board and inbox/Inbox, so the Board holds no inbox thread and no other app reaches the inbox:', error),
   )
 
   return {
     port: server.port ?? port,
     async stop() {
       provided?.board.remove()
+      provided?.inbox.remove()
       watcher.close()
       clearTimeout(scanning)
       sessionsWatch?.close()

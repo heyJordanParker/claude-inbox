@@ -124,10 +124,20 @@ const bridge = `<script data-inbox-bridge>(function () {
   window.addEventListener('load', size);
 })();</script>`
 
+export const pagePolicy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
+
+const policy = `<meta http-equiv="Content-Security-Policy" content="${pagePolicy}">`
+
+function withPolicy(document: string): string {
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(document)
+  const at = doctype === null ? 0 : doctype[0].length
+  return `${document.slice(0, at)}${policy}${document.slice(at)}`
+}
+
 export function pageDocument(html: string): string {
   const head = /<head\b[^>]*>/i.exec(html)
-  if (head !== null) return `${html.slice(0, head.index + head[0].length)}${theme}${bridge}${html.slice(head.index + head[0].length)}`
+  if (head !== null) return withPolicy(`${html.slice(0, head.index + head[0].length)}${theme}${bridge}${html.slice(head.index + head[0].length)}`)
   const root = /<html\b[^>]*>/i.exec(html)
-  if (root !== null) return `${html.slice(0, root.index + root[0].length)}<head>${theme}${bridge}</head>${html.slice(root.index + root[0].length)}`
-  return `<!doctype html><html><head>${theme}${bridge}</head><body>${html}</body></html>`
+  if (root !== null) return withPolicy(`${html.slice(0, root.index + root[0].length)}<head>${theme}${bridge}</head>${html.slice(root.index + root[0].length)}`)
+  return withPolicy(`<!doctype html><html><head>${theme}${bridge}</head><body>${html}</body></html>`)
 }

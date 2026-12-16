@@ -25,10 +25,11 @@ const connected = () => (connecting ??= connect())
 
 export const cmodCall: CmodCall = async (name, method, params) => (await connected()).call(name, method, [...params])
 
-export const provideInterfaces: Provide = async (board) => {
+export const provideInterfaces: Provide = async (board, inbox) => {
   const connection = await connected()
   return {
     board: provide('cmod/Board', board),
+    inbox: provide('inbox/Inbox', inbox),
     reply: (thread, given) => connection.call('cmod/Board', 'reply', [person, thread, given]),
     onDeviceChange: (listener) => void connection.listen('cmod/Devices', 'Change', (payload) => listener((payload as { readonly device: string }).device)),
   }
