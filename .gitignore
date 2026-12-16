@@ -1,5 +1,0 @@
-node_modules/
-.claude-plugin/types/
-cli/dist/
-cli/build/
-junit.xml
