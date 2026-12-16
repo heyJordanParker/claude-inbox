@@ -19,7 +19,7 @@ export type ItemDrawing = { root: ReactNode; composer: ReactNode }
  * which the inbox reads as it's opened. `one` is why the item is there and how much was new, and
  * where that starts: the item's `unreadFrom`, as its reader came to it.
  */
-export function ThreadPane(props: { id: string; target: Where['target']; state: State; viewer: Viewer; now: number; known: KnownLabels; one?: { why: string; newFrom: string | null }; item?: ItemDrawing }) {
+export function ThreadPane(props: { id: string; target: Where['target']; state: State; viewer: Viewer; now: number; known: KnownLabels; one?: { why: string; newFrom: string | null }; item?: ItemDrawing; lead?: ReactNode }) {
   const { id, state, viewer } = props
   const [missing, setMissing] = useState(false)
   useEffect(() => {
@@ -67,7 +67,7 @@ export function ThreadPane(props: { id: string; target: Where['target']; state: 
   const options: RowOptions = { me: state.me!.actor, now: props.now, known: props.known, platforms, schemas: state.schemas, names }
   return (
     <>
-      <Header title={isTask(t?.root) ? 'Task' : 'Thread'} meta={t ? `in #${t.root.channel}${props.one ? ` · ${props.one.why}` : ''}` : undefined}>
+      <Header title={isTask(t?.root) ? 'Task' : 'Thread'} meta={t ? `in #${t.root.channel}${props.one ? ` · ${props.one.why}` : ''}` : undefined} lead={props.lead}>
         {t && !isTask(t.root) && !t.root.deleted && viewer.may('label', t.root.channel) && (
           <Ask
             label={<ListTodo size={15} strokeWidth={1.75} />}

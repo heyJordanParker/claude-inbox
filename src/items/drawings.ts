@@ -75,7 +75,7 @@ export type Mark = '+' | '-' | ' '
 
 export type TreeRow = { readonly mark: Mark; readonly line: string; readonly path?: string; readonly diff?: string }
 
-type Branch = { readonly name: string; readonly mark: Mark; readonly note: string; readonly children: Branch[]; readonly was?: string; readonly path?: string; readonly diff?: string }
+export type Branch = { readonly name: string; readonly mark: Mark; readonly note: string; readonly children: Branch[]; readonly was?: string; readonly path?: string; readonly diff?: string }
 
 const marks: Readonly<Record<Change, Mark>> = { add: '+', remove: '-', edit: ' ' }
 
@@ -137,8 +137,12 @@ function flattened(branches: readonly Branch[], lead: string, isRoot: boolean): 
   })
 }
 
+export function branchesOf(drawing: FileTree | ApiChange): Branch[] {
+  return drawing.kind === 'files' ? filesBranches(drawing) : apiBranches(drawing)
+}
+
 export function treeOf(drawing: FileTree | ApiChange): TreeRow[] {
-  const rows = flattened(drawing.kind === 'files' ? filesBranches(drawing) : apiBranches(drawing), '', true)
+  const rows = flattened(branchesOf(drawing), '', true)
   const width = Math.max(0, ...rows.filter((row) => row.note !== '').map((row) => [...row.tree].length))
   return rows.map(({ tree, note, ...row }) => ({ ...row, line: note === '' ? tree : `${tree}${' '.repeat(width - [...tree].length)}  <- ${note}` }))
 }

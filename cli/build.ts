@@ -18,6 +18,10 @@ export async function buildApp(): Promise<void> {
     build.update(new Uint8Array(await output.arrayBuffer()))
     await Bun.write(`${built}/${name}`, output)
   }
+  const renderer = await Bun.build({ entrypoints: [`${app}/mermaid.ts`], target: 'browser', format: 'esm', minify: true })
+  const [module] = renderer.outputs
+  if (!renderer.success || module === undefined) throw new AggregateError(renderer.logs, 'The diagram renderer did not build.')
+  await Bun.write(`${built}/mermaid.txt`, module)
   const page = await Bun.file(`${app}/index.html`).text()
   const shell = page.replace('<meta name="inbox-build" content="" />', `<meta name="inbox-build" content="${build.digest('hex')}" />`)
   if (shell === page) throw new Error('src/app/index.html has no inbox-build meta for the build to fill.')

@@ -12,13 +12,13 @@ import { useMirrors } from './mirror.tsx'
 import { here, mountAt, navigate, oldLink, route, useLocation, useNow, type Page } from './nav.tsx'
 import { notifyMentions } from './notify.ts'
 import { Sidebar } from './sidebar.tsx'
-import { usePane, useSidebar } from './sizes.ts'
+import { useSidebar } from './sizes.ts'
 import { knownLabels, namesOf, type Filter } from './store.ts'
 import { ThreadPane, type ItemDrawing } from './thread.tsx'
 import { Header, ResizeHandle } from './ui.tsx'
 import { capital } from './words.ts'
 
-// What's where: the sidebar, the view the address names, and the thread open beside it. Each of
+// What's where: the sidebar, and the view the address names or the thread it opens. Each of
 // them is a file of its own, so a page that arranges them another way changes this file alone.
 
 /**
@@ -45,7 +45,6 @@ export function App({ team, base = '', shared = false, item, done }: { team: Boa
   const now = useNow()
   const [failed, setFailed] = useState<string | null>(null)
   const sidebar = useSidebar()
-  const pane = usePane()
   // On a narrow page the sidebar is out of the way until it's asked for, and goes again once you've picked: a view, or a thread under the channel that's open, which moves the page nowhere.
   const [nav, setNav] = useState(false)
   useEffect(() => setNav(false), [where.path, where.thread])
@@ -133,8 +132,11 @@ export function App({ team, base = '', shared = false, item, done }: { team: Boa
         </nav>
       )}
       <main className="main">
-        {current.view === 'page' && <current.page.show key={current.page.path} lead={expand} />}
-        {current.view === 'inbox' && (
+        {where.thread !== null && (
+          <ThreadPane key={where.thread} id={where.thread} target={where.target} state={state} viewer={viewer} now={now} known={known} lead={expand} {...(drawn(where.thread) ?? {})} />
+        )}
+        {where.thread === null && current.view === 'page' && <current.page.show key={current.page.path} lead={expand} />}
+        {where.thread === null && current.view === 'inbox' && (
           <Inbox
             state={state}
             now={now}
@@ -156,23 +158,17 @@ export function App({ team, base = '', shared = false, item, done }: { team: Boa
             )}
           />
         )}
-        {current.view === 'activity' && <Activity state={state} options={options} known={known} lead={expand} filters={filters} />}
-        {current.view === 'channel' && (
+        {where.thread === null && current.view === 'activity' && <Activity state={state} options={options} known={known} lead={expand} filters={filters} />}
+        {where.thread === null && current.view === 'channel' && (
           <Channel key={current.channel} channel={current.channel} state={state} options={options} known={known} lead={expand} filters={filters} />
         )}
-        {current.view === 'missing' && (
+        {where.thread === null && current.view === 'missing' && (
           <>
             <Header title="Nothing here" lead={expand} />
             <p className="empty">No such page</p>
           </>
         )}
       </main>
-      {where.thread !== null && (
-        <aside className="pane" style={{ width: pane.width }}>
-          <ResizeHandle side="left" label="Resize the thread" onDrag={pane.drag} onDone={pane.done} onStep={pane.step} />
-          <ThreadPane key={where.thread} id={where.thread} target={where.target} state={state} viewer={viewer} now={now} known={known} {...(drawn(where.thread) ?? {})} />
-        </aside>
-      )}
       <Jump channels={Object.keys(state.channels)} pages={PAGES} open={jumping} onOpenChange={setJumping} />
       <Toasts />
     </div>

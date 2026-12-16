@@ -18,7 +18,6 @@ function remember(key: string, value: number | string) {
 }
 
 const SIDEBAR = { min: 180, max: 400, collapse: 150, key: 'board.sidebar-width', collapsedKey: 'board.sidebar-collapsed' }
-const PANE = { min: 320, key: 'board.pane-width' }
 
 export function useSidebar() {
   const [width, setWidth] = useState(() => Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, stored(SIDEBAR.key, 224))))
@@ -59,30 +58,5 @@ export function useSidebar() {
       else commit(Math.max(SIDEBAR.min, at))
     },
     step: (delta: number) => commit(Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, width + delta))),
-  }
-}
-
-export function usePane() {
-  const clamp = (value: number) => Math.min(Math.max(PANE.min, innerWidth * 0.7), Math.max(PANE.min, value))
-  const [width, setWidth] = useState(() => stored(PANE.key, 440))
-  const [dragging, setDragging] = useState<number | null>(null)
-  const latest = useRef<number | null>(null)
-  const commit = (next: number) => {
-    setWidth(next)
-    remember(PANE.key, next)
-  }
-  return {
-    width: clamp(dragging ?? width),
-    drag: (x: number) => {
-      latest.current = clamp(innerWidth - x)
-      setDragging(latest.current)
-    },
-    done: () => {
-      const at = latest.current
-      latest.current = null
-      setDragging(null)
-      if (at !== null) commit(at)
-    },
-    step: (delta: number) => commit(clamp(width - delta)),
   }
 }

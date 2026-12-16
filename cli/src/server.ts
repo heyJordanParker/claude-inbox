@@ -11,6 +11,7 @@ import { pageDocument } from '../../src/items/pages.js'
 import { countsOf, type TaskMessage } from '../../src/items/tasks.js'
 import { drawingAt } from '../../src/items/tree.js'
 import { itemOf, itemPath, readerOf, reasonOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
+import mermaid from '../build/mermaid.txt' with { type: 'file' }
 import script from '../build/script.txt' with { type: 'file' }
 import shell from '../build/shell.txt' with { type: 'file' }
 import style from '../build/style.txt' with { type: 'file' }
@@ -85,6 +86,7 @@ const itemRoute = /^\/api\/items\/([a-z0-9-]+)(?:\/(answer|notes|read|unread|sno
 const assets: Readonly<Record<string, { readonly path: string; readonly type: string }>> = {
   '/app.js': { path: script, type: 'text/javascript;charset=utf-8' },
   '/app.css': { path: style, type: 'text/css;charset=utf-8' },
+  '/mermaid.js': { path: mermaid, type: 'text/javascript;charset=utf-8' },
 }
 
 class Refusal extends Error {

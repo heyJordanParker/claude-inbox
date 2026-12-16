@@ -1,7 +1,8 @@
+import { FileText, Folder } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import plugin from '../../../.claude-plugin/plugin.json'
-import { changeCounts, changeWords, diagramKindOf, diffOf, diffRowsOf, lineRange, statsOf, treeOf, type Mark, type TreeRow } from '../../../src/items/drawings.js'
-import { projectName, whereLine, type Change, type Drawing, type Page } from '../../../src/items/item.js'
+import { branchesOf, changeCounts, changeWords, diagramKindOf, diffOf, diffRowsOf, lineRange, statsOf, type Branch, type Mark, type TreeRow } from '../../../src/items/drawings.js'
+import { projectName, whereLine, type ApiChange, type Change, type Drawing, type FileTree, type Page, type TableChange } from '../../../src/items/item.js'
 
 export type OpenFile = (path: string, diff: string | undefined) => void
 
@@ -139,6 +140,130 @@ function Marked({ rows, label, onFile }: { readonly rows: readonly TreeRow[]; re
   )
 }
 
+const changeOf = (branch: Branch): Change | 'folder' | 'context' => (branch.was !== undefined ? 'edit' : branch.mark === '+' ? 'add' : branch.mark === '-' ? 'remove' : branch.path !== undefined ? 'edit' : branch.children.length > 0 ? 'folder' : 'context')
+
+function FileBranches({ branches, onFile }: { readonly branches: readonly Branch[]; readonly onFile: OpenFile }): ReactNode {
+  return (
+    <ul className="file-tree__level">
+      {branches.map((branch, index) => {
+        const { path, diff } = branch
+        const name = branch.name.replace(/\*$/, '')
+        return (
+          <li key={index} className="file-tree__item">
+            <div className="file-tree__row" data-change={changeOf(branch)}>
+              {path === undefined ? <Folder className="file-tree__icon" size={14} strokeWidth={1.75} /> : <FileText className="file-tree__icon" size={14} strokeWidth={1.75} />}
+              {path === undefined ? (
+                <span className="file-tree__name">{name}</span>
+              ) : (
+                <button type="button" className="file-tree__name file-tree__opener" onClick={() => onFile(path, diff)}>
+                  {name}
+                </button>
+              )}
+              {branch.note === '' ? null : <span className="file-tree__note">{branch.note}</span>}
+            </div>
+            {branch.children.length === 0 ? null : <FileBranches branches={branch.children} onFile={onFile} />}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function FileTreeView({ drawing, onFile }: { readonly drawing: FileTree; readonly onFile: OpenFile }): ReactNode {
+  return (
+    <div className="file-tree" aria-label="files">
+      <FileBranches branches={branchesOf(drawing)} onFile={onFile} />
+    </div>
+  )
+}
+
+function ApiRows({ drawing }: { readonly drawing: ApiChange }): ReactNode {
+  const rows = branchesOf(drawing).flatMap((file) => file.children)
+  return (
+    <ul className="api-rows" aria-label={`API of ${drawing.path}`}>
+      {rows.map((row, index) => (
+        <li key={index} className="api-rows__row" data-change={changeOf(row)}>
+          {row.was === undefined ? null : <code className="api-rows__was">{row.was}</code>}
+          <code className="api-rows__signature">{row.name}</code>
+          {row.note === '' ? null : <p className="api-rows__note">{row.note}</p>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function DataTable({ drawing }: { readonly drawing: TableChange }): ReactNode {
+  const hasNotes = drawing.columns.some((column) => (column.note ?? '') !== '')
+  return (
+    <div className="data-table">
+      <table aria-label={`${drawing.table} columns`}>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Type</th>
+            {hasNotes ? <th>Note</th> : null}
+          </tr>
+        </thead>
+        <tbody>
+          {drawing.columns.map((column) => (
+            <tr key={column.name} data-change={column.change ?? 'context'}>
+              <td>
+                <code>{column.name}</code>
+              </td>
+              <td>
+                {column.change === 'edit' && column.was !== undefined ? <del className="data-table__was">{column.was}</del> : null}
+                <code>{column.type}</code>
+              </td>
+              {hasNotes ? <td>{column.note ?? ''}</td> : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+type Renderer = { readonly renderMermaidSVG: (text: string, options: Readonly<Record<string, string | boolean>>) => string }
+
+let renderer: Promise<Renderer> | undefined
+
+const rendererAt = '/mermaid.js'
+
+function loadRenderer(): Promise<Renderer> {
+  renderer ??= import(rendererAt) as Promise<Renderer>
+  return renderer
+}
+
+const diagramColors = { bg: 'var(--diagram-bg)', fg: 'var(--diagram-fg)', line: 'var(--diagram-line)', muted: 'var(--diagram-muted)', border: 'var(--diagram-border)', surface: 'var(--diagram-surface)', font: 'system-ui', transparent: true }
+
+function DiagramView({ mermaid, label }: { readonly mermaid: string; readonly label: string }): ReactNode {
+  const [drawn, setDrawn] = useState<{ readonly svg: string } | { readonly error: string } | undefined>(undefined)
+  const full = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    let isCurrent = true
+    setDrawn(undefined)
+    loadRenderer()
+      .then(({ renderMermaidSVG }) => isCurrent && setDrawn({ svg: renderMermaidSVG(mermaid, diagramColors).replace(/@import url\([^)]*\);/g, '') }))
+      .catch((error: unknown) => isCurrent && setDrawn({ error: error instanceof Error ? error.message : String(error) }))
+    return () => {
+      isCurrent = false
+    }
+  }, [mermaid])
+  if (drawn === undefined || 'error' in drawn)
+    return (
+      <>
+        {drawn === undefined ? null : <p className="block-raw error-text">{drawn.error}</p>}
+        <Code code={mermaid} label={label} />
+      </>
+    )
+  return (
+    <>
+      <button type="button" className="diagram" aria-label={label} title="Open at full size" onClick={() => full.current?.showModal()} dangerouslySetInnerHTML={{ __html: drawn.svg }} />
+      <dialog ref={full} className="diagram-full" aria-label={label} onClick={() => full.current?.close()} dangerouslySetInnerHTML={{ __html: drawn.svg }} />
+    </>
+  )
+}
+
 const appsVersion = '2026-01-26'
 
 const tallestPage = 20_000
@@ -177,11 +302,11 @@ function PageFrame({ page, src }: { readonly page: Page; readonly src: string })
 
 export function DrawingView({ drawing, onFile, page }: { readonly drawing: Drawing; readonly onFile: OpenFile; readonly page?: string }): ReactNode {
   if (drawing.kind === 'page') return page === undefined ? <span className="faint">{drawing.title}</span> : <PageFrame page={drawing} src={page} />
-  if (drawing.kind === 'files') return <Marked rows={treeOf(drawing)} label="files" onFile={onFile} />
-  if (drawing.kind === 'api') return <Marked rows={treeOf(drawing)} label={`API of ${drawing.path}`} onFile={onFile} />
+  if (drawing.kind === 'files') return <FileTreeView drawing={drawing} onFile={onFile} />
+  if (drawing.kind === 'api') return <ApiRows drawing={drawing} />
   if (drawing.kind === 'diff') return <DiffCode diff={diffOf(drawing)} path={drawing.path} />
-  if (drawing.kind === 'table') return <DiffCode diff={diffOf(drawing)} />
-  if (drawing.kind === 'diagram') return <Code code={drawing.drawn === '' ? drawing.mermaid : drawing.drawn} label={`${diagramKindOf(drawing)} diagram`} />
+  if (drawing.kind === 'table') return <DataTable drawing={drawing} />
+  if (drawing.kind === 'diagram') return <DiagramView mermaid={drawing.mermaid} label={`${diagramKindOf(drawing)} diagram`} />
   if (drawing.language === 'diff') return <Marked rows={diffRowsOf(drawing.code)} label="diff" onFile={onFile} />
   return <Code code={drawing.code} label={`${drawing.language} code`} />
 }
