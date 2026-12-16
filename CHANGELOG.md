@@ -4,6 +4,13 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-17
+
+### Changed
+
+- The browser inbox draws an item as a web page. Prose is sans-serif, and only code, diffs, and examples stay monospace. A diagram is a drawn SVG that fits the column and opens at full size on a click. A files drawing is a tree with folder and file icons, an API drawing one row per declaration, and a table drawing an HTML table with added rows green and removed rows struck. A long diff line scrolls inside its own box.
+- An item link opens the item in the main column, beside the left navigation, in place of the narrow pane beside the Activity feed.
+
 ## [0.12.0] - 2026-12-16
 
 ### Added
