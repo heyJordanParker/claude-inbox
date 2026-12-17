@@ -14,6 +14,7 @@ import { LinkedBlock } from './links.js'
 import { ProgressCall, ProgressCard, ProgressGroup, ProgressResult } from './chat.js'
 import { progressMarkdown, storedProgress } from './progress.js'
 import { fileView, showFile } from './views/file.js'
+import { heardMark, loadMarks } from './marks.js'
 import { inboxView } from './views/inbox.js'
 import { tasksView } from './views/tasks.js'
 import { initialState, type InboxState } from './state.js'
@@ -44,13 +45,13 @@ export const inbox = defineMod({
       const answer = await http.fetch(url).catch(() => undefined)
       return answer?.ok === true ? url : undefined
     }
-    const openInBrowser = async (current: Mod<InboxState>, id: string | null): Promise<void> => {
+    const openInBrowser = async (current: Mod<InboxState>, path: string): Promise<void> => {
       try {
         const url = (await answering(await savedServer(store))) ?? (await answering(await web.ready().then(() => savedServer(store))))
         if (url === undefined) throw new Error(`No inbox server answered at the address in ${serverPath(store)}.`)
         const scope = new URLSearchParams({ session: sessions.current.id, project: sessions.current.project })
         const opener = (await device.read()).os === 'darwin' ? 'open' : 'xdg-open'
-        const opened = await process.run([opener, `${url}${id === null ? '/' : `/items/${encodeURIComponent(id)}`}?${scope}`])
+        const opened = await process.run([opener, `${url}${path}${path.includes('?') ? '&' : '?'}${scope}`])
         if (opened.exitCode !== 0) throw new Error(`${opener} exited with ${opened.exitCode}: ${opened.stderr.trim()}`)
       } catch (error) {
         current.toast.error('The inbox did not open in the browser', { description: messageOf(error) })
@@ -98,6 +99,8 @@ export const inbox = defineMod({
       heard(mod, event)
       return toastWaiting(mod, linked)
     }))
+    board.onEvent(timed(mod, 'heard a mark', (event: BoardEvent) => heardMark(mod, event).catch((error: unknown) => mod.log(`could not read the Board thread ${event.message?.thread ?? ''} that waits on the person, so Needs you keeps its last copy: ${messageOf(error)}`))))
+    void loadMarks(mod).catch((error: unknown) => mod.log(`could not list the Board threads that wait on the person, so Needs you lists only the ones that change before the next session start: ${messageOf(error)}`))
     mod.every(renewMs, timed(mod, 'renewClaims', () => renewClaims(mod)))
     void followProgress(mod)
     fs.onChange({ path: sessionsPath(mod.dataFolder) }, timed(mod, 'learnSessions', () => learnSessions(mod)))

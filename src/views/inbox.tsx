@@ -4,6 +4,9 @@ import { Tabs } from '../../node_modules/@cmodjs/core/ui/components.js'
 import { answer, back, clearSelected, doneSelected, filterKind, filterView, readSelected, selectAll, selectedIn, toggleSelected, view } from '../answers.js'
 import { deliveriesIn, hereIn, listedIn, personIn, senderIn, shownIn, viewed } from '../actions.js'
 import { ItemView, sender } from '../components/item.js'
+import { MarkRow, MarkView, threadPath } from '../components/mark.js'
+import type { Mark } from '../items/marks.js'
+import { marksIn } from '../marks.js'
 import { labelStatusOf, offeredViews, viewOf, type ViewId } from '../items/board.js'
 import { ago, cardStatusOf, cardTime, current, isUnread, kindName, kinds, kindTabNames, needsAnswer, nextAfter, ofKind, plural, positionLine, revisionOf, threadLine, wording, type Item, type Kind } from '../items/item.js'
 import type { InboxState } from '../state.js'
@@ -14,15 +17,20 @@ function check(isChecked: boolean): string {
   return isChecked ? '[x]' : '[ ]'
 }
 
+function marksListed(mod: Mod<InboxState>, view: ViewId = mod.state.session.view): readonly Mark[] {
+  return view === 'needs-you' && mod.state.session.kind === null ? marksIn(mod) : []
+}
+
 function ViewMenu({ mod }: { readonly mod: Mod<InboxState> }): JSX.Element {
-  return <Select key="view" options={offeredViews(hereIn(mod)).map((each) => ({ value: each.id, label: `${each.name} ${viewed(mod, each.id).length}` }))} value={mod.state.session.view} onSelect={(value) => filterView(mod, value as ViewId)} />
+  return <Select key="view" options={offeredViews(hereIn(mod)).map((each) => ({ value: each.id, label: `${each.name} ${viewed(mod, each.id).length + (each.id === 'needs-you' ? marksIn(mod).length : 0)}` }))} value={mod.state.session.view} onSelect={(value) => filterView(mod, value as ViewId)} />
 }
 
 function KindTabs({ mod }: { readonly mod: Mod<InboxState> }): JSX.Element {
   const all = viewed(mod)
   const { kind } = mod.state.session
   const shown = kinds.filter((each) => each === kind || all.some((item) => item.kind === each))
-  const tabs = [{ key: 'all', label: `${wording.all} ${all.length}` }, ...shown.map((each) => ({ key: each, label: `${kindTabNames[each]} ${ofKind(all, each).length}` }))]
+  const marks = mod.state.session.view === 'needs-you' ? marksIn(mod).length : 0
+  const tabs = [{ key: 'all', label: `${wording.all} ${all.length + marks}` }, ...shown.map((each) => ({ key: each, label: `${kindTabNames[each]} ${ofKind(all, each).length}` }))]
   return <Tabs tabs={tabs} selected={kind ?? 'all'} onSelect={(key) => filterKind(mod, key === 'all' ? null : (key as Kind))} />
 }
 
@@ -60,12 +68,12 @@ function Selection({ mod, chosen }: { readonly mod: Mod<InboxState>; readonly ch
   )
 }
 
-type OpenInBrowser = (mod: Mod<InboxState>, id: string | null) => Promise<void>
+export type OpenInBrowser = (mod: Mod<InboxState>, path: string) => Promise<void>
 
-function BrowserButton({ mod, id, onBrowser }: { readonly mod: Mod<InboxState>; readonly id: string | null; readonly onBrowser: OpenInBrowser }): JSX.Element {
+export function BrowserButton({ mod, path, label = 'Open in browser', onBrowser }: { readonly mod: Mod<InboxState>; readonly path: string; readonly label?: string; readonly onBrowser: OpenInBrowser }): JSX.Element {
   return (
-    <Button key="browser" hotkey="o" onPress={() => void onBrowser(mod, id)}>
-      <Text color="suggestion">Open in browser</Text>
+    <Button key="browser" hotkey="o" onPress={() => void onBrowser(mod, path)}>
+      <Text color="suggestion">{label}</Text>
       <Text dimColor>{'  o'}</Text>
     </Button>
   )
@@ -83,7 +91,7 @@ function Header({ mod, listed, onBrowser }: { readonly mod: Mod<InboxState>; rea
             <ViewMenu mod={mod} />
             <SelectAll mod={mod} listed={listed} />
           </Box>
-          <BrowserButton mod={mod} id={null} onBrowser={onBrowser} />
+          <BrowserButton mod={mod} path="/" onBrowser={onBrowser} />
         </Box>
       )}
       <KindTabs mod={mod} />
@@ -145,15 +153,12 @@ function Row({ mod, item, now }: { readonly mod: Mod<InboxState>; readonly item:
   )
 }
 
-function Rows({ mod, items }: { readonly mod: Mod<InboxState>; readonly items: readonly Item[] }): JSX.Element {
+function Rows({ mod, items, marks }: { readonly mod: Mod<InboxState>; readonly items: readonly Item[]; readonly marks: readonly Mark[] }): JSX.Element {
   const now = Date.now()
-  return (
-    <Box flexDirection="column" gap={1}>
-      {items.map((item) => (
-        <Row mod={mod} item={item} now={now} />
-      ))}
-    </Box>
-  )
+  const deliveries = deliveriesIn(mod)
+  const rows = [...marks.map((mark) => ({ at: mark.at, row: <MarkRow mod={mod} mark={mark} now={now} /> })), ...items.map((item) => ({ at: cardTime(item, personIn(mod, item), deliveries), row: <Row mod={mod} item={item} now={now} /> }))]
+  const ordered = marks.length === 0 ? rows : [...rows].sort((a, b) => b.at.localeCompare(a.at))
+  return <Box flexDirection="column" gap={1}>{ordered.map(({ row }) => row)}</Box>
 }
 
 function Empty({ mod }: { readonly mod: Mod<InboxState> }): JSX.Element {
@@ -168,10 +173,11 @@ function Empty({ mod }: { readonly mod: Mod<InboxState> }): JSX.Element {
 
 function ListView({ mod, onBrowser }: { readonly mod: Mod<InboxState>; readonly onBrowser: OpenInBrowser }): JSX.Element {
   const listed = listedIn(mod)
+  const marks = marksListed(mod)
   return (
     <Box flexDirection="column" gap={1}>
       <Header mod={mod} listed={listed} onBrowser={onBrowser} />
-      {listed.length === 0 ? <Empty mod={mod} /> : <Rows mod={mod} items={listed} />}
+      {listed.length === 0 && marks.length === 0 ? <Empty mod={mod} /> : <Rows mod={mod} items={listed} marks={marks} />}
     </Box>
   )
 }
@@ -187,9 +193,24 @@ function ItemPage({ mod, shown, columns, onFile, onBrowser, focus }: { readonly 
           <Text>{`← ${wording.inbox}`}</Text>
           <Text dimColor>{'  u'}</Text>
         </Button>
-        <BrowserButton mod={mod} id={shown.id} onBrowser={onBrowser} />
+        <BrowserButton mod={mod} path={`/items/${encodeURIComponent(shown.id)}`} onBrowser={onBrowser} />
       </Box>
       <ItemView mod={mod} item={shown} place={positionLine(listed, shown, personIn(mod, shown), deliveriesIn(mod), Date.now())} columns={columns} onFile={(path, diff) => onFile(mod, shown.project, path, diff)} focus={focus} next={nextAfter(listed, shown)} />
+    </Box>
+  )
+}
+
+function MarkPage({ mod, mark, onBrowser, focus }: { readonly mod: Mod<InboxState>; readonly mark: Mark; readonly onBrowser: OpenInBrowser; readonly focus: View['focus'] }): JSX.Element {
+  return (
+    <Box flexDirection="column" gap={1}>
+      <Box justifyContent="space-between" columnGap={2} paddingX={1}>
+        <Button key="back" hotkey="u" onPress={() => back(mod)}>
+          <Text>{`← ${viewOf('needs-you').name}`}</Text>
+          <Text dimColor>{'  u'}</Text>
+        </Button>
+        <BrowserButton mod={mod} path={threadPath(mark)} label="Open thread in browser" onBrowser={onBrowser} />
+      </Box>
+      <MarkView mod={mod} mark={mark} focus={focus} />
     </Box>
   )
 }
@@ -199,6 +220,9 @@ export function inboxView(onFile: OpenFile, onBrowser: OpenInBrowser, focus: Vie
     id: 'inbox',
     title: wording.inbox,
     render: (mod, { columns }) => {
+      const { viewing } = mod.state.session
+      const mark = marksIn(mod).find((each) => each.id === viewing)
+      if (mark !== undefined) return <MarkPage mod={mod} mark={mark} onBrowser={onBrowser} focus={focus} />
       const shown = shownIn(mod)
       return shown === undefined ? <ListView mod={mod} onBrowser={onBrowser} /> : <ItemPage mod={mod} shown={shown} columns={columns} onFile={onFile} onBrowser={onBrowser} focus={focus} />
     },

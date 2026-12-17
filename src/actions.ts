@@ -295,9 +295,11 @@ export function listedIn(mod: Mod<InboxState>): Item[] {
 
 export function count(mod: Mod<InboxState>): void {
   const listed = [...viewed(mod, 'needs-you'), ...viewed(mod, 'reports')]
-  const unread = listed.filter((item) => isUnread(item, personIn(mod, item))).length
+  const { marks } = mod.state.memory
+  const unread = listed.filter((item) => isUnread(item, personIn(mod, item))).length + marks.length
+  const total = listed.length + marks.length
   const known = mod.state.memory.inboxCount
-  if (known.listed !== listed.length || known.unread !== unread) mod.state.memory.inboxCount = { listed: listed.length, unread }
+  if (known.listed !== total || known.unread !== unread) mod.state.memory.inboxCount = { listed: total, unread }
 }
 
 export function shownIn(mod: Mod<InboxState>): Item | undefined {
