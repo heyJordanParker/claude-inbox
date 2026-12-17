@@ -15,7 +15,7 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 - Proposals, options, questions, and reports, with the `propose`, `propose_options`, `ask_question`, `report`, `revise`, `withdraw`, `read`, `subscribe`, and `unsubscribe` tools and the `proposals` Skill. The `progress` tool stays as it was.
 - The Needs you list, the six views, and the browser inbox with its own port. The cmod web app shows the Board.
-- `inbox/Inbox`'s item methods. It now answers `inbox`, `read`, `reply`, `unread`, `snooze`, and `done`, each one Board call as you.
+- `inbox/Inbox`'s item methods. It now answers `inbox`, `read`, `reply`, `unread`, `snooze`, and `remove`, each one Board call as you.
 
 ## [0.17.0] - 2026-12-17
 

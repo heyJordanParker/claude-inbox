@@ -7,7 +7,7 @@ export type InboxMethods = {
   reply(thread: string, text: string): BoardMessage
   unread(thread: string): InboxItem
   snooze(thread: string, until: string): InboxItem
-  done(thread: string): InboxItem
+  remove(thread: string): InboxItem
 }
 
 declare module 'claude-code' {
@@ -46,7 +46,7 @@ export function inboxOf(call: Call) {
       if (typeof until !== 'string' || Number.isNaN(Date.parse(until))) throw new Error('"until" must be the time the snooze ends.')
       return (await asPerson('inboxSnooze', threadOf(thread), until)) as InboxItem
     },
-    done: async (thread: unknown) => (await asPerson('inboxDone', threadOf(thread))) as InboxItem,
+    remove: async (thread: unknown) => (await asPerson('inboxRemove', threadOf(thread))) as InboxItem,
     async reply(thread: unknown, text: unknown): Promise<BoardMessage> {
       if (typeof text !== 'string' || text.trim() === '') throw new Error('"text" must be the answer\'s words.')
       return (await asPerson('reply', threadOf(thread), { text: text.trim() })) as BoardMessage

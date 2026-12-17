@@ -114,7 +114,7 @@ export function snoozeThread(mod: Mod<InboxState>, thread: Thread, snooze: Snooz
 }
 
 export function removeThread(mod: Mod<InboxState>, thread: Thread): Promise<void> {
-  return act(mod, 'Remove', () => dropped(mod, thread), (program) => program.done(thread.id))
+  return act(mod, 'Remove', () => dropped(mod, thread), (program) => program.remove(thread.id))
 }
 
 export function sendReply(mod: Mod<InboxState>, thread: Thread, text: string): Promise<void> {
