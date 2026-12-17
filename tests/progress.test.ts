@@ -97,16 +97,11 @@ test('a progress file written before blocks were Markdown reads as no progress, 
   expect(resultOf(await mod.callTool('progress', { blocks: [live] }))).toBe(live.markdown)
 })
 
-test('the Tasks view draws the progress Markdown, and the row below the prompt shows nothing of it', async () => {
+test('the row below the prompt shows nothing of the progress', async () => {
   const { mod } = tested()
 
   await mod.callTool('progress', { blocks: [tests, live] })
-  await mod.hotkey('tasks')
-  const lines = (await mod.shown.view.lines()).join('\n')
 
-  expect(lines).toContain('Progress')
-  expect(lines).toContain('121 of 164')
-  expect(lines).toContain('answer sends')
   expect((await mod.lines(BelowPrompt)).filter((line) => /Tests|121 of 164/.test(line))).toEqual([])
 })
 

@@ -4251,7 +4251,6 @@ function filledButton({ key, label, hotkey, variant = "secondary", onPress }) {
 
 // node_modules/@cmodjs/core/ui/areas.js
 var AbovePrompt = "abovePrompt";
-var BelowPrompt = "belowPrompt";
 var Working = "working";
 var TurnEnd2 = "turnEnd";
 var Dashboard = "dashboard";
@@ -8476,7 +8475,7 @@ function plainText(node) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/vendor/json-schema/deep-compare-strict.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/vendor/json-schema/deep-compare-strict.js
 function deepCompareStrict(a, b) {
   const typeofa = typeof a;
   if (typeofa !== typeof b) {
@@ -8516,7 +8515,7 @@ function deepCompareStrict(a, b) {
   }
   return a === b;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/vendor/json-schema/pointer.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/vendor/json-schema/pointer.js
 function encodePointer(p) {
   return encodeURI(escapePointer(p));
 }
@@ -8524,7 +8523,7 @@ function escapePointer(p) {
   return p.replace(/~/g, "~0").replace(/\//g, "~1");
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/vendor/json-schema/dereference.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/vendor/json-schema/dereference.js
 var schemaArrayKeyword = {
   prefixItems: true,
   items: true,
@@ -8644,7 +8643,7 @@ function dereference(schema, lookup = Object.create(null), baseURI = initialBase
   }
   return lookup;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/vendor/json-schema/format.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/vendor/json-schema/format.js
 var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
 var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 var TIME = /^(\d\d):(\d\d):(\d\d)(\.\d+)?(z|[+-]\d\d(?::?\d\d)?)?$/i;
@@ -8736,14 +8735,14 @@ function regex(str) {
     return false;
   }
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/vendor/json-schema/types.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/vendor/json-schema/types.js
 var OutputFormat;
 (function(OutputFormat) {
   OutputFormat[OutputFormat["Flag"] = 1] = "Flag";
   OutputFormat[OutputFormat["Basic"] = 2] = "Basic";
   OutputFormat[OutputFormat["Detailed"] = 4] = "Detailed";
 })(OutputFormat || (OutputFormat = {}));
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/vendor/json-schema/ucs2-length.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/vendor/json-schema/ucs2-length.js
 function ucs2length(s) {
   let result = 0;
   let length = s.length;
@@ -8761,7 +8760,7 @@ function ucs2length(s) {
   }
   return result;
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/vendor/json-schema/validate.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/vendor/json-schema/validate.js
 function validate(instance, schema, draft = "2019-09", lookup = dereference(schema), shortCircuit = true, recursiveAnchor = null, instanceLocation = "#", schemaLocation = "#", evaluated = Object.create(null)) {
   if (schema === true) {
     return { valid: true, errors: [] };
@@ -9519,7 +9518,7 @@ Known schemas:
   }
   return { valid: errors.length === 0, errors };
 }
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/vendor/json-schema/validator.js
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/vendor/json-schema/validator.js
 class Validator {
   schema;
   draft;
@@ -15346,7 +15345,7 @@ function renderMermaidASCII(text, options = {}) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/drawings.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/items/drawings.ts
 var kinds = { files: "Files", api: "API", diff: "Diff", table: "Data", diagram: "Diagram", example: "Example", page: "Page" };
 var changeWords = { add: "added", edit: "edited", remove: "removed" };
 var diagramKinds = { graph: "flowchart", flowchart: "flowchart", sequenceDiagram: "sequence", stateDiagram: "state", "stateDiagram-v2": "state", classDiagram: "class", erDiagram: "entities", "xychart-beta": "chart" };
@@ -15509,7 +15508,7 @@ function drawnDiagram(mermaid) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/item.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/items/item.ts
 var longestTitle = 32;
 function titleOf(title, agent, project, session) {
   const line = title.split(`
@@ -15728,7 +15727,7 @@ function whereLine(project, isDiff) {
   return isDiff ? `what the work changed in ${projectName(project)}` : `in ${projectName(project)}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/markdown.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/items/markdown.ts
 var format3 = 7;
 function authorOf({ session, agent }) {
   return { session, ...agent === undefined ? {} : { agent } };
@@ -16275,7 +16274,7 @@ function parsePerson(id, text) {
   return { notes, answers, lastRead: field(fields, "lastRead", what, isCount) - 1, ...snoozedUntil === undefined ? {} : { snoozedUntil }, ...removedAt === undefined ? {} : { removedAt } };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/store.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/items/store.ts
 function storeIn(dataFolder, disk) {
   return { folder: dataFolder, items: `${dataFolder}/items`, revisions: `${dataFolder}/revisions`, person: `${dataFolder}/person`, changed: `${dataFolder}/changed`, deliveringSince: `${dataFolder}/delivering-since`, disk };
 }
@@ -16487,7 +16486,7 @@ function newId(title, taken) {
       return `${slug}-${index}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/progress.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/progress.ts
 class Invalid extends Error {
 }
 function validateSession(session) {
@@ -16628,7 +16627,7 @@ function failureOf(command, code) {
   return `<mark class="danger">Error</mark> Command ${codeSpan(command)} ${reason}`;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/heard.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/items/heard.ts
 function marksIn(heard, id, start) {
   const known = heard[id];
   if (known === undefined)
@@ -16694,7 +16693,7 @@ function unfollowedWarning(item) {
   return { message: `No running session follows "${current2(item).title}"`, description: "Your answer is kept with the item, and reaches its session when it resumes." };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/board.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/items/board.ts
 var channel = "inbox:items";
 var idPrefix = "inbox:";
 var followsKey = (session) => `follows.${session}`;
@@ -16780,14 +16779,9 @@ function viewHolding(offered, from, id, itemsIn) {
 }
 var person = "person";
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/sessions.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/items/sessions.ts
 function sessionsPath(folder) {
   return `${folder}/sessions.json`;
-}
-function goalOf(metadata) {
-  const own = metadata?.["inbox"];
-  const goal = typeof own === "object" && own !== null && "goal" in own ? own.goal : undefined;
-  return typeof goal === "string" ? goal : "";
 }
 function parseSessionsFile(text) {
   if (text === undefined)
@@ -16820,139 +16814,8 @@ function sendersIn(file, now) {
   const synced = isSynced(file, now);
   return Object.fromEntries(Object.entries(file.sessions).map(([id, { title, color, isRunning }]) => [id, { title, ...color === undefined ? {} : { color }, ...isRunning === undefined || !synced && !isRunning ? {} : { isRunning } }]));
 }
-function goalTextsIn(file, now) {
-  if (file === undefined || !isSynced(file, now))
-    return {};
-  return Object.fromEntries(Object.entries(file.sessions).flatMap(([id, facts]) => facts.isRunning === true && facts.goal !== undefined && facts.goal !== "" ? [[id, facts.goal]] : []));
-}
-function taskCountsIn(file, now) {
-  if (file === undefined || !isSynced(file, now))
-    return {};
-  return Object.fromEntries(Object.entries(file.sessions).flatMap(([id, facts]) => facts.tasks === undefined ? [] : [[id, facts.tasks]]));
-}
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/tasks.ts
-var taskChannel = "inbox-tasks";
-var states = { ready: "planned", waiting: "waiting after", claimed: "active", blocked: "waiting on you", completed: "done" };
-function fieldsOf(task) {
-  return task.task ?? { state: "ready", needs: [], claim: null, blocked: null, result: null, reason: null };
-}
-function stateOf(task) {
-  return states[fieldsOf(task).state] ?? "dropped";
-}
-function countsOf(tasks) {
-  const kept = tasks.filter((task) => stateOf(task) !== "dropped");
-  return { done: kept.filter((task) => stateOf(task) === "done").length, tasks: kept.length, waitingOnYou: kept.filter((task) => stateOf(task) === "waiting on you").length };
-}
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/tasks.ts
-var leaseSeconds = 3600;
-var renewMs = 20 * 60000;
-function isClosed(task) {
-  const state = stateOf(task);
-  return state === "done" || state === "dropped";
-}
-function sessionOfActor(actor) {
-  return actor.startsWith("person+") ? actor.slice("person+".length) : undefined;
-}
-function holderOf(task) {
-  const { claim } = fieldsOf(task);
-  return stateOf(task) === "active" && claim !== null && Date.parse(claim.until) > Date.now() ? sessionOfActor(claim.actor) : undefined;
-}
-function waitsOnOf(task) {
-  return stateOf(task) === "waiting on you" ? task.labels["waits"] : undefined;
-}
-function tasksIn(mod, session = sessions.current.id) {
-  return mod.state.memory.tasks[session] ?? [];
-}
-function taskIn(mod, id) {
-  return Object.values(mod.state.memory.tasks).flat().find((each) => each.id === id);
-}
-function remember2(mod, session, tasks) {
-  mod.state.memory.tasks = { ...mod.state.memory.tasks, [session]: [...tasks].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) };
-}
-async function loadTasks(mod, session = sessions.current.id) {
-  const listed = [];
-  for (let cursor;; ) {
-    const page = await board.tasks.list({ channel: taskChannel, label: { session }, limit: 200, ...cursor === undefined ? {} : { cursor } });
-    listed.push(...page.tasks);
-    if (page.cursor === null || page.tasks.length === 0)
-      break;
-    cursor = page.cursor;
-  }
-  remember2(mod, session, listed);
-  return listed;
-}
-var listed2 = new WeakMap;
-function knownTasks(mod, session = sessions.current.id) {
-  const known = listed2.get(mod) ?? new Map;
-  listed2.set(mod, known);
-  const held = known.get(session);
-  if (held !== undefined)
-    return held;
-  const loading = loadTasks(mod, session);
-  known.set(session, loading);
-  loading.catch(() => known.delete(session));
-  return loading;
-}
-function heard(mod, event) {
-  if (event.type.startsWith("task.") && event.message !== undefined)
-    changed(mod, event.message);
-}
-function changed(mod, task) {
-  const session = task.labels["session"];
-  if (session === undefined)
-    return;
-  remember2(mod, session, [...tasksIn(mod, session).filter((each) => each.id !== task.id), task]);
-}
-function answeredItem(mod, id) {
-  const item = itemsIn(mod).find((each) => each.id === id);
-  if (item === undefined)
-    return;
-  const person = personOf(mod.state.memory.person, item);
-  return statusOf2(item, person) !== "open" || isWithAgent(item, person) ? item : undefined;
-}
-async function unblockAnswered(mod) {
-  const answered = tasksIn(mod).filter((task) => {
-    const on = waitsOnOf(task);
-    return on !== undefined && answeredItem(mod, on) !== undefined;
-  });
-  for (const task of answered) {
-    try {
-      changed(mod, await board.tasks.unblock(task.id));
-    } catch (error) {
-      mod.log(`could not lift the wait of task ${task.id} on ${task.labels["waits"] ?? ""}, so the next load tries again: ${messageOf(error)}`);
-    }
-  }
-}
-function keepClaim(mod, claim) {
-  mod.state.session.claims = { ...mod.state.session.claims, [claim.task.id]: claim };
-  changed(mod, claim.task);
-}
-function dropClaim(mod, id) {
-  mod.state.session.claims = Object.fromEntries(Object.entries(mod.state.session.claims).filter(([each]) => each !== id));
-}
-async function renewClaims(mod) {
-  for (const claim of Object.values(mod.state.session.claims)) {
-    const renewed = await board.tasks.renew(claim, leaseSeconds).catch((error) => {
-      mod.log(`could not renew the claim on task ${claim.task.id}, so another session may take it once it lapses: ${messageOf(error)}`);
-      return null;
-    });
-    if (renewed === null)
-      dropClaim(mod, claim.task.id);
-    else
-      keepClaim(mod, renewed);
-  }
-}
-async function tell(text, session = sessions.current) {
-  await session.send({ type: await session.turn() === undefined ? Prompt : Note, text });
-}
-async function tellHolder(task, text) {
-  const holder = holderOf(task) ?? task.labels["session"] ?? sessions.current.id;
-  await tell(text, holder === sessions.current.id ? sessions.current : await sessions.get(SessionId.parse(holder)));
-}
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/actions.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/actions.ts
 function author() {
   const { id, agentType } = sessions.current;
   return { session: id, ...agentType === undefined ? {} : { agent: agentType } };
@@ -16968,7 +16831,7 @@ function setItems(mod, items) {
   held.set(mod.state, items);
   mod.state.memory.itemsRevision += 1;
 }
-function remember3(mod, items) {
+function remember2(mod, items) {
   if (items.length === 0)
     return;
   const newest = new Map(itemsIn(mod).map((item) => [item.id, item]));
@@ -17014,9 +16877,6 @@ async function learnRepositories(mod) {
   mod.state.memory.repositories = { ...mod.state.memory.repositories, [project]: repository };
   count(mod);
 }
-async function setGoal(mod, text) {
-  await sessions.current.update({ metadata: { goal: text } });
-}
 var sessionsFiles = new WeakMap;
 async function learnSessions(mod) {
   try {
@@ -17035,25 +16895,7 @@ function applySessions(mod, file) {
   const senders = sendersIn(file, now);
   if (JSON.stringify(senders) !== JSON.stringify(memory.senders))
     memory.senders = senders;
-  const goalTexts = goalTextsIn(file, now);
-  if (JSON.stringify(goalTexts) !== JSON.stringify(memory.goalTexts))
-    memory.goalTexts = goalTexts;
-  const taskCounts = taskCountsIn(file, now);
-  if (JSON.stringify(taskCounts) !== JSON.stringify(memory.taskCounts))
-    memory.taskCounts = taskCounts;
   count(mod);
-}
-var surfaced = new WeakMap;
-function hasSurfaces(mod) {
-  const known = surfaced.get(mod);
-  if (known !== undefined)
-    return known;
-  const read = sessions.current.surfaces().then((shown) => shown.length > 0, (error) => {
-    mod.log(`could not read which Claude apps show this session, so it files none of the user's words, refuses no stop, and never starts the inbox program: ${messageOf(error)}`);
-    return false;
-  });
-  surfaced.set(mod, read);
-  return read;
 }
 var readers = new WeakMap;
 function readerIn(mod) {
@@ -17065,7 +16907,7 @@ function readerIn(mod) {
   return reader;
 }
 async function remembered(mod, fresh) {
-  remember3(mod, fresh.items);
+  remember2(mod, fresh.items);
   if (fresh.gone.items.length > 0)
     setItems(mod, itemsIn(mod).filter((item) => !fresh.gone.items.includes(item.id)));
   const known = mod.state.memory.person;
@@ -17077,7 +16919,6 @@ async function remembered(mod, fresh) {
   for (const line of fresh.skipped)
     mod.log(`skipped ${line}`);
   deliver(mod);
-  unblockAnswered(mod);
 }
 function rememberProgress(mod, progress) {
   const known = mod.state.memory.progress;
@@ -17176,18 +17017,11 @@ function followProgress(mod) {
   }
   return loadProgress(mod, session);
 }
-function loadOwnTasks(mod) {
-  return knownTasks(mod).catch((error) => mod.log(`could not list this session's tasks, so the inbox keeps the ones read before: ${messageOf(error)}`));
-}
 async function load(mod) {
-  await Promise.all([readerIn(mod).read().then((fresh) => remembered(mod, fresh)), loadOwnTasks(mod)]);
+  await readerIn(mod).read().then((fresh) => remembered(mod, fresh));
 }
 async function loadAll(mod) {
-  await Promise.all([readerIn(mod).readAll().then((fresh) => remembered(mod, fresh)), followProgress(mod), loadOwnTasks(mod)]);
-}
-function goalTextIn(mod, session = sessions.current.id) {
-  const own = session === sessions.current.id ? goalOf(sessions.current.metadata) : "";
-  return (own === "" ? mod.state.memory.goalTexts[session] ?? "" : own).trim();
+  await Promise.all([readerIn(mod).readAll().then((fresh) => remembered(mod, fresh)), followProgress(mod)]);
 }
 async function ran(argv) {
   const done = await process.run(argv);
@@ -17235,12 +17069,12 @@ function widenTo(mod, id) {
 }
 async function create(mod, title, build, check) {
   const item = await createItem(storeOf(mod), title, build, check);
-  remember3(mod, [item]);
+  remember2(mod, [item]);
   return item;
 }
 async function change(mod, id, update, check) {
   const item = await updateItem(storeOf(mod), id, update, check);
-  remember3(mod, [item]);
+  remember2(mod, [item]);
   return item;
 }
 function find(mod, id) {
@@ -17285,7 +17119,7 @@ async function deliver(mod) {
   await Promise.all(itemsIn(mod).map((item) => deliverItem(mod, item.id, sending)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/tree.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/items/tree.ts
 function letter(index) {
   const own = String.fromCharCode(65 + index % 26);
   return index < 26 ? own : `${letter(Math.floor(index / 26) - 1)}${own}`;
@@ -17667,7 +17501,7 @@ function earlierNotes(item, person) {
   return person.notes.filter((note) => note.kept !== undefined || noteOn(item, person, note.path) !== note);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/items/answers.ts
 class Moved extends Error {
 }
 
@@ -17752,7 +17586,7 @@ function actionsOf(item, person, { hasNext, isCommenting }) {
   return [...request, ...closing, ...reject, ...comment, ...next];
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/answers.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/answers.ts
 var sending = new Set;
 async function answer2(mod, id, seen, given) {
   if (sending.has(id))
@@ -17939,148 +17773,7 @@ function forget(mod, id) {
   mod.state.session.folds = Object.fromEntries(Object.entries(mod.state.session.folds).filter(([key]) => !key.startsWith(`${id}:`)));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/timed.ts
-var slowMs = 200;
-function timed(mod, name, run) {
-  return (...args) => {
-    const started = performance.now();
-    const result = run(...args);
-    const held = performance.now() - started;
-    if (held > slowMs)
-      mod.log(`inbox held the hooks worker ${Math.round(held)} ms in ${name}`, { level: "warning" });
-    return result;
-  };
-}
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/gates.ts
-var checklistTools = /^(TaskCreate|TaskUpdate|TaskList|TaskGet|TodoWrite)$/;
-var checklistRefusal = "Claude Code's checklist is off in this session, because the user reads your tasks in the inbox. Keep them there: the inbox's plan tool adds tasks, its start tool takes one, finish ends it with evidence, wait waits on the user's answer, drop drops it with the reason, and read with your session id lists them.";
-function heldIn(mod) {
-  return tasksIn(mod).filter((task) => stateOf(task) === "active" && mod.state.session.claims[task.id] !== undefined);
-}
-var stops = new WeakMap;
-function stopAnswer(mod, turn) {
-  const held = heldIn(mod);
-  const key = `${turn} ${held.map((task) => task.id).join(" ")}`;
-  if (held.length === 0 || stops.get(mod) === key)
-    return;
-  stops.set(mod, key);
-  return {
-    refuse: [
-      "You cannot stop yet. These tasks are still active:",
-      ...held.map((task) => `- ${task.id}: ${task.text}`),
-      "End each with the inbox's finish tool and its evidence, its wait tool on the inbox item you asked the user, or its drop tool with the reason.",
-      "If you stop again with these left open, that stop passes and they stay open in the inbox."
-    ].join(`
-`)
-  };
-}
-function taskLine(task) {
-  const on = waitsOnOf(task);
-  return `- ${task.id} ${stateOf(task)}${on === undefined ? "" : ` on ${on}`}: ${task.text}`;
-}
-function goalNote(mod) {
-  const goal = goalTextIn(mod);
-  const open = tasksIn(mod).filter((task) => !isClosed(task));
-  if (goal === "" && open.length === 0)
-    return;
-  return ["Inbox: this session's goal and your open tasks.", `Goal: ${goal === "" ? "(none set)" : goal}`, ...open.length === 0 ? [] : ["Open tasks:", ...open.map(taskLine)]].join(`
-`);
-}
-var noting = new WeakMap;
-function afterNote(mod) {
-  return noting.get(mod) ?? Promise.resolve();
-}
-function installGates(mod) {
-  const noted = async () => {
-    await knownTasks(mod).catch((error) => mod.log(`could not list this session's tasks, so the note shows the ones read before: ${messageOf(error)}`));
-    const note = goalNote(mod);
-    return note === undefined ? undefined : { note };
-  };
-  sessions.current.agents.beforeSessionStart(() => {
-    const answer = noted();
-    noting.set(mod, answer.catch(() => {
-      return;
-    }));
-    return answer;
-  });
-  hasSurfaces(mod).then((isShown) => {
-    if (!isShown)
-      return;
-    sessions.current.agents.beforeTurnEnd(timed(mod, "beforeTurnEnd", (turn) => turn.failure === undefined && turn.prompt.task === undefined ? stopAnswer(mod, turn.prompt.id) : undefined));
-    sessions.current.agents.beforeToolCall({ name: checklistTools }, () => ({ refuse: checklistRefusal }));
-  });
-}
-var waiting = new WeakMap;
-function toastWaiting(mod, open, isFirstLoad = false) {
-  const now = tasksIn(mod).flatMap((task) => {
-    const on = waitsOnOf(task);
-    const item = on === undefined ? undefined : itemsIn(mod).find((each) => each.id === on);
-    return item === undefined ? [] : [{ task, item }];
-  });
-  const keys = new Set(now.map(({ task }) => task.id));
-  const before = isFirstLoad ? keys : waiting.get(mod) ?? keys;
-  waiting.set(mod, keys);
-  for (const { task, item } of now) {
-    if (before.has(task.id))
-      continue;
-    mod.toast.info(`"${task.text}" waits on you`, { description: current2(item).title, action: { label: "Open", onClick: () => void open(mod, item.id) } });
-  }
-}
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/fields.ts
-function wordsIn(text, what) {
-  const words = text.trim();
-  if (words === "")
-    throw new Error(`${what} needs words.`);
-  return words;
-}
-async function changeGoal(mod, text) {
-  const words = wordsIn(text, "A goal");
-  await setGoal(mod, words);
-  await tell(`Inbox: the user set this session's goal: ${JSON.stringify(words)}`, sessions.current);
-}
-async function correct(task, text) {
-  const words = wordsIn(text, "A correction");
-  await tellHolder(task, `Inbox: the user corrected task ${task.id}, "${task.text}": ${JSON.stringify(words)}`);
-}
-async function act(mod, action) {
-  try {
-    await action();
-    return true;
-  } catch (error) {
-    mod.toast.warning(messageOf(error));
-    return false;
-  }
-}
-function isUnfolded2(mod, key) {
-  return mod.state.session.unfolded.includes(key);
-}
-function toggleUnfolded(mod, key) {
-  const { unfolded } = mod.state.session;
-  mod.state.session.unfolded = unfolded.includes(key) ? unfolded.filter((each) => each !== key) : [...unfolded, key];
-}
-function closeField(mod) {
-  const field = mod.state.session.openField;
-  if (field === null)
-    return;
-  mod.state.session.openField = null;
-  mod.state.session.typed = Object.fromEntries(Object.entries(mod.state.session.typed).filter(([key]) => key !== field && !key.startsWith(`${field}:`)));
-}
-async function toggleField(mod, field, focus, inputKey = field) {
-  const isOpen = mod.state.session.openField === field;
-  closeField(mod);
-  if (isOpen)
-    return;
-  mod.state.session.openField = field;
-  await focus(inputKey);
-}
-async function submitField(mod, action) {
-  if (await act(mod, action))
-    closeField(mod);
-}
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/links.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/links.tsx
 var itemLink = /\]\((http:\/\/127\.0\.0\.1:\d+\/items\/([^)\s/?#]+))\)/g;
 function itemLinks(source) {
   if (!source.includes("/items/"))
@@ -18102,7 +17795,7 @@ function LinkedBlock({ props, onOpen }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/chat.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/chat.tsx
 var progressTool = "mcp__inbox__progress";
 function markdownOf(output) {
   if (typeof output === "string")
@@ -18161,7 +17854,7 @@ function ProgressGroup({ calls, isExpanded, Default }) {
   }, /* @__PURE__ */ h(Default, null), card);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/views/file.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/views/file.tsx
 var fileView = {
   id: "file",
   title: "File",
@@ -18206,13 +17899,13 @@ async function showFile(mod, shownIn, project, path, diff) {
   await shownIn.open({ focus: true });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/marks.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/items/marks.ts
 var markKind = "jordan";
-function fieldsOf2(task) {
+function fieldsOf(task) {
   return task.task;
 }
 function isMark(task) {
-  const fields = fieldsOf2(task);
+  const fields = fieldsOf(task);
   return fields?.state === "blocked" && fields.blocked?.kind === markKind && fields.for === person;
 }
 var postOf = (message) => ({ text: message.text, by: message.author.name, at: message.createdAt });
@@ -18226,7 +17919,7 @@ function markOf(thread) {
     channel: message.channel,
     owner,
     ownerName: (byOwner ?? message).author.name,
-    question: fieldsOf2(message)?.blocked?.reason ?? "",
+    question: fieldsOf(message)?.blocked?.reason ?? "",
     at: (latest ?? message).createdAt,
     first: postOf(message),
     earlier: Math.max(replies.length - 1, 0),
@@ -18264,7 +17957,7 @@ async function marksAfter(marks, event, read) {
   return newestFirst([...others, markOf(await read(id))]);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/marks.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/marks.ts
 var cmodBoard = {
   tasksList: (query) => board.tasks.list(query),
   thread: (id) => board.thread(id)
@@ -18300,7 +17993,7 @@ async function sendMark(mod, mark, text) {
   }
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/components/chip.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/components/chip.tsx
 var tones = {
   label: { color: "inverseText", backgroundColor: "inactive" },
   folded: { color: "text", backgroundColor: "subtle" },
@@ -18313,7 +18006,7 @@ function chip(label, tone) {
   }, ` ${label} `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/components/drawing.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/components/drawing.tsx
 var changeColors = { add: "success", edit: "text", remove: "error" };
 function stats(diffs) {
   if (diffs.length === 0)
@@ -18565,7 +18258,7 @@ function DrawingView({ drawing, columns, keyPrefix, onFile }) {
   });
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/components/item.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/components/item.tsx
 var frameColumns = 10;
 var noteRoom = 3;
 function keyOf(item, path) {
@@ -19209,7 +18902,7 @@ function ItemView({ mod, item, place, columns, onFile, focus, next }) {
   })));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/components/mark.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/components/mark.tsx
 var threadPath = (mark) => `/c/${encodeURIComponent(mark.channel)}?thread=${encodeURIComponent(mark.id)}`;
 function MarkRow({ mod, mark, now }) {
   const open = () => void view(mod, mark.id, true);
@@ -19299,7 +18992,7 @@ function MarkView({ mod, mark, focus }) {
   })));
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/views/inbox.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/views/inbox.tsx
 var checkColumns = 4;
 function check(isChecked) {
   return isChecked ? "[x]" : "[ ]";
@@ -19620,244 +19313,24 @@ function inboxView(onFile, onBrowser, focus) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/components/fold.tsx
-function Fold({ mod, foldKey, label }) {
-  const isOpen = isUnfolded2(mod, foldKey);
-  return /* @__PURE__ */ h(Box, {
-    key: `${foldKey}-area`
-  }, /* @__PURE__ */ h(Button, {
-    plain: true,
-    key: foldKey,
-    hover: { inverse: true },
-    onPress: () => toggleUnfolded(mod, foldKey)
-  }, /* @__PURE__ */ h(Text, {
-    dimColor: true,
-    wrap: isOpen ? "wrap" : "truncate-end"
-  }, `${isOpen ? "▾" : "▸"} ${label}`)));
-}
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/state.ts
+var initialState = {
+  memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, inboxCount: { listed: 0, unread: 0 }, marks: [] },
+  session: { view: "session", kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, fieldText: {}, keptCopies: [], file: null, heard: {} }
+};
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/views/tasks.tsx
-var goalField = "tasks:goal";
-var wordColumns = 8;
-var indent = 2;
-var words = { active: "Active", "waiting on you": "Waiting", "waiting after": "Waiting", planned: "Planned", done: "Done", dropped: "Dropped" };
-var looks = { active: { bold: true }, "waiting on you": { bold: true, color: "claude" }, "waiting after": { dimColor: true }, planned: { dimColor: true }, done: { color: "success" }, dropped: { dimColor: true } };
-function detailOf(mod, task) {
-  const on = waitsOnOf(task);
-  const item = on === undefined ? undefined : itemsIn(mod).find((each) => each.id === on);
-  if (item !== undefined)
-    return `on you: ${current2(item).title}`;
-  if (stateOf(task) !== "waiting after")
-    return;
-  return `after: ${fieldsOf(task).needs.map((id) => taskIn(mod, id)?.text ?? id).join(", ")}`;
-}
-function Aside({ mod, task, onOpen }) {
-  const state = stateOf(task);
-  const on = waitsOnOf(task);
-  if (on !== undefined)
-    return /* @__PURE__ */ h(Button, {
-      key: `open:${task.id}`,
-      label: "Open",
-      onPress: () => void onOpen(mod, on)
-    });
-  if (state === "done")
-    return /* @__PURE__ */ h(Fold, {
-      mod,
-      foldKey: `evidence:${task.id}`,
-      label: "✓ evidence"
-    });
-  if (state === "dropped")
-    return /* @__PURE__ */ h(Fold, {
-      mod,
-      foldKey: `reason:${task.id}`,
-      label: "reason"
-    });
-  return null;
-}
-function Unfolded({ mod, task }) {
-  const { result, reason } = fieldsOf(task);
-  const state = stateOf(task);
-  if (state === "dropped" && isUnfolded2(mod, `reason:${task.id}`)) {
-    return /* @__PURE__ */ h(Text, {
-      dimColor: true,
-      wrap: "wrap"
-    }, reason ?? "");
-  }
-  if (state !== "done" || !isUnfolded2(mod, `evidence:${task.id}`))
-    return null;
-  return /* @__PURE__ */ h(Box, {
-    flexDirection: "column"
-  }, (result ?? "").split(`
-`).map((each) => /* @__PURE__ */ h(Text, {
-    wrap: "wrap"
-  }, `• ${each}`)));
-}
-function Correction({ mod, task, focus }) {
-  const field = `tasks:correct:${task.id}`;
-  return /* @__PURE__ */ h(Box, {
-    flexDirection: "column"
-  }, /* @__PURE__ */ h(Box, null, /* @__PURE__ */ h(Button, {
-    key: `${field}:open`,
-    label: "Correct…",
-    onPress: () => toggleField(mod, field, focus)
-  })), mod.state.session.openField === field ? /* @__PURE__ */ h(Input, {
-    key: field,
-    placeholder: "What to change, in your words",
-    submitLabel: "send",
-    rows: 3,
-    onSubmit: (text) => submitField(mod, () => correct(task, text))
-  }) : null);
-}
-function TaskRow({ mod, task, onOpen, focus }) {
-  const state = stateOf(task);
-  const detail = detailOf(mod, task);
-  const foldKey = `task:${task.id}`;
-  return /* @__PURE__ */ h(Box, {
-    flexDirection: "column"
-  }, /* @__PURE__ */ h(Box, {
-    justifyContent: "space-between",
-    columnGap: 2
-  }, /* @__PURE__ */ h(Box, {
-    columnGap: 1,
-    flexShrink: 1
-  }, /* @__PURE__ */ h(Box, {
-    width: wordColumns,
-    minWidth: wordColumns,
-    flexShrink: 0
-  }, /* @__PURE__ */ h(Text, {
-    ...looks[state]
-  }, words[state])), /* @__PURE__ */ h(Box, {
-    key: `${foldKey}-area`,
-    flexShrink: 1
-  }, /* @__PURE__ */ h(Button, {
-    plain: true,
-    key: foldKey,
-    hover: { inverse: true },
-    onPress: () => toggleUnfolded(mod, foldKey)
-  }, /* @__PURE__ */ h(Text, {
-    wrap: "wrap",
-    dimColor: state === "done" || state === "dropped"
-  }, task.text)))), /* @__PURE__ */ h(Box, {
-    flexShrink: 0
-  }, /* @__PURE__ */ h(Aside, {
-    mod,
-    task,
-    onOpen
-  }))), /* @__PURE__ */ h(Box, {
-    flexDirection: "column",
-    paddingLeft: wordColumns + 1
-  }, detail === undefined ? null : /* @__PURE__ */ h(Text, {
-    dimColor: true,
-    wrap: "wrap"
-  }, detail), /* @__PURE__ */ h(Unfolded, {
-    mod,
-    task
-  }), isUnfolded2(mod, foldKey) ? /* @__PURE__ */ h(Correction, {
-    mod,
-    task,
-    focus
-  }) : null));
-}
-function Goal({ mod, focus }) {
-  const goal = goalTextIn(mod);
-  const save = (text) => submitField(mod, () => changeGoal(mod, text));
-  if (mod.state.session.openField === goalField) {
-    return /* @__PURE__ */ h(Box, {
-      flexDirection: "column",
-      gap: 1
-    }, /* @__PURE__ */ h(Input, {
-      key: goalField,
-      value: goal,
-      placeholder: "What this session is for",
-      submitLabel: "save",
-      rows: 3,
-      onInput: (text) => setTyped(mod, goalField, text),
-      onSubmit: save
-    }), /* @__PURE__ */ h(Box, null, /* @__PURE__ */ h(Button, {
-      key: "tasks:goal:save",
-      label: `Save and tell ${sessions.current.agentType ?? "Claude"}`,
-      onPress: () => save(mod.state.session.typed[goalField] ?? goal)
-    })));
-  }
-  return /* @__PURE__ */ h(Box, {
-    justifyContent: "space-between",
-    columnGap: 2
-  }, /* @__PURE__ */ h(Box, {
-    flexShrink: 1
-  }, /* @__PURE__ */ h(Text, {
-    wrap: "wrap",
-    ...goal === "" ? { dimColor: true } : {}
-  }, goal === "" ? "No goal yet" : goal)), /* @__PURE__ */ h(Button, {
-    key: "tasks:goal:edit",
-    label: "Edit goal",
-    onPress: () => toggleField(mod, goalField, focus)
-  }));
-}
-function Header2({ mod, columns }) {
-  const { title } = senderOf2({ session: sessions.current.id }, sessions.current.project, mod.state.memory.senders);
-  const { done, tasks } = countsOf(tasksIn(mod));
-  return /* @__PURE__ */ h(Box, {
-    flexDirection: "column"
-  }, /* @__PURE__ */ h(Box, {
-    justifyContent: "space-between",
-    columnGap: 2
-  }, /* @__PURE__ */ h(Box, {
-    flexShrink: 1
-  }, /* @__PURE__ */ h(Text, {
-    bold: true,
-    wrap: "truncate-end"
-  }, `Tasks · ${title}`)), tasks === 0 ? null : /* @__PURE__ */ h(Text, {
-    dimColor: true
-  }, `${done} of ${tasks} done`)), tasks === 0 ? null : /* @__PURE__ */ h(Progress, {
-    value: done / tasks * 100,
-    width: columns
-  }));
-}
-function tasksView(onOpen, focus) {
-  return {
-    id: "tasks",
-    title: "Tasks",
-    render: (mod, { columns }) => {
-      const tasks = tasksIn(mod);
-      const progress = mod.state.memory.progress;
-      return /* @__PURE__ */ h(Box, {
-        flexDirection: "column",
-        gap: 1
-      }, /* @__PURE__ */ h(Header2, {
-        mod,
-        columns
-      }), /* @__PURE__ */ h(Goal, {
-        mod,
-        focus
-      }), tasks.length === 0 ? /* @__PURE__ */ h(Text, {
-        dimColor: true,
-        wrap: "wrap"
-      }, "No tasks yet. They show here as Claude plans the work.") : /* @__PURE__ */ h(Box, {
-        flexDirection: "column"
-      }, tasks.map((task) => /* @__PURE__ */ h(TaskRow, {
-        mod,
-        task,
-        onOpen,
-        focus
-      }))), progress === null || progress.blocks.length === 0 ? null : /* @__PURE__ */ h(Box, {
-        flexDirection: "column"
-      }, /* @__PURE__ */ h(Text, {
-        bold: true
-      }, "Progress"), /* @__PURE__ */ h(Box, {
-        paddingLeft: indent
-      }, /* @__PURE__ */ h(Markdown, {
-        key: "progress",
-        text: progressMarkdown(progress)
-      }))));
-    }
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/timed.ts
+var slowMs = 200;
+function timed(mod, name, run) {
+  return (...args) => {
+    const started = performance.now();
+    const result = run(...args);
+    const held = performance.now() - started;
+    if (held > slowMs)
+      mod.log(`inbox held the hooks worker ${Math.round(held)} ms in ${name}`, { level: "warning" });
+    return result;
   };
 }
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/state.ts
-var initialState = {
-  memory: { itemsRevision: 0, person: {}, repositories: {}, senders: {}, progress: null, tasks: {}, goalTexts: {}, taskCounts: {}, inboxCount: { listed: 0, unread: 0 }, marks: [] },
-  session: { view: "session", kind: null, viewing: null, selected: [], folds: {}, editing: null, typed: {}, fieldText: {}, keptCopies: [], file: null, heard: {}, claims: {}, unfolded: [], openField: null }
-};
 
 // node_modules/@cmodjs/core/jobs/tool.js
 import { Validator as Validator2 } from "./cmod-vendor.js";
@@ -19914,7 +19387,7 @@ function resultOf2(value) {
   return JSON.stringify(value);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/declarations.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/declarations.ts
 var modifier = String.raw`(?:export|default|declare|public|protected|internal|static|async|abstract|final|sealed|open|override|readonly|inline|pub(?:\([^)]*\))?|unsafe|extern)\s+`;
 var keyword = String.raw`(?:function\*?|class|interface|type|enum|struct|trait|impl|fn|func|def|const|let|var|val|module|namespace|protocol|object|record|union|macro_rules!)`;
 var anywhere = new Set(["def", "fn", "func"]);
@@ -19947,7 +19420,7 @@ function headerOf(source) {
   return line.endsWith("{") ? `${line} … }` : line;
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/items/pages.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/items/pages.ts
 var longestPage = 512000;
 var loadAttributes = ["src", "srcset", "poster", "data", "action", "formaction"];
 var remoteUrl = String.raw`(?:https?:)?\/\/[^\s"'<>)]+`;
@@ -20035,7 +19508,7 @@ var theme = `<style data-inbox-theme>:root { color-scheme: light dark; ${declare
 var pagePolicy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
 var policy = `<meta http-equiv="Content-Security-Policy" content="${pagePolicy}">`;
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/completion.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/completion.ts
 var contextLines = 3;
 async function completeContent(content, project) {
   const refusals = [];
@@ -20248,23 +19721,7 @@ function linesOf(text) {
 `);
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/templates.ts
-var taskLine2 = /^- \[ \] (.*?)( \(required\))?$/;
-function templatePaths(project, name) {
-  return [`${project}/.claude/cmods/inbox/templates/${name}.md`, `~/.claude/cmods/inbox/templates/${name}.md`];
-}
-function parseTemplate(markdown, path) {
-  const tasks = markdown.split(`
-`).flatMap((line) => {
-    const [, title, mark] = taskLine2.exec(line.trimEnd()) ?? [];
-    return title === undefined || title.trim() === "" ? [] : [{ title: title.trim(), isRequired: mark !== undefined }];
-  });
-  if (tasks.length === 0)
-    throw new Error(`${path} holds no task line, such as "- [ ] Run the suite (required)".`);
-  return tasks;
-}
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/schemas.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/schemas.ts
 var change2 = { type: "string", enum: ["add", "remove", "edit"] };
 var line2 = (description) => ({ type: "string", pattern: "\\S", description });
 var heading2 = (description) => line2(`${description} It cannot hold a line break, or a space followed by {", which starts a heading's attributes in the stored Markdown.`);
@@ -20503,17 +19960,6 @@ var delivers = {
   description: "The ids of the items this report finishes: the proposal, choice, or question whose work it ships, and each earlier report it replaces. They leave the user's list with this report. Never an item the user rejected or is waiting on your changes to."
 };
 var filed = (schema) => ({ ...schema, properties: { project, ...schema.properties }, $defs: defs });
-var taskId = line2("The task id, as plan or read names it.");
-var session = { type: "string", pattern: "^[\\w-]+$" };
-var plannedTask = {
-  type: "object",
-  properties: {
-    title: line2('What the task does, in one plain line, such as "Move the browser view to cmod 8".'),
-    after: line2("The task this one waits for: its id, or the title of a task earlier in this call.")
-  },
-  required: ["title"],
-  additionalProperties: false
-};
 var schemas = {
   propose: filed(proposalSchema),
   propose_options: filed(optionsSchema),
@@ -20538,50 +19984,14 @@ var schemas = {
   read: {
     type: "object",
     properties: {
-      id: { type: "string", description: "One item. Leave id and session out to list every open item." },
-      session: { ...session, description: "A session id, this session's included: its goal and its tasks, each with the state the user sees." }
+      id: { type: "string", description: "One item. Leave id out to list every open item." }
     },
     additionalProperties: false
   },
-  goal: { type: "object", properties: { text: line2("What this session is for, in one plain sentence as the user would say it.") }, required: ["text"], additionalProperties: false },
-  plan: {
-    type: "object",
-    properties: {
-      tasks: { type: "array", minItems: 1, items: plannedTask, description: "The tasks to add, in the order to do them." },
-      template: { type: "string", pattern: "^[\\w-]+$", description: "A template's name, such as release: its tasks are added after the ones in tasks." }
-    },
-    additionalProperties: false
-  },
-  start: { type: "object", properties: { task: taskId }, required: ["task"], additionalProperties: false },
-  finish: {
-    type: "object",
-    properties: {
-      task: taskId,
-      evidence: {
-        type: "array",
-        minItems: 1,
-        maxItems: 3,
-        items: { type: "string", pattern: "\\S", maxLength: longestEvidence, description: `What you ran and what it showed, on one line of at most ${longestEvidence} characters, such as "bun test: 164 pass, 0 fail".` },
-        description: "How you know the task is done."
-      }
-    },
-    required: ["task", "evidence"],
-    additionalProperties: false
-  },
-  wait: {
-    type: "object",
-    properties: {
-      task: taskId,
-      on: line2("The id of the open inbox item whose answer the task waits for.")
-    },
-    required: ["task", "on"],
-    additionalProperties: false
-  },
-  drop: { type: "object", properties: { task: taskId, reason: line2("Why the task is no longer needed.") }, required: ["task", "reason"], additionalProperties: false },
   progress: progressInput
 };
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/tools.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/tools.ts
 var untyped = (schema) => schema;
 async function inboxUrl(mod) {
   const server = await savedServer(storeOf(mod));
@@ -20599,7 +20009,7 @@ function rulebookCheck(mod, told) {
   return async (id, markdown) => {
     const command = ["rulebook", "check", `--stdin-file-path=@inbox/${id}.md`];
     const notRun = (why) => {
-      told.push(`rulebook did not check this ${id.startsWith("goals/") ? "task write" : "item"}, because ${command.join(" ")} ${why}`);
+      told.push(`rulebook did not check this item, because ${command.join(" ")} ${why}`);
     };
     const checked = await process.run(command, { stdin: markdown, cwd: mod.folder, timeoutMs: rulebookMs }).catch((error) => messageOf(error));
     if (typeof checked === "string")
@@ -20708,14 +20118,9 @@ function inboxTools(loaded, shown) {
       const item = await change(mod, input.id, (fresh) => ({ ...fresh, subscribers: fresh.subscribers.filter((each) => each.session !== by.session) }));
       return `This session no longer hears ${item.id}.`;
     }),
-    inboxTool("read", "Read one inbox item, with every answer the user gave and the revision each answers, or list every open item when you give no id. An answer is the user's call with that revision in front of them, not a rule for later items. With session, read that session's goal and its tasks, such as to take a planned task of another session with start.", schemas.read, async (input, mod) => {
+    inboxTool("read", "Read one inbox item, with every answer the user gave and the revision each answers, or list every open item when you give no id. An answer is the user's call with that revision in front of them, not a rule for later items.", schemas.read, async (input, mod) => {
       await Promise.all([load(mod), learnSessions(mod)]);
-      const { id, session: shown } = input;
-      if (shown !== undefined) {
-        if (id !== undefined)
-          throw new Error("Give id to read an item, or session to read a session, never both.");
-        return sessionSummary(mod, shown);
-      }
+      const { id } = input;
       const deliveries = deliveriesOf(itemsIn(mod));
       const base = await inboxUrl(mod);
       if (id === undefined)
@@ -20725,8 +20130,7 @@ function inboxTools(loaded, shown) {
       const answers = closings.map((closing) => ({ ...numbered(closing), ..."corrections" in closing && closing.corrections !== undefined ? { corrections: closing.corrections.map(numbered) } : {} }));
       return { ...summaryOf2(mod, base, item, deliveries), revision: revisionNumber(revisionOf(item)), content: current2(item), answers };
     }),
-    ...goalsTools(inboxTool),
-    inboxTool("progress", "Set this session's progress: Markdown blocks the user reads as a card in the chat after each call, with /progress, and on the Tasks view. Write each block as Markdown with the tags replies draw: a <progress value max> bar with its count, a <mark> for a number against its target, a task list, a table, or a sparkline of ▁▂▃▄▅▆▇█ for a number over time. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The card is the user's status display, so call it when a number or a step the user tracks changes, and leave progress out of your replies. The result is the session's whole progress. A block can instead be a script: `{ key, command, interval }` runs the shell command every `interval` seconds, or `\"once\"`, while the session runs, and whatever it prints is the block's Markdown, so a number stays current with no call of yours. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<markdown>'`, sets a script block with `inbox progress <key> --command '<command>' --interval <seconds|once>`, and takes a block away with `inbox progress <key> --remove`.", schemas.progress, async (input, mod) => {
+    inboxTool("progress", "Set this session's progress: Markdown blocks the user reads as a card in the chat after each call, and with /progress. Write each block as Markdown with the tags replies draw: a <progress value max> bar with its count, a <mark> for a number against its target, a task list, a table, or a sparkline of ▁▂▃▄▅▆▇█ for a number over time. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The card is the user's status display, so call it when a number or a step the user tracks changes, and leave progress out of your replies. The result is the session's whole progress. A block can instead be a script: `{ key, command, interval }` runs the shell command every `interval` seconds, or `\"once\"`, while the session runs, and whatever it prints is the block's Markdown, so a number stays current with no call of yours. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<markdown>'`, sets a script block with `inbox progress <key> --command '<command>' --interval <seconds|once>`, and takes a block away with `inbox progress <key> --remove`.", schemas.progress, async (input, mod) => {
       const progress = await writingProgress(mod, () => setProgress(storeOf(mod), rename, sessions.current.id, input["blocks"], input["remove"]));
       rememberProgress(mod, progress);
       return progressMarkdown(progress);
@@ -20764,268 +20168,8 @@ function summaryOf2(mod, base, item, deliveries) {
     link: linkOf(mod, base, item)
   };
 }
-function standing(mod) {
-  const { done, tasks } = countsOf(tasksIn(mod));
-  return `${done} of ${tasks} tasks done.`;
-}
-async function templateOf(project, name) {
-  const paths = templatePaths(project, name);
-  for (const path of paths)
-    if (await fs.exists(path))
-      return parseTemplate(await fs.read(path), path);
-  throw new Error(`There is no template ${name}. A template is a Markdown task list, such as "- [ ] Run the suite (required)", at ${paths.join(" or ")}.`);
-}
-async function taskOf(mod, id) {
-  const known = taskIn(mod, id);
-  if (known !== undefined)
-    return known;
-  const { message } = await board.thread(id).catch(() => {
-    throw new Error(`There is no task ${id}. Call read with your session id to list your tasks.`);
-  });
-  if (message.task === undefined || message.channel !== taskChannel)
-    throw new Error(`${id} is no task. Call read with your session id to list your tasks.`);
-  return message;
-}
-function refuseClosed(task) {
-  const state = stateOf(task);
-  if (state === "done")
-    throw new Error(`${task.id} is done already.`);
-  if (state === "dropped")
-    throw new Error(`${task.id} was dropped: ${fieldsOf(task).reason ?? ""}. Plan a new task instead.`);
-}
-function claimOf(mod, task, action) {
-  refuseClosed(task);
-  const claim = mod.state.session.claims[task.id];
-  if (claim !== undefined)
-    return claim;
-  const holder = holderOf(task);
-  if (holder !== undefined)
-    throw new Error(`${task.id} is active in session ${holder}, which took it, so only that session can ${action}.`);
-  throw new Error(`${task.id} is ${stateOf(task)}. Take it with start before you ${action}.`);
-}
-function checkWords(mod, told, words) {
-  return rulebookCheck(mod, told)(`goals/${sessions.current.id}`, words.map((each) => `- ${each}`).join(`
-`));
-}
-function taskSummary(task) {
-  const { needs, result, reason } = fieldsOf(task);
-  const on = waitsOnOf(task);
-  return { id: task.id, title: task.text, state: stateOf(task), ...needs.length === 0 ? {} : { after: needs }, ...on === undefined ? {} : { waitsOn: on }, ...result === null ? {} : { evidence: result.split(`
-`) }, ...reason === null ? {} : { reason } };
-}
-async function sessionSummary(mod, session) {
-  const shown = session === sessions.current.id ? sessions.current : await sessions.get(SessionId.parse(session));
-  await knownTasks(mod, session);
-  return { session, goal: goalOf(shown.metadata), tasks: tasksIn(mod, session).map(taskSummary) };
-}
-function goalsTools(inboxTool) {
-  return [
-    inboxTool("goal", "Set what this session is for, in one plain sentence as the user would say it, when the user names it or it changes. The user reads it on top of the Tasks view, and you read it again after every compaction.", schemas.goal, async (input, mod) => {
-      const text = input.text.trim();
-      await setGoal(mod, text);
-      return `This session's goal is now: ${text}`;
-    }),
-    inboxTool("plan", "Add tasks to this session's list, which the user reads on the Tasks view and you read again after every compaction. Claude Code's checklist is off: plan here instead. A task can wait after another task, named by its id or by the title of a task earlier in the same call. A template adds a list the user or the team keeps, such as release, read from the project's .claude/cmods/inbox/templates/<name>.md first, then the user's ~/.claude/cmods/inbox/templates/<name>.md. A task a template marks required cannot be dropped.", schemas.plan, async (input, mod) => {
-      const { tasks: given = [], template: name } = input;
-      if (given.length === 0 && name === undefined)
-        throw new Error("Give tasks, a template, or both.");
-      const fromTemplate = name === undefined ? [] : (await templateOf(sessions.current.project, name)).map((each) => ({ title: each.title, isRequired: each.isRequired, template: name }));
-      const planned = [...given.map((each) => ({ ...each, isRequired: false })), ...fromTemplate];
-      const told = [];
-      await checkWords(mod, told, planned.map((each) => each.title));
-      const session = sessions.current.id;
-      const added = [];
-      for (const each of planned) {
-        const after = "after" in each ? each.after : undefined;
-        const need = after === undefined ? undefined : added.find((task) => task.text === after)?.id ?? (await taskOf(mod, after)).id;
-        const labels = { session, ..."template" in each ? { template: each.template, ...each.isRequired ? { required: "true" } : {} } : {} };
-        const { task } = await board.tasks.create(taskChannel, { text: each.title, labels, needs: need === undefined ? [] : [need] });
-        changed(mod, task);
-        added.push(task);
-      }
-      return withTold(`Planned ${added.map((each) => `${each.id}: ${each.text}${each.labels["required"] === "true" ? " (required)" : ""}`).join("; ")}. Take a task with start before you work on it.`, told);
-    }),
-    inboxTool("start", "Take a planned task before you work on it, in this session's list or another session's, so parallel sessions split one plan. The task shows active until you finish, wait, or drop it, and your turn cannot end while a task you took is active.", schemas.start, async (input, mod) => {
-      const task = await taskOf(mod, input.task);
-      refuseClosed(task);
-      if (mod.state.session.claims[task.id] !== undefined)
-        throw new Error(`${task.id} is active already in this session.`);
-      const claim = await board.tasks.claim(task.id, { lease: leaseSeconds });
-      if (claim === null)
-        throw new Error(`${task.id} could not be taken. Call read with your session id to see its state.`);
-      keepClaim(mod, claim);
-      return `Started ${task.id}: ${task.text}. Before you stop, finish it with its evidence, wait on the user's answer, or drop it.`;
-    }),
-    inboxTool("finish", "Mark an active task done, with the evidence that shows it works.", schemas.finish, async (input, mod) => {
-      const task = await taskOf(mod, input.task);
-      const claim = claimOf(mod, task, "finish it");
-      const told = [];
-      await checkWords(mod, told, input.evidence);
-      changed(mod, await board.tasks.complete(claim, input.evidence.join(`
-`)));
-      dropClaim(mod, task.id);
-      return withTold(`Finished ${task.id}: ${task.text}. ${standing(mod)}`, told);
-    }),
-    inboxTool("wait", "Make a task wait on an open inbox item while you need the user's answer. A task that waits on you lets your turn end, and is planned again once the user answers, so take it again with start. Wait on the item you filed to ask, never in the chat.", schemas.wait, async (input, mod) => {
-      const { on } = input;
-      const item = find(mod, on);
-      const status = statusOf2(item, personIn(mod, item));
-      if (status !== "open")
-        throw new Error(`${on} is ${status}, so no answer is left to wait for.`);
-      if (isWithAgent(item, personIn(mod, item)))
-        throw new Error(`The user requested changes to ${on}, so it waits on you. Revise it, then wait on it.`);
-      const task = await taskOf(mod, input.task);
-      const claim = claimOf(mod, task, "make it wait");
-      await board.label(task.id, { set: { waits: on } });
-      changed(mod, await board.tasks.block(claim, `waits on the user's answer to ${on}`, { kind: "answer" }));
-      dropClaim(mod, task.id);
-      const reached = item.subscribers.some((each) => each.session === sessions.current.id) ? "" : ` This session does not hear ${on}, so call subscribe on it to get the answer here.`;
-      return `${task.id} waits on you now, and your turn may end. The answer to ${on} arrives as a prompt, and ${task.id} is planned again.${reached}`;
-    }),
-    inboxTool("drop", "Drop a task that is no longer needed, with the reason. A task its template marks required cannot be dropped: finish it.", schemas.drop, async (input, mod) => {
-      const task = await taskOf(mod, input.task);
-      refuseClosed(task);
-      const holder = holderOf(task);
-      if (holder !== undefined && holder !== sessions.current.id)
-        throw new Error(`${task.id} is active in session ${holder}, which took it, so only that session can drop it.`);
-      if (task.labels["required"] === "true")
-        throw new Error(`${task.id} is required by the template ${task.labels["template"] ?? ""}, so it cannot be dropped. Finish it with its evidence.`);
-      const told = [];
-      await checkWords(mod, told, [input.reason]);
-      changed(mod, await board.tasks.cancel(task.id, input.reason));
-      dropClaim(mod, task.id);
-      return withTold(`Dropped ${task.id}: ${task.text}. ${standing(mod)}`, told);
-    })
-  ];
-}
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/widgets/goal.tsx
-function goalLine(mod) {
-  const goal = goalTextIn(mod);
-  const { done, tasks, waitingOnYou } = countsOf(tasksIn(mod));
-  if (goal === "" && tasks === 0)
-    return;
-  return [`Goal: ${goal === "" ? "not set" : goal}`, ...tasks === 0 ? [] : [`${done} of ${tasks} done`], ...waitingOnYou === 0 ? [] : [`${waitingOnYou} waits on you`]].join(" · ");
-}
-function goalWidget(onOpen) {
-  return {
-    id: "goal-summary",
-    title: "Goal and tasks done",
-    areas: [BelowPrompt],
-    place: { size: "fill" },
-    render: (mod) => {
-      const line = goalLine(mod);
-      if (line === undefined)
-        return;
-      return /* @__PURE__ */ h(Button, {
-        plain: true,
-        key: "open-goal",
-        onPress: onOpen
-      }, /* @__PURE__ */ h(Text, {
-        wrap: "truncate-end"
-      }, line));
-    }
-  };
-}
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/widgets/sessions.tsx
-var widestTitle = 16;
-var indent2 = 2;
-var gap = 2;
-function rowsOf(mod) {
-  const { senders, goalTexts, taskCounts } = mod.state.memory;
-  return Object.keys(goalTexts).filter((session) => senders[session]?.isRunning === true && goalTextIn(mod, session) !== "").map((session) => {
-    const counted = taskCounts[session];
-    const { done, tasks, waitingOnYou } = session === sessions.current.id || counted === undefined ? countsOf(tasksIn(mod, session)) : { ...counted, tasks: counted.total };
-    return {
-      session,
-      title: senderOf2({ session }, "", senders).title,
-      goal: goalTextIn(mod, session),
-      met: tasks === 0 ? "" : `${done} of ${tasks}`,
-      status: waitingOnYou > 0 ? `${waitingOnYou} waits on you` : tasks > 0 && done === tasks ? "done" : "",
-      look: waitingOnYou > 0 ? { color: "claude" } : { color: "success" }
-    };
-  });
-}
-function widthOf2(rows, cell) {
-  return Math.max(0, ...rows.map((row) => cell(row).length));
-}
-function Cell({ width, children }) {
-  return /* @__PURE__ */ h(Box, {
-    width,
-    minWidth: width,
-    flexShrink: 0
-  }, children);
-}
-var sessionsWidget = {
-  id: "sessions",
-  title: "Sessions",
-  areas: [Dashboard],
-  place: { size: "fill" },
-  render: (mod, { columns }) => {
-    const rows = rowsOf(mod);
-    if (rows.length === 0)
-      return;
-    const title = Math.min(widestTitle, widthOf2(rows, (row) => row.title));
-    const met = widthOf2(rows, (row) => row.met);
-    const status = widthOf2(rows, (row) => row.status);
-    const cells = 2 + (met === 0 ? 0 : 1) + (status === 0 ? 0 : 1);
-    const goal = Math.max(1, columns - indent2 - title - met - status - gap * (cells - 1));
-    return /* @__PURE__ */ h(Box, {
-      flexDirection: "column"
-    }, /* @__PURE__ */ h(Text, {
-      bold: true
-    }, "Sessions"), /* @__PURE__ */ h(Box, {
-      flexDirection: "column",
-      paddingLeft: indent2
-    }, rows.map((row) => /* @__PURE__ */ h(Box, {
-      key: `session:${row.session}`,
-      columnGap: gap
-    }, /* @__PURE__ */ h(Cell, {
-      width: title
-    }, /* @__PURE__ */ h(Text, {
-      bold: true,
-      wrap: "truncate-end"
-    }, row.title)), /* @__PURE__ */ h(Cell, {
-      width: goal
-    }, /* @__PURE__ */ h(Text, {
-      wrap: "truncate-end",
-      dimColor: row.goal === ""
-    }, row.goal === "" ? "No goal yet" : row.goal)), met === 0 ? null : /* @__PURE__ */ h(Cell, {
-      width: met
-    }, /* @__PURE__ */ h(Text, null, row.met)), status === 0 ? null : /* @__PURE__ */ h(Cell, {
-      width: status
-    }, /* @__PURE__ */ h(Text, {
-      ...row.look
-    }, row.status))))));
-  }
-};
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/widgets/task.tsx
-function taskWidget(onOpen) {
-  return {
-    id: "active-task",
-    title: "Active task",
-    areas: [Working],
-    place: { size: "fill" },
-    render: (mod) => {
-      const tasks = tasksIn(mod);
-      const active = tasks.filter((task) => stateOf(task) === "active" && mod.state.session.claims[task.id] !== undefined).at(-1);
-      if (active === undefined)
-        return;
-      const { done, tasks: count } = countsOf(tasks);
-      return /* @__PURE__ */ h(Button, {
-        plain: true,
-        key: "open-tasks",
-        onPress: onOpen
-      }, /* @__PURE__ */ h(Text, {
-        wrap: "truncate-end"
-      }, [active.text, `${done} of ${count}`].join(" · ")));
-    }
-  };
-}
-
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/widgets/waiting.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/widgets/waiting.tsx
 function waitingWidget(onOpen) {
   return {
     id: "waiting",
@@ -21045,14 +20189,13 @@ function waitingWidget(onOpen) {
   };
 }
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/src/mod.tsx
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/src/mod.tsx
 var titleOf3 = (item) => current2(item).title;
 var inbox = defineMod({
   name: "inbox",
   state: initialState,
   hotkeys: {
-    toggle: { title: "Show or hide the inbox" },
-    tasks: { title: "Show or hide the session's goal, tasks, and progress" }
+    toggle: { title: "Show or hide the inbox" }
   },
   setup(mod) {
     const store = storeOf(mod);
@@ -21105,40 +20248,22 @@ var inbox = defineMod({
         return current.toast.warning(`The inbox has no item ${id}`);
       return show(current, id, true);
     };
-    const tasks = mod.views.add(tasksView(linked, (key) => tasks.focus(key)));
-    const openTasks = () => tasks.open({ focus: true });
-    const toggleView = async (current, shown, open) => {
-      if (!shown.isShown)
-        return open();
-      closeField(current);
-      await shown.close();
-    };
     const watched = (init) => ({ ...init, render: timed(mod, `the ${init.title} widget`, init.render) });
-    const reload = timed(mod, "reload", () => load(mod).then(() => toastWaiting(mod, linked)));
-    const loaded = startDelivery(mod).then(() => load(mod)).then(() => toastWaiting(mod, linked, true));
+    const reload = timed(mod, "reload", () => load(mod));
+    const loaded = startDelivery(mod).then(() => load(mod));
     fs.onChange({ path: [store.changed, repositoriesPath(store)] }, reload);
     board.onEvent({ message: { channel } }, reload);
-    board.onEvent({ message: { channel: taskChannel } }, timed(mod, "heard a task", (event) => {
-      heard(mod, event);
-      return toastWaiting(mod, linked);
-    }));
     board.onEvent(timed(mod, "heard a mark", (event) => heardMark(mod, event).catch((error) => mod.log(`could not read the Board thread ${event.message?.thread ?? ""} that waits on the person, so Needs you keeps its last copy: ${messageOf(error)}`))));
     loadMarks(mod).catch((error) => mod.log(`could not list the Board threads that wait on the person, so Needs you lists only the ones that change before the next session start: ${messageOf(error)}`));
-    mod.every(renewMs, timed(mod, "renewClaims", () => renewClaims(mod)));
     followProgress(mod);
     fs.onChange({ path: sessionsPath(mod.dataFolder) }, timed(mod, "learnSessions", () => learnSessions(mod)));
-    sessions.current.onSessionStart(timed(mod, "onSessionStart", () => afterNote(mod).then(() => loadAll(mod)).then(() => toastWaiting(mod, linked, true))));
+    sessions.current.onSessionStart(timed(mod, "onSessionStart", () => loadAll(mod)));
     learnSessions(mod);
-    installGates(mod);
     for (const job of inboxTools(loaded, filed))
       mod.use(job);
     const web = mod.use(program({ command: ["inbox", "serve", "--data", mod.dataFolder], isService: true, isWebApp: true }));
     mod.widgets.add(watched(waitingWidget(open)));
-    mod.widgets.add(watched(goalWidget(openTasks)));
-    mod.widgets.add(watched(taskWidget(openTasks)));
-    mod.widgets.add(watched(sessionsWidget));
     mod.hotkeys.toggle.onPress(() => toggle(mod));
-    mod.hotkeys.tasks.onPress(() => toggleView(mod, tasks, openTasks));
     mod.use(slashCommand({ name: "inbox", description: "Show or hide the inbox: the proposals, options, questions, and reports agents bring you", immediate: true, reply: (_, current) => toggle(current) }));
     mod.styles.add({ kind: Paragraph, render: (current, props) => /* @__PURE__ */ h(LinkedBlock, {
       props,
@@ -21172,7 +20297,7 @@ var inbox = defineMod({
   }
 });
 
-// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-jiz86d/release/hooks/register.ts
+// ../../../../private/var/folders/t0/0bwlr70s62g8frgryzv4p4fr0000gn/T/cmod-publish-inbox-VahnSy/release/hooks/register.ts
 function register(addHook, options) {
   registerMod(addHook, inbox, options);
 }

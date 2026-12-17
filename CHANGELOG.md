@@ -4,6 +4,12 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-17
+
+### Removed
+
+- The session goal tool, the task tools (plan, start, finish, drop, wait), the Tasks view and its hotkey, and the goal, task, and Sessions widgets. No agent used them in 14 days. The inbox no longer refuses Claude Code's own checklist tools, and the inbox program deletes the goals folder they left.
+
 ## [0.15.1] - 2026-12-17
 
 ### Fixed

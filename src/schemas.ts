@@ -259,20 +259,6 @@ const delivers = {
 
 const filed = <Schema extends { readonly properties: object }>(schema: Schema) => ({ ...schema, properties: { project, ...schema.properties }, $defs: defs })
 
-const taskId = line('The task id, as plan or read names it.')
-
-const session = { type: 'string', pattern: '^[\\w-]+$' } as const
-
-const plannedTask = {
-  type: 'object',
-  properties: {
-    title: line('What the task does, in one plain line, such as "Move the browser view to cmod 8".'),
-    after: line('The task this one waits for: its id, or the title of a task earlier in this call.'),
-  },
-  required: ['title'],
-  additionalProperties: false,
-} as const
-
 export const schemas = {
   propose: filed(proposalSchema),
   propose_options: filed(optionsSchema),
@@ -297,45 +283,9 @@ export const schemas = {
   read: {
     type: 'object',
     properties: {
-      id: { type: 'string', description: 'One item. Leave id and session out to list every open item.' },
-      session: { ...session, description: "A session id, this session's included: its goal and its tasks, each with the state the user sees." },
+      id: { type: 'string', description: 'One item. Leave id out to list every open item.' },
     },
     additionalProperties: false,
   },
-  goal: { type: 'object', properties: { text: line('What this session is for, in one plain sentence as the user would say it.') }, required: ['text'], additionalProperties: false },
-  plan: {
-    type: 'object',
-    properties: {
-      tasks: { type: 'array', minItems: 1, items: plannedTask, description: 'The tasks to add, in the order to do them.' },
-      template: { type: 'string', pattern: '^[\\w-]+$', description: "A template's name, such as release: its tasks are added after the ones in tasks." },
-    },
-    additionalProperties: false,
-  },
-  start: { type: 'object', properties: { task: taskId }, required: ['task'], additionalProperties: false },
-  finish: {
-    type: 'object',
-    properties: {
-      task: taskId,
-      evidence: {
-        type: 'array',
-        minItems: 1,
-        maxItems: 3,
-        items: { type: 'string', pattern: '\\S', maxLength: longestEvidence, description: `What you ran and what it showed, on one line of at most ${longestEvidence} characters, such as "bun test: 164 pass, 0 fail".` },
-        description: 'How you know the task is done.',
-      },
-    },
-    required: ['task', 'evidence'],
-    additionalProperties: false,
-  },
-  wait: {
-    type: 'object',
-    properties: {
-      task: taskId,
-      on: line('The id of the open inbox item whose answer the task waits for.'),
-    },
-    required: ['task', 'on'],
-    additionalProperties: false,
-  },
-  drop: { type: 'object', properties: { task: taskId, reason: line('Why the task is no longer needed.') }, required: ['task', 'reason'], additionalProperties: false },
   progress: progressInput,
 } as const

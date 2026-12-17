@@ -3,10 +3,9 @@ import { dueIn, failureOf, isScripted, progressPath, setRun, storedProgress, typ
 import { advanced, marksIn, unheard, type Told } from './items/heard.js'
 import { inView, offeredViews, viewHolding, type Here, type ViewId } from './items/board.js'
 import { deliveriesOf, isUnread, ofKind, personOf, repositoryOf, senderOf, type Author, type Deliveries, type Item, type Person, type Sender, type Summary } from './items/item.js'
-import { goalOf, goalTextsIn, leaseEndOf, parseSessionsFile, sendersIn, sessionsPath, taskCountsIn, type SessionsFile } from './items/sessions.js'
+import { leaseEndOf, parseSessionsFile, sendersIn, sessionsPath, type SessionsFile } from './items/sessions.js'
 import { createItem, deliveryStart, readerOf, readIfStored, savedRepositories, storeIn, updateItem, type Check, type Reader, type Reread, type Store } from './items/store.js'
 import type { InboxState } from './state.js'
-import { knownTasks, unblockAnswered } from './tasks.js'
 
 export function author(): Author {
   const { id, agentType } = sessions.current
@@ -75,10 +74,6 @@ async function learnRepositories(mod: Mod<InboxState>): Promise<void> {
   count(mod)
 }
 
-export async function setGoal(mod: Mod<InboxState>, text: string): Promise<void> {
-  await sessions.current.update({ metadata: { goal: text } })
-}
-
 const sessionsFiles = new WeakMap<Mod<InboxState>, { readonly file: SessionsFile | undefined; readonly expiry: Timer | undefined }>()
 
 export async function learnSessions(mod: Mod<InboxState>): Promise<void> {
@@ -98,27 +93,7 @@ function applySessions(mod: Mod<InboxState>, file: SessionsFile | undefined): vo
   const { memory } = mod.state
   const senders = sendersIn(file, now)
   if (JSON.stringify(senders) !== JSON.stringify(memory.senders)) memory.senders = senders
-  const goalTexts = goalTextsIn(file, now)
-  if (JSON.stringify(goalTexts) !== JSON.stringify(memory.goalTexts)) memory.goalTexts = goalTexts
-  const taskCounts = taskCountsIn(file, now)
-  if (JSON.stringify(taskCounts) !== JSON.stringify(memory.taskCounts)) memory.taskCounts = taskCounts
   count(mod)
-}
-
-const surfaced = new WeakMap<Mod<InboxState>, Promise<boolean>>()
-
-export function hasSurfaces(mod: Mod<InboxState>): Promise<boolean> {
-  const known = surfaced.get(mod)
-  if (known !== undefined) return known
-  const read = sessions.current.surfaces().then(
-    (shown) => shown.length > 0,
-    (error: unknown) => {
-      mod.log(`could not read which Claude apps show this session, so it files none of the user's words, refuses no stop, and never starts the inbox program: ${messageOf(error)}`)
-      return false
-    },
-  )
-  surfaced.set(mod, read)
-  return read
 }
 
 const readers = new WeakMap<Mod<InboxState>, Reader>()
@@ -141,7 +116,6 @@ async function remembered(mod: Mod<InboxState>, fresh: Reread): Promise<void> {
   await learnRepositories(mod)
   for (const line of fresh.skipped) mod.log(`skipped ${line}`)
   void deliver(mod)
-  void unblockAnswered(mod)
 }
 
 export function rememberProgress(mod: Mod<InboxState>, progress: Progress): void {
@@ -243,21 +217,12 @@ export function followProgress(mod: Mod<InboxState>): Promise<void> {
   return loadProgress(mod, session)
 }
 
-function loadOwnTasks(mod: Mod<InboxState>): Promise<unknown> {
-  return knownTasks(mod).catch((error: unknown) => mod.log(`could not list this session's tasks, so the inbox keeps the ones read before: ${messageOf(error)}`))
-}
-
 export async function load(mod: Mod<InboxState>): Promise<void> {
-  await Promise.all([readerIn(mod).read().then((fresh) => remembered(mod, fresh)), loadOwnTasks(mod)])
+  await readerIn(mod).read().then((fresh) => remembered(mod, fresh))
 }
 
 export async function loadAll(mod: Mod<InboxState>): Promise<void> {
-  await Promise.all([readerIn(mod).readAll().then((fresh) => remembered(mod, fresh)), followProgress(mod), loadOwnTasks(mod)])
-}
-
-export function goalTextIn(mod: Mod<InboxState>, session: string = sessions.current.id): string {
-  const own = session === sessions.current.id ? goalOf(sessions.current.metadata) : ''
-  return (own === '' ? (mod.state.memory.goalTexts[session] ?? '') : own).trim()
+  await Promise.all([readerIn(mod).readAll().then((fresh) => remembered(mod, fresh)), followProgress(mod)])
 }
 
 export async function ran(argv: readonly string[]): Promise<void> {

@@ -1,17 +1,13 @@
-import { board, fs, messageOf, process, SessionId, sessions, type BoardClaim, type BoardMessage, type Job, type Mod, type Tool } from '../node_modules/@cmodjs/core/mod.js'
+import { messageOf, process, sessions, type Job, type Mod, type Tool } from '../node_modules/@cmodjs/core/mod.js'
 import { tool } from '../node_modules/@cmodjs/core/jobs/tool.js'
-import { author, change, create, find, learnSessions, setGoal, load, personIn, rememberProgress, rename, senderIn, writingProgress, storeOf, itemsIn } from './actions.js'
+import { author, change, create, find, learnSessions, load, personIn, rememberProgress, rename, senderIn, writingProgress, storeOf, itemsIn } from './actions.js'
 import { completeContent, type DeclaredContent } from './completion.js'
 import { progressMarkdown, setProgress } from './progress.js'
-import { parseTemplate, templatePaths, type TemplateTask } from './templates.js'
 import { byNewest, closingOf, current, deliveriesOf, isWithAgent, kinds, revisionNumber, revisionOf, statusOf, type Deliveries, type Item, type Kind } from './items/item.js'
 import { format } from './items/markdown.js'
 import { itemPath, savedServer, type Check } from './items/store.js'
 import { schemas } from './schemas.js'
 import type { InboxState } from './state.js'
-import { goalOf } from './items/sessions.js'
-import { countsOf, fieldsOf, stateOf, taskChannel } from './items/tasks.js'
-import { changed, dropClaim, holderOf, keepClaim, leaseSeconds, knownTasks, taskIn, tasksIn, waitsOnOf } from './tasks.js'
 
 type Input = Record<string, unknown>
 
@@ -41,7 +37,7 @@ function rulebookCheck(mod: Mod<InboxState>, told: string[]): Check {
   return async (id, markdown) => {
     const command = ['rulebook', 'check', `--stdin-file-path=@inbox/${id}.md`]
     const notRun = (why: string) => {
-      told.push(`rulebook did not check this ${id.startsWith('goals/') ? 'task write' : 'item'}, because ${command.join(' ')} ${why}`)
+      told.push(`rulebook did not check this item, because ${command.join(' ')} ${why}`)
     }
     const checked = await process.run(command, { stdin: markdown, cwd: mod.folder, timeoutMs: rulebookMs }).catch((error: unknown) => messageOf(error))
     if (typeof checked === 'string') return notRun(`did not run: ${checked}`)
@@ -178,13 +174,9 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
       const item = await change(mod, input.id, (fresh) => ({ ...fresh, subscribers: fresh.subscribers.filter((each) => each.session !== by.session) }))
       return `This session no longer hears ${item.id}.`
     }),
-    inboxTool('read', "Read one inbox item, with every answer the user gave and the revision each answers, or list every open item when you give no id. An answer is the user's call with that revision in front of them, not a rule for later items. With session, read that session's goal and its tasks, such as to take a planned task of another session with start.", schemas.read, async (input, mod) => {
+    inboxTool('read', "Read one inbox item, with every answer the user gave and the revision each answers, or list every open item when you give no id. An answer is the user's call with that revision in front of them, not a rule for later items.", schemas.read, async (input, mod) => {
       await Promise.all([load(mod), learnSessions(mod)])
-      const { id, session: shown } = input
-      if (shown !== undefined) {
-        if (id !== undefined) throw new Error('Give id to read an item, or session to read a session, never both.')
-        return sessionSummary(mod, shown)
-      }
+      const { id } = input
       const deliveries = deliveriesOf(itemsIn(mod))
       const base = await inboxUrl(mod)
       if (id === undefined)
@@ -197,10 +189,9 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
       const answers = closings.map((closing) => ({ ...numbered(closing), ...('corrections' in closing && closing.corrections !== undefined ? { corrections: closing.corrections.map(numbered) } : {}) }))
       return { ...summaryOf(mod, base, item, deliveries), revision: revisionNumber(revisionOf(item)), content: current(item), answers }
     }),
-    ...goalsTools(inboxTool),
     inboxTool(
       'progress',
-      "Set this session's progress: Markdown blocks the user reads as a card in the chat after each call, with /progress, and on the Tasks view. Write each block as Markdown with the tags replies draw: a <progress value max> bar with its count, a <mark> for a number against its target, a task list, a table, or a sparkline of ▁▂▃▄▅▆▇█ for a number over time. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The card is the user's status display, so call it when a number or a step the user tracks changes, and leave progress out of your replies. The result is the session's whole progress. A block can instead be a script: `{ key, command, interval }` runs the shell command every `interval` seconds, or `\"once\"`, while the session runs, and whatever it prints is the block's Markdown, so a number stays current with no call of yours. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<markdown>'`, sets a script block with `inbox progress <key> --command '<command>' --interval <seconds|once>`, and takes a block away with `inbox progress <key> --remove`.",
+      "Set this session's progress: Markdown blocks the user reads as a card in the chat after each call, and with /progress. Write each block as Markdown with the tags replies draw: a <progress value max> bar with its count, a <mark> for a number against its target, a task list, a table, or a sparkline of ▁▂▃▄▅▆▇█ for a number over time. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The card is the user's status display, so call it when a number or a step the user tracks changes, and leave progress out of your replies. The result is the session's whole progress. A block can instead be a script: `{ key, command, interval }` runs the shell command every `interval` seconds, or `\"once\"`, while the session runs, and whatever it prints is the block's Markdown, so a number stays current with no call of yours. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<markdown>'`, sets a script block with `inbox progress <key> --command '<command>' --interval <seconds|once>`, and takes a block away with `inbox progress <key> --remove`.",
       schemas.progress,
       async (input, mod) => {
         const progress = await writingProgress(mod, () => setProgress(storeOf(mod), rename, sessions.current.id, input['blocks'], input['remove']))
@@ -210,7 +201,6 @@ export function inboxTools(loaded: Promise<void>, shown: (mod: Mod<InboxState>, 
     ),
   ]
 }
-
 
 function deliverable(mod: Mod<InboxState>, ids: readonly string[]): Item[] {
   return ids.map((id) => {
@@ -241,134 +231,4 @@ function summaryOf(mod: Mod<InboxState>, base: string | undefined, item: Item, d
     subscribers: item.subscribers.map((each) => senderIn(mod, item, each).title),
     link: linkOf(mod, base, item),
   }
-}
-
-function standing(mod: Mod<InboxState>): string {
-  const { done, tasks } = countsOf(tasksIn(mod))
-  return `${done} of ${tasks} tasks done.`
-}
-
-async function templateOf(project: string, name: string): Promise<TemplateTask[]> {
-  const paths = templatePaths(project, name)
-  for (const path of paths) if (await fs.exists(path)) return parseTemplate(await fs.read(path), path)
-  throw new Error(`There is no template ${name}. A template is a Markdown task list, such as "- [ ] Run the suite (required)", at ${paths.join(' or ')}.`)
-}
-
-async function taskOf(mod: Mod<InboxState>, id: string): Promise<BoardMessage> {
-  const known = taskIn(mod, id)
-  if (known !== undefined) return known
-  const { message } = await board.thread(id).catch(() => {
-    throw new Error(`There is no task ${id}. Call read with your session id to list your tasks.`)
-  })
-  if (message.task === undefined || message.channel !== taskChannel) throw new Error(`${id} is no task. Call read with your session id to list your tasks.`)
-  return message
-}
-
-function refuseClosed(task: BoardMessage): void {
-  const state = stateOf(task)
-  if (state === 'done') throw new Error(`${task.id} is done already.`)
-  if (state === 'dropped') throw new Error(`${task.id} was dropped: ${fieldsOf(task).reason ?? ''}. Plan a new task instead.`)
-}
-
-function claimOf(mod: Mod<InboxState>, task: BoardMessage, action: string): BoardClaim {
-  refuseClosed(task)
-  const claim = mod.state.session.claims[task.id]
-  if (claim !== undefined) return claim
-  const holder = holderOf(task)
-  if (holder !== undefined) throw new Error(`${task.id} is active in session ${holder}, which took it, so only that session can ${action}.`)
-  throw new Error(`${task.id} is ${stateOf(task)}. Take it with start before you ${action}.`)
-}
-
-function checkWords(mod: Mod<InboxState>, told: string[], words: readonly string[]): Promise<void> {
-  return rulebookCheck(mod, told)(`goals/${sessions.current.id}`, words.map((each) => `- ${each}`).join('\n'))
-}
-
-function taskSummary(task: BoardMessage) {
-  const { needs, result, reason } = fieldsOf(task)
-  const on = waitsOnOf(task)
-  return { id: task.id, title: task.text, state: stateOf(task), ...(needs.length === 0 ? {} : { after: needs }), ...(on === undefined ? {} : { waitsOn: on }), ...(result === null ? {} : { evidence: result.split('\n') }), ...(reason === null ? {} : { reason }) }
-}
-
-async function sessionSummary(mod: Mod<InboxState>, session: string) {
-  const shown = session === sessions.current.id ? sessions.current : await sessions.get(SessionId.parse(session))
-  await knownTasks(mod, session)
-  return { session, goal: goalOf(shown.metadata), tasks: tasksIn(mod, session).map(taskSummary) }
-}
-
-function goalsTools(inboxTool: InboxTool): Job<Tool, InboxState>[] {
-  return [
-    inboxTool('goal', "Set what this session is for, in one plain sentence as the user would say it, when the user names it or it changes. The user reads it on top of the Tasks view, and you read it again after every compaction.", schemas.goal, async (input, mod) => {
-      const text = input.text.trim()
-      await setGoal(mod, text)
-      return `This session's goal is now: ${text}`
-    }),
-    inboxTool(
-      'plan',
-      "Add tasks to this session's list, which the user reads on the Tasks view and you read again after every compaction. Claude Code's checklist is off: plan here instead. A task can wait after another task, named by its id or by the title of a task earlier in the same call. A template adds a list the user or the team keeps, such as release, read from the project's .claude/cmods/inbox/templates/<name>.md first, then the user's ~/.claude/cmods/inbox/templates/<name>.md. A task a template marks required cannot be dropped.",
-      schemas.plan,
-      async (input, mod) => {
-        const { tasks: given = [], template: name } = input
-        if (given.length === 0 && name === undefined) throw new Error('Give tasks, a template, or both.')
-        const fromTemplate = name === undefined ? [] : (await templateOf(sessions.current.project, name)).map((each) => ({ title: each.title, isRequired: each.isRequired, template: name }))
-        const planned = [...given.map((each) => ({ ...each, isRequired: false })), ...fromTemplate]
-        const told: string[] = []
-        await checkWords(mod, told, planned.map((each) => each.title))
-        const session = sessions.current.id
-        const added: BoardMessage[] = []
-        for (const each of planned) {
-          const after = 'after' in each ? each.after : undefined
-          const need = after === undefined ? undefined : (added.find((task) => task.text === after)?.id ?? (await taskOf(mod, after)).id)
-          const labels = { session, ...('template' in each ? { template: each.template, ...(each.isRequired ? { required: 'true' } : {}) } : {}) }
-          const { task } = await board.tasks.create(taskChannel, { text: each.title, labels, needs: need === undefined ? [] : [need] })
-          changed(mod, task)
-          added.push(task)
-        }
-        return withTold(`Planned ${added.map((each) => `${each.id}: ${each.text}${each.labels['required'] === 'true' ? ' (required)' : ''}`).join('; ')}. Take a task with start before you work on it.`, told)
-      },
-    ),
-    inboxTool('start', "Take a planned task before you work on it, in this session's list or another session's, so parallel sessions split one plan. The task shows active until you finish, wait, or drop it, and your turn cannot end while a task you took is active.", schemas.start, async (input, mod) => {
-      const task = await taskOf(mod, input.task)
-      refuseClosed(task)
-      if (mod.state.session.claims[task.id] !== undefined) throw new Error(`${task.id} is active already in this session.`)
-      const claim = await board.tasks.claim(task.id, { lease: leaseSeconds })
-      if (claim === null) throw new Error(`${task.id} could not be taken. Call read with your session id to see its state.`)
-      keepClaim(mod, claim)
-      return `Started ${task.id}: ${task.text}. Before you stop, finish it with its evidence, wait on the user's answer, or drop it.`
-    }),
-    inboxTool('finish', 'Mark an active task done, with the evidence that shows it works.', schemas.finish, async (input, mod) => {
-      const task = await taskOf(mod, input.task)
-      const claim = claimOf(mod, task, 'finish it')
-      const told: string[] = []
-      await checkWords(mod, told, input.evidence)
-      changed(mod, await board.tasks.complete(claim, input.evidence.join('\n')))
-      dropClaim(mod, task.id)
-      return withTold(`Finished ${task.id}: ${task.text}. ${standing(mod)}`, told)
-    }),
-    inboxTool('wait', "Make a task wait on an open inbox item while you need the user's answer. A task that waits on you lets your turn end, and is planned again once the user answers, so take it again with start. Wait on the item you filed to ask, never in the chat.", schemas.wait, async (input, mod) => {
-      const { on } = input
-      const item = find(mod, on)
-      const status = statusOf(item, personIn(mod, item))
-      if (status !== 'open') throw new Error(`${on} is ${status}, so no answer is left to wait for.`)
-      if (isWithAgent(item, personIn(mod, item))) throw new Error(`The user requested changes to ${on}, so it waits on you. Revise it, then wait on it.`)
-      const task = await taskOf(mod, input.task)
-      const claim = claimOf(mod, task, 'make it wait')
-      await board.label(task.id, { set: { waits: on } })
-      changed(mod, await board.tasks.block(claim, `waits on the user's answer to ${on}`, { kind: 'answer' }))
-      dropClaim(mod, task.id)
-      const reached = item.subscribers.some((each) => each.session === sessions.current.id) ? '' : ` This session does not hear ${on}, so call subscribe on it to get the answer here.`
-      return `${task.id} waits on you now, and your turn may end. The answer to ${on} arrives as a prompt, and ${task.id} is planned again.${reached}`
-    }),
-    inboxTool('drop', 'Drop a task that is no longer needed, with the reason. A task its template marks required cannot be dropped: finish it.', schemas.drop, async (input, mod) => {
-      const task = await taskOf(mod, input.task)
-      refuseClosed(task)
-      const holder = holderOf(task)
-      if (holder !== undefined && holder !== sessions.current.id) throw new Error(`${task.id} is active in session ${holder}, which took it, so only that session can drop it.`)
-      if (task.labels['required'] === 'true') throw new Error(`${task.id} is required by the template ${task.labels['template'] ?? ''}, so it cannot be dropped. Finish it with its evidence.`)
-      const told: string[] = []
-      await checkWords(mod, told, [input.reason])
-      changed(mod, await board.tasks.cancel(task.id, input.reason))
-      dropClaim(mod, task.id)
-      return withTold(`Dropped ${task.id}: ${task.text}. ${standing(mod)}`, told)
-    }),
-  ]
 }
