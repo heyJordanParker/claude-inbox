@@ -711,3 +711,22 @@ test('an item stored before ideas were refused a Board file link still reads as 
   expect(thread.message.text).toContain('](attachment:6649fe37-f812)')
   await expect(filed(linking)).rejects.toThrow('An idea cannot link a Board file with attachment:')
 })
+
+test('a thread root carries unread, snoozed, and removed while each holds, and drops removed after a new revision', () => {
+  const item = itemOf(proposal, 'labelled')
+  const link = 'http://127.0.0.1/items/labelled'
+  const now = Date.parse('2026-12-17T12:00:00.000Z')
+  const stateOf = (person: Person, shown: Item = item) => {
+    const { unread, snoozed, removed } = boardThreadOf(shown, person, {}, {}, {}, link, now).message.labels
+    return { unread, snoozed, removed }
+  }
+
+  expect(stateOf(nobody(item))).toEqual({ unread: 'yes', snoozed: undefined, removed: undefined })
+  expect(stateOf({ ...nobody(item), lastRead: 0 })).toEqual({ unread: undefined, snoozed: undefined, removed: undefined })
+  expect(stateOf({ ...nobody(item), lastRead: 0, snoozedUntil: '2026-12-17T13:00:00.000Z' }).snoozed).toBe('2026-12-17T13:00:00.000Z')
+  expect(stateOf({ ...nobody(item), lastRead: 0, snoozedUntil: '2026-12-17T11:00:00.000Z' }).snoozed).toBeUndefined()
+  const removedPerson = { ...nobody(item), lastRead: 0, removedAt: '2026-12-17T11:30:00.000Z' }
+  expect(stateOf(removedPerson).removed).toBe('2026-12-17T11:30:00.000Z')
+  const revised = { ...item, revisions: [...item.revisions, { ...origin, content: proposal, at: '2026-12-17T11:45:00.000Z' }] }
+  expect(stateOf(removedPerson, revised)).toEqual({ unread: 'yes', snoozed: undefined, removed: undefined })
+})

@@ -4,6 +4,12 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-17
+
+### Added
+
+- Each inbox item's Board thread carries `unread=yes`, `snoozed=<until>`, and `removed=<at>` while each holds, so a saved Board filter lists the same items as the browser inbox and shows which are unread. A new revision clears `removed`, and the thread's labels update when a snooze ends.
+
 ## [0.16.0] - 2026-12-17
 
 ### Removed
