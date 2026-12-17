@@ -1,6 +1,6 @@
 import type { BoardEvent, BoardMessage, InterfaceMethods } from '../node_modules/@cmodjs/core/mod.js'
 
-type Task = { state: string; needs: string[]; claim: { actor: string; until: string } | null; blocked: { kind: string | null; reason: string } | null; result: string | null; reason: string | null; epoch: number }
+type Task = { state: string; for: string | null; needs: string[]; claim: { actor: string; until: string } | null; blocked: { kind: string | null; reason: string } | null; result: string | null; reason: string | null; epoch: number }
 
 type Proof = { readonly epoch: number; readonly token: string }
 
@@ -21,6 +21,8 @@ export function fakeBoard(now: () => number = Date.now) {
   }
   const claimOf = (message: BoardMessage & { task: Task }) => ({ task: view(message), epoch: message.task.epoch, token: `token-${message.task.epoch}`, until: message.task.claim?.until ?? '' })
   const listed = { count: 0 }
+  const replies: BoardMessage[] = []
+  const refusing: { reply?: string } = {}
   const woken: (BoardMessage & { task: Task })[] = []
   const wakeDependents = () => {
     for (const each of messages.values())
@@ -33,7 +35,7 @@ export function fakeBoard(now: () => number = Date.now) {
     tasksCreate: (as, target, input) => {
       const given = typeof input === 'object' ? input : {}
       const id = `t${++next}`
-      const task: Task = { state: 'ready', needs: [...(given.needs ?? [])], claim: null, blocked: null, result: null, reason: null, epoch: 0 }
+      const task: Task = { state: 'ready', for: given.for ?? null, needs: [...(given.needs ?? [])], claim: null, blocked: null, result: null, reason: null, epoch: 0 }
       task.state = settled(task)
       const at = new Date(now() + next).toISOString()
       const message = { id, channel: typeof target === 'string' ? target : '', text: given.text ?? '', re: null, replyTo: null, thread: id, labels: { ...(given.labels ?? {}) }, reactions: {}, by: { actor: actorOf(as), principal: 'person', profile: as }, noSync: false, createdAt: at, editedAt: null, deleted: false, attachments: [], links: [], version: 1, revision: 0, author: { kind: 'agent', handle: as ?? 'person', name: as ?? 'person', avatar: null }, task }
@@ -43,7 +45,7 @@ export function fakeBoard(now: () => number = Date.now) {
     tasksList: (_as, query) => {
       listed.count += 1
       const wanted = (query?.label ?? {}) as Record<string, string>
-      const tasks = [...messages.values()].filter((each) => (query?.channel === undefined || each.channel === query.channel) && Object.entries(wanted).every(([key, value]) => each.labels[key] === value))
+      const tasks = [...messages.values()].filter((each) => (query?.channel === undefined || each.channel === query.channel) && (query?.state === undefined || each.task.state === query.state) && (query?.for === undefined || each.task.for === query.for) && Object.entries(wanted).every(([key, value]) => each.labels[key] === value))
       return { tasks: tasks.map(view), cursor: null }
     },
     tasksClaim: (as, target, options) => {
@@ -85,6 +87,19 @@ export function fakeBoard(now: () => number = Date.now) {
       Object.assign(message.task, { blocked: null, state: settled(message.task) })
       return view(message)
     },
+    tasksAssign: (_as, id, actor) => {
+      const message = taskOf(id)
+      message.task.for = actor
+      return view(message)
+    },
+    reply: (as, id, input) => {
+      if (refusing.reply !== undefined) throw new Error(refusing.reply)
+      const root = taskOf(id)
+      const text = typeof input === 'string' ? input : input.text
+      const reply = { ...view(root), id: `${id}-r${++next}`, text, re: id, labels: {}, by: { actor: actorOf(as), principal: 'person', profile: as }, author: { kind: as === null ? 'person' : 'agent', handle: as ?? 'person', name: as ?? 'person', avatar: null }, createdAt: new Date(now() + next).toISOString(), task: undefined } as unknown as BoardMessage
+      replies.push(reply)
+      return reply
+    },
     tasksCancel: (_as, id, reason) => {
       const message = taskOf(id)
       Object.assign(message.task, { state: 'canceled', claim: null, reason })
@@ -96,10 +111,10 @@ export function fakeBoard(now: () => number = Date.now) {
       for (const key of change.unset ?? []) delete message.labels[key]
       return { ok: true }
     },
-    thread: (_as, id) => ({ message: view(taskOf(id)), replies: [], cursor: '' }),
+    thread: (_as, id) => ({ message: view(taskOf(id)), replies: replies.filter((each) => each.re === id), cursor: '' }),
   }
   let emit: (event: BoardEvent) => unknown = () => undefined
-  const changing = ['tasksCreate', 'tasksClaim', 'tasksRenew', 'tasksComplete', 'tasksBlock', 'tasksUnblock', 'tasksCancel', 'label'] as const
+  const changing = ['tasksCreate', 'tasksClaim', 'tasksRenew', 'tasksComplete', 'tasksBlock', 'tasksUnblock', 'tasksAssign', 'tasksCancel', 'label'] as const
   for (const name of changing) {
     const method = methods[name] as ((...args: never[]) => unknown) | undefined
     if (method === undefined) continue
@@ -115,5 +130,5 @@ export function fakeBoard(now: () => number = Date.now) {
     })
   }
   const connect = (to: (event: BoardEvent) => unknown) => void (emit = to)
-  return { methods, messages, connect, listed, provider: { name: 'cmod/Board' as const, mod: 'cmod', program: 'cmod', methods } }
+  return { methods, messages, replies, refusing, connect, listed, provider: { name: 'cmod/Board' as const, mod: 'cmod', program: 'cmod', methods } }
 }

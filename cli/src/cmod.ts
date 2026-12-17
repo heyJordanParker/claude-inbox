@@ -6,8 +6,9 @@ import { listeningOf } from '../../node_modules/@cmodjs/core/runtime/interfaces.
 import { person } from '../../src/items/board.js'
 import { factsOf, type SessionsFacts } from '../../src/items/sessions.js'
 import { taskChannel, type TaskMessage } from '../../src/items/tasks.js'
+import type { MarkBoard, MarkEvent } from '../../src/items/marks.js'
 import { run } from './disk.js'
-import type { CmodCall, Provide, SessionChange, Sessions, SessionTasks } from './server.js'
+import type { CmodCall, Marks, Provide, SessionChange, Sessions, SessionTasks } from './server.js'
 
 export const cmodStore = `${process.env['XDG_DATA_HOME'] || `${homedir()}/.local/share`}/cmod`
 
@@ -59,6 +60,26 @@ export const cmodTasks: SessionTasks = {
   },
   onTask(listener) {
     const client = hearServe<{ readonly type?: string; readonly message?: TaskMessage }>([listeningOf('cmod/Board', 'on', 'Event', [], { message: { channel: taskChannel } })], (event) => (event === undefined ? listener(undefined) : event.type?.startsWith('task.') === true && event.message !== undefined ? listener(event.message) : undefined), (error) => console.error('inbox serve hears no task change from cmod serve, so the Sessions widget keeps the task counts read before:', error))
+    return { close: () => client.close() }
+  },
+}
+
+const asPerson = async <Answer,>(method: string, ...params: readonly unknown[]): Promise<Answer> => (await (await connected()).call('cmod/Board', method, [null, ...params])) as Answer
+
+const markBoard: MarkBoard = {
+  tasksList: (query) => asPerson('tasksList', query),
+  thread: (id) => asPerson('thread', id),
+  label: (id, change) => asPerson('label', id, change),
+  tasksUnblock: (id) => asPerson('tasksUnblock', id),
+  tasksAssign: (id, actor) => asPerson('tasksAssign', id, actor),
+  tasksBlock: (id, reason, options) => asPerson('tasksBlock', id, reason, options),
+  reply: (id, input) => asPerson('reply', id, input),
+}
+
+export const cmodMarks: Marks = {
+  board: markBoard,
+  onEvent(listener) {
+    const client = hearServe<MarkEvent>([listeningOf('cmod/Board', 'on', 'Event', [], {})], (event) => listener(event), (error) => console.error('inbox serve hears no Board event from cmod serve, so Needs you keeps the threads that waited on the person before:', error))
     return { close: () => client.close() }
   },
 }

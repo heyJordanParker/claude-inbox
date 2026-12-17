@@ -6,11 +6,12 @@ import { summaryOf, type Item, type Person, type PersonFiles, type Senders, type
 import { pageDocument } from '../../src/items/pages.js'
 import { itemOf, itemPath, type Changed, type Store } from '../../src/items/store.js'
 import { drawingAt } from '../../src/items/tree.js'
+import { answerMark, type Mark, type MarkBoard } from '../../src/items/marks.js'
 import type { Outbox, Pending } from './outbox.js'
 
-export type Listed = { readonly items: readonly Summary[]; readonly person: PersonFiles; readonly repositories: Readonly<Record<string, string>>; readonly senders: Senders }
+export type Listed = { readonly items: readonly Summary[]; readonly person: PersonFiles; readonly repositories: Readonly<Record<string, string>>; readonly senders: Senders; readonly marks: readonly Mark[] }
 
-export type Change = Omit<Changed, 'items'> & { readonly items: readonly Summary[]; readonly senders: Senders }
+export type Change = Omit<Changed, 'items'> & { readonly items: readonly Summary[]; readonly senders: Senders; readonly marks: readonly Mark[] }
 
 type Answered = { readonly person: Person }
 
@@ -27,6 +28,8 @@ export type InboxMethods = {
   snooze(id: string, until: string | null): Answered
   remove(id: string): Answered
   outbox(): { readonly pending: readonly Pending[] }
+  marks(): readonly Mark[]
+  answerMark(thread: string, text: string): { readonly answered: string }
 }
 
 declare module 'claude-code' {
@@ -46,6 +49,8 @@ export type Shelf = {
   senders(): Senders
   repositoryIn(project: string): Promise<string>
   readonly outbox: Outbox
+  marks(): readonly Mark[]
+  readonly markBoard?: MarkBoard
 }
 
 export class Refusal extends Error {
@@ -95,7 +100,7 @@ function notePlaceOf(path: unknown, revision: unknown): { readonly path: string;
   return { path, revision }
 }
 
-export function inboxOf({ store, items, person, senders, repositoryIn, outbox }: Shelf): Inbox {
+export function inboxOf({ store, items, person, senders, repositoryIn, outbox, marks, markBoard }: Shelf): Inbox {
   const found = async (id: unknown): Promise<Item> => {
     if (typeof id !== 'string' || !(await store.disk.exists(itemPath(store, id)))) throw new Refusal(404, `The inbox has no item ${String(id)}.`)
     return itemOf(store, id)
@@ -106,7 +111,7 @@ export function inboxOf({ store, items, person, senders, repositoryIn, outbox }:
       const shown = [...items().values()]
       const projects = [...new Set([...shown.map((item) => item.project), ...(typeof project === 'string' ? [project] : [])])]
       const repositories = Object.fromEntries(await Promise.all(projects.map(async (each) => [each, await repositoryIn(each)] as const)))
-      return { items: shown.map(summaryOf), person: Object.fromEntries(person()), repositories, senders: senders() }
+      return { items: shown.map(summaryOf), person: Object.fromEntries(person()), repositories, senders: senders(), marks: marks() }
     },
     async item(id) {
       return (typeof id === 'string' ? items().get(id) : undefined) ?? found(id)
@@ -162,6 +167,17 @@ export function inboxOf({ store, items, person, senders, repositoryIn, outbox }:
     },
     async outbox() {
       return { pending: outbox.pending() }
+    },
+    async marks() {
+      return marks()
+    },
+    async answerMark(thread, text) {
+      const mark = marks().find((each) => each.id === thread)
+      if (mark === undefined) throw new Refusal(404, `No thread ${String(thread)} waits on the person.`)
+      if (typeof text !== 'string' || text.trim() === '') throw new Refusal(400, '"text" must be the answer\'s words.')
+      if (markBoard === undefined) throw new Refusal(503, 'inbox serve is not connected to cmod serve, so it answers no Board thread.')
+      await answerMark(markBoard, mark, text.trim())
+      return { answered: mark.id }
     },
   }
 }

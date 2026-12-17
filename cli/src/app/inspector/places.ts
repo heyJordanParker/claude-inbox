@@ -7,7 +7,7 @@ export type Place = { key: string; kind: 'view' | 'channel'; name: string; to: s
 
 /** The inbox's own views: the activity of every project, filtered by the labels each item carries. */
 export const inboxViews = [
-  { name: 'Needs you', to: '/activity?label=status%3Dopen&label=kind%3Dproposal%7Coptions%7Cquestion' },
+  { name: 'Needs you', to: '/activity?label=status%3Dopen&label=kind%3Dproposal%7Coptions%7Cquestion%7Cmark' },
   { name: 'Reports', to: '/activity?label=status%3Dopen&label=kind%3Dreport' },
   { name: 'Archive', to: '/activity?label=status%3Danswered%7Cwithdrawn%7Cdelivered%7Cunfollowed' },
 ] as const

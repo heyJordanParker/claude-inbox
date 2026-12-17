@@ -364,7 +364,7 @@ test('a running session with a goal in sessions.json lists on the Sessions widge
   const sessionsListed: string[] = []
   const methods = mod.board.methods as { tasksList: NonNullable<typeof mod.board.methods.tasksList> }
   const list = methods.tasksList
-  methods.tasksList = (as, query) => (sessionsListed.push(String((query?.label as Record<string, string> | undefined)?.['session'])), list(as, query))
+  methods.tasksList = (as, query) => (query?.channel === 'inbox-tasks' && sessionsListed.push(String((query.label as Record<string, string> | undefined)?.['session'])), list(as, query))
   await mod.start()
   await mod.settle()
 

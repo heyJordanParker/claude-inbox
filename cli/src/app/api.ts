@@ -1,10 +1,11 @@
 import type { Given } from '../../../src/items/answers.js'
 import type { Item, Note, Person, PersonFiles, Senders, Summary } from '../../../src/items/item.js'
 import type { Changed } from '../../../src/items/store.js'
+import type { Mark } from '../../../src/items/marks.js'
 
-export type Listed = { readonly items: readonly Summary[]; readonly person: PersonFiles; readonly repositories: Readonly<Record<string, string>>; readonly senders: Senders; readonly build: string }
+export type Listed = { readonly items: readonly Summary[]; readonly person: PersonFiles; readonly repositories: Readonly<Record<string, string>>; readonly senders: Senders; readonly marks: readonly Mark[]; readonly build: string }
 
-export type ChangedEvent = Omit<Changed, 'items'> & { readonly items: readonly Summary[]; readonly senders: Senders }
+export type ChangedEvent = Omit<Changed, 'items'> & { readonly items: readonly Summary[]; readonly senders: Senders; readonly marks: readonly Mark[] }
 
 export type Connection = 'connected' | 'reconnecting' | 'moved'
 
@@ -43,6 +44,7 @@ function waited(failures: number): Promise<void> {
 export const api = {
   items: () => call<readonly Item[]>('/api/items'),
   item: (id: string) => call<Item>(`/api/items/${id}`),
+  answerMark: (thread: string, text: string) => call<{ readonly answered: string }>(`/api/marks/${encodeURIComponent(thread)}/answer`, { method: 'POST', body: { text } }),
   answer: (id: string, seen: number, given: Given) => call<{ readonly person: Person; readonly isUnheard: boolean }>(`/api/items/${id}/answer`, { method: 'POST', body: { seen, ...given } }),
   setNote: (id: string, path: string, revision: number, words: string, base: number) => call<{ readonly person: Person }>(`/api/items/${id}/notes`, { method: 'PUT', body: { path, revision, words, base, from: 'browser' }, keepalive: true }),
   dropNote: (id: string, note: Note) => call<{ readonly person: Person }>(`/api/items/${id}/notes`, { method: 'DELETE', body: { path: note.path, revision: note.revision, ...(note.kept === undefined ? {} : { kept: note.kept.from }) } }),

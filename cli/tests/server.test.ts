@@ -341,7 +341,7 @@ test("every frame names each item's sessions by the title cmod lists now, and a 
   titles = { planner: { title: 'billing planning', color: 'green' } }
   sessionsChanged()
 
-  await heard('event: changed\ndata: {"items":[],"person":{},"gone":{"items":[],"person":[]},"senders":{"planner":{"title":"billing planning","color":"green"}}}')
+  await heard('event: changed\ndata: {"items":[],"person":{},"gone":{"items":[],"person":[]},"senders":{"planner":{"title":"billing planning","color":"green"}},"marks":[]}')
 })
 
 test('a session change reads only the session cmod names, and only when an item names it, so a session starting lists no sessions', async () => {
@@ -500,7 +500,7 @@ test('every frame says whether each session runs, so a session that stops moves 
   titles = { planner: { title: 'schema planning', color: 'purple', isRunning: false } }
   sessionsChanged()
 
-  await heard('event: changed\ndata: {"items":[],"person":{},"gone":{"items":[],"person":[]},"senders":{"planner":{"title":"schema planning","color":"purple","isRunning":false}}}')
+  await heard('event: changed\ndata: {"items":[],"person":{},"gone":{"items":[],"person":[]},"senders":{"planner":{"title":"schema planning","color":"purple","isRunning":false}},"marks":[]}')
 })
 
 test('GET /api/items answers every item whole, so the tab opens any item from memory', async () => {

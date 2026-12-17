@@ -2,9 +2,10 @@ import { BoardError, type Board, type BoardEventView, type InboxEventView, type 
 import { readTo, removedAt, snoozedUntil, unreadFrom } from '../../../src/items/answers.js'
 import { itemIdOf, labelStatusOf, matches, threadIdOf } from '../../../src/items/board.js'
 import { deliveriesOf, isUnread, personOf, revisedAt, revisionOf, senderOf, statusOf, type Answer, type Deliveries, type Item, type Person, type PersonFiles, type Senders, type Summary } from '../../../src/items/item.js'
+import type { Mark, Post } from '../../../src/items/marks.js'
 import { api, follow, type Connection, type Listed } from './api.js'
 
-export type Shelf = { readonly items: readonly Summary[]; readonly person: PersonFiles; readonly repositories: Readonly<Record<string, string>>; readonly senders: Senders }
+export type Shelf = { readonly items: readonly Summary[]; readonly person: PersonFiles; readonly repositories: Readonly<Record<string, string>>; readonly senders: Senders; readonly marks: readonly Mark[] }
 
 type Pending = Awaited<ReturnType<typeof api.outbox>>['pending'][number]
 
@@ -70,6 +71,39 @@ export function threadOfItem(item: Summary, shelf: Shelf, deliveries: Deliveries
   const withdrawn = item.withdrawal === undefined ? [] : [message(`${root}/w`, `Withdrawn: ${item.withdrawal.words}`, {}, item.withdrawal.by.session, item.withdrawal.at, root)]
   const waiting = pending.map((each) => message(`${root}/o/${each.reply.id}`, each.reply.text, { ...each.reply.labels, outbox: 'pending' }, null, each.at, root))
   return { message: rootMessage, replies: [...answers, ...withdrawn].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).concat(waiting), cursor: '' }
+}
+
+export const markLabels = (mark: Mark) => ({ kind: 'mark', status: 'open', project: mark.channel, session: mark.ownerName })
+
+export function threadOfMark(mark: Mark): ThreadView {
+  const message = (id: string, post: Post, labels: Record<string, string>, re: string | null): MessageView =>
+    ({
+      id,
+      channel: mark.channel,
+      text: post.text,
+      re,
+      replyTo: null,
+      thread: mark.id,
+      labels,
+      reactions: {},
+      by: { actor: `${you}+${post.by}`, principal: you, profile: post.by },
+      noSync: false,
+      origin: null,
+      from: null,
+      createdAt: post.at,
+      editedAt: null,
+      deleted: false,
+      undelivered: {},
+      attachments: [],
+      links: [],
+      version: at(mark.at),
+      revision: 0,
+      author: { kind: 'agent' as const, handle: post.by, name: post.by, avatar: null },
+      blocks: [],
+    }) as MessageView
+  const root = message(mark.id, { text: mark.question, by: mark.ownerName, at: mark.at }, markLabels(mark), null)
+  const posts = [message(`${mark.id}/first`, mark.first, {}, mark.id), ...(mark.latest === undefined ? [] : [message(`${mark.id}/latest`, mark.latest, {}, mark.id)])]
+  return { message: root, replies: posts, cursor: '' }
 }
 
 function isInInbox(item: Summary, person: Person): boolean {
@@ -188,7 +222,22 @@ export function inboxBoard(): Inbox {
         : { type: 'inbox.removed', cursor: String(++cursor), version: Number.MAX_SAFE_INTEGER, thread: id, message: null, reader: you }
       for (const listener of inboxListeners) listener(event)
     }
-    for (const id of [...shown.keys()]) if (!seen.has(id)) shown.delete(id)
+    for (const mark of next.marks) {
+      seen.add(mark.id)
+      const thread = threadOfMark(mark)
+      const threadKey = JSON.stringify(mark)
+      if (shown.get(mark.id)?.threadKey === threadKey) continue
+      shown.set(mark.id, { thread, threadKey, inboxKey: threadKey, inInbox: false })
+      for (const each of [thread.message, ...thread.replies]) for (const listener of boardListeners) listener(posted(each))
+    }
+    for (const [id, each] of [...shown]) {
+      if (seen.has(id)) continue
+      shown.delete(id)
+      if (itemIdOf(id) !== undefined) continue
+      const { message } = each.thread
+      const left = { ...message, labels: { ...message.labels, status: 'answered' }, version: Date.now() } as MessageView
+      for (const listener of boardListeners) listener(posted(left))
+    }
     tellShelf()
   }
 
@@ -229,7 +278,7 @@ export function inboxBoard(): Inbox {
       const freshPeople = Object.entries(changed.person).filter(([id, each]) => !isSame(now.person[id], each))
       const person = freshPeople.length === 0 && changed.gone.person.length === 0 ? now.person : Object.fromEntries(Object.entries({ ...now.person, ...Object.fromEntries(freshPeople) }).filter(([id]) => !changed.gone.person.includes(id)))
       const isItemsSame = changed.items.length === 0 && changed.gone.items.length === 0
-      take({ ...now, items: isItemsSame ? now.items : [...items.values()], person, senders: isSame(now.senders, changed.senders) ? now.senders : changed.senders })
+      take({ ...now, items: isItemsSame ? now.items : [...items.values()], person, senders: isSame(now.senders, changed.senders) ? now.senders : changed.senders, marks: isSame(now.marks, changed.marks) ? now.marks : changed.marks })
       void refreshOutbox()
       const stale = changed.items.filter((item) => wholes.get(item.id)?.updatedAt !== item.updatedAt)
       if (stale.length > 0) void Promise.all(stale.map((item) => api.item(item.id))).then(keepWhole, () => {})
@@ -325,7 +374,7 @@ export function inboxBoard(): Inbox {
     }),
     thread: async (id: string) => {
       await loaded
-      const thread = shown.get(threadIdOf(held(id).id))?.thread
+      const thread = (shown.get(id) ?? shown.get(threadIdOf(held(id).id)))?.thread
       if (thread === undefined) throw new BoardError('not_found', `The inbox has no thread ${id}.`, 404)
       return thread
     },

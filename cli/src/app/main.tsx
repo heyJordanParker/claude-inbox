@@ -12,6 +12,7 @@ import { App } from './inspector/App.tsx'
 import { toast } from './inspector/chrome.ts'
 import { here, navigate } from './inspector/nav.tsx'
 import { ItemBody, ItemComposer, type ItemActions } from './item.js'
+import { MarkComposer } from './mark.js'
 import './inspector/style.css'
 
 const inbox = inboxBoard()
@@ -193,9 +194,15 @@ const ItemPart = memo(function ItemPart({ id, part }: { readonly id: string; rea
   return <ItemBody {...drawn} />
 })
 
+const MarkPart = memo(function MarkPart({ thread }: { readonly thread: string }): ReactNode {
+  const mark = useShelfPart((shelf) => shelf.marks.find((each) => each.id === thread))
+  return mark === undefined ? null : <MarkComposer thread={mark.id} />
+})
+
 function drawItem(thread: string): { readonly root: ReactNode; readonly composer: ReactNode } | null {
   const id = itemIdOf(thread)
-  return id === undefined ? null : { root: <ItemPart id={id} part="root" />, composer: <ItemPart id={id} part="composer" /> }
+  if (id === undefined) return inbox.shelf()?.marks.some((mark) => mark.id === thread) === true ? { root: null, composer: <MarkPart thread={thread} /> } : null
+  return { root: <ItemPart id={id} part="root" />, composer: <ItemPart id={id} part="composer" /> }
 }
 
 function done(threads: string[]): void {

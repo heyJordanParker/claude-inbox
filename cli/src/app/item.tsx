@@ -76,7 +76,7 @@ type WordsFormProps = {
   readonly ref?: Ref<HTMLTextAreaElement>
 }
 
-function WordsForm({ id, label, words, placeholder, submit, hint, onSend, onCancel, autoFocus = false, ref }: WordsFormProps): ReactNode {
+export function WordsForm({ id, label, words, placeholder, submit, hint, onSend, onCancel, autoFocus = false, ref }: WordsFormProps): ReactNode {
   const [text, setText] = useState(words)
   const send = async () => {
     const draft = text

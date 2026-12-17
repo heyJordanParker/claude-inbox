@@ -8,7 +8,9 @@ import { createItem, storeIn } from '../../src/items/store.js'
 import { buildApp } from '../build.ts'
 import { disk } from '../src/disk.js'
 import type { Change, Inbox } from '../src/inbox.js'
-import type { Provide } from '../src/server.js'
+import type { Marks, Provide } from '../src/server.js'
+import { marksOf, type MarkBoard, type MarkMessage, type MarkThread } from '../../src/items/marks.js'
+import { fakeBoard } from '../../tests/board.js'
 
 await buildApp()
 
@@ -35,7 +37,7 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
 })
 
-async function started() {
+async function started(marks?: Marks) {
   const root = mkdtempSync(join(tmpdir(), 'inbox-interface-test-'))
   cleanups.push(() => rmSync(root, { recursive: true, force: true }))
   const project = join(root, 'project')
@@ -56,7 +58,7 @@ async function started() {
   const senders = { planner: { title: 'schema planning' } }
   let listAgain: (change: undefined) => unknown = () => undefined
   const sessions = { onChange: (listener: (change: undefined) => unknown) => ((listAgain = listener), { close: () => undefined }), sender: async () => senders }
-  const serving = await serve({ store, port: 0, senders: async () => senders, repositoryOf: async (each) => `${each}/.git`, provide, sessions })
+  const serving = await serve({ store, port: 0, senders: async () => senders, repositoryOf: async (each) => `${each}/.git`, provide, sessions, ...(marks === undefined ? {} : { marks }) })
   cleanups.push(() => serving.stop())
   await listAgain(undefined)
   const route = async (path: string, method = 'GET', body?: unknown): Promise<unknown> => {
@@ -89,4 +91,48 @@ test('inbox/Inbox answers what the HTTP routes answer', async () => {
   const answered = await inbox.answer(id, 0, { kind: 'approve' })
   expect(answered.person.answers.map((each) => each.kind)).toEqual(['approve'])
   expect((await answeredChange).person[id]).toEqual(answered.person)
+})
+
+function personBoard() {
+  const fake = fakeBoard()
+  const call = (name: keyof typeof fake.methods) => fake.methods[name] as unknown as (...args: unknown[]) => unknown
+  const board: MarkBoard = {
+    tasksList: async (query) => (await call('tasksList')(null, query)) as { tasks: MarkMessage[]; cursor: string | null },
+    thread: async (id) => (await call('thread')(null, id)) as MarkThread,
+    label: async (id, change) => call('label')(null, id, change),
+    tasksUnblock: async (id) => call('tasksUnblock')(null, id),
+    tasksAssign: async (id, actor) => call('tasksAssign')(null, id, actor),
+    tasksBlock: async (id, reason, options) => call('tasksBlock')(null, id, reason, options),
+    reply: async (id, input) => call('reply')(null, id, input),
+  }
+  const blocked = async (text: string, owner: string) => {
+    const { task } = (await call('tasksCreate')(owner, owner, { text, labels: { owner } })) as { task: MarkMessage }
+    await call('tasksBlock')(owner, task.id, `${text}?`, { kind: 'jordan' })
+    await call('tasksAssign')('project-manager', task.id, 'person')
+    return task.id
+  }
+  return { fake, board, blocked, marks: { board, onEvent: () => ({ close: () => undefined }) } satisfies Marks }
+}
+
+test('inbox/Inbox lists the same marks the Sidebar lists, and its answerMark makes the same four calls', async () => {
+  const { fake, board, blocked, marks } = personBoard()
+  const login = await blocked('Will you run /login on dev-nbg-1', 'dotfiles')
+  const roles = await blocked('Should a role file name its subagents role', 'claude-roles')
+  const { inbox, route } = await started(marks)
+
+  expect(await inbox.marks()).toEqual(await marksOf(board))
+  expect((await inbox.marks()).map((mark) => mark.id).sort()).toEqual([login, roles].sort())
+
+  expect(await inbox.answerMark(login, 'Done on both machines.')).toEqual({ answered: login })
+  expect(await route(`/api/marks/${roles}/answer`, 'POST', { text: 'Yes.' })).toEqual({ answered: roles })
+
+  const after = [login, roles].map((id) => fake.messages.get(id)!).map((each) => ({ wake: each.labels['wake'], state: each.task.state, for: each.task.for }))
+  expect(after).toEqual([
+    { wake: 'dotfiles', state: 'ready', for: null },
+    { wake: 'claude-roles', state: 'ready', for: null },
+  ])
+  expect(fake.replies.map((reply) => ({ re: reply.re, text: reply.text, actor: reply.by.actor }))).toEqual([
+    { re: login, text: 'Done on both machines.', actor: 'person' },
+    { re: roles, text: 'Yes.', actor: 'person' },
+  ])
 })

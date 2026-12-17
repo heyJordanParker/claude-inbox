@@ -6,6 +6,7 @@ import { deliveriesOf, isUnnamed, personOf, sessionsOf, summaryOf, type Item, ty
 import { factsOf, leaseMs, renewLeaseMs, sessionsFileText, sessionsPath, type SessionFacts, type SessionsFacts } from '../../src/items/sessions.js'
 import { pagePolicy } from '../../src/items/pages.js'
 import { countsOf, type TaskMessage } from '../../src/items/tasks.js'
+import { marksAfter, marksOf, type Mark, type MarkBoard, type MarkEvent } from '../../src/items/marks.js'
 import { readerOf, reasonOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
 import mermaid from '../build/mermaid.txt' with { type: 'file' }
 import script from '../build/script.txt' with { type: 'file' }
@@ -33,6 +34,12 @@ export type Options = {
   readonly sessions?: Sessions
   readonly tasks?: SessionTasks
   readonly cmodCall?: CmodCall
+  readonly marks?: Marks
+}
+
+export type Marks = {
+  readonly board: MarkBoard
+  onEvent(listener: (event: MarkEvent | undefined) => unknown): { close(): void }
 }
 
 export type CmodCall = (name: string, method: string, params: readonly unknown[]) => Promise<unknown>
@@ -72,6 +79,7 @@ const quietAfterMs = 60_000
 const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
 const threadReplyRoute = /^\/api\/threads\/([^/]+)\/replies$/
+const markAnswerRoute = /^\/api\/marks\/([^/]+)\/answer$/
 
 const pageRoute = /^\/api\/items\/([a-z0-9-]+)\/pages\/(\d+)\/([a-z0-9.]+)$/
 
@@ -146,7 +154,7 @@ function replyOf(body: Readonly<Record<string, unknown>>): Reply {
   return { text, id, ...(labels === undefined ? {} : { labels: labels as Record<string, string> }) }
 }
 
-export async function serve({ store, port, senders: listSenders, repositoryOf, provide, sessions, tasks, cmodCall }: Options): Promise<Serving> {
+export async function serve({ store, port, senders: listSenders, repositoryOf, provide, sessions, tasks, cmodCall, marks: markSource }: Options): Promise<Serving> {
   const tailnet = tailnetOf(process.env)
   const items = new Map<string, Item>()
   const person = new Map<string, Person>()
@@ -167,9 +175,11 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   const versions = new Map<string, number>()
   let writtenSessions: string | undefined
   let writing: Promise<void> = Promise.resolve()
+  let marks: readonly Mark[] = []
+  let markReads: Promise<void> = Promise.resolve()
 
   const broadcast = (changed: Changed): void => {
-    const change: Change = { ...changed, items: changed.items.map(summaryOf), senders }
+    const change: Change = { ...changed, items: changed.items.map(summaryOf), senders, marks }
     const frame = `event: changed\ndata: ${JSON.stringify(change)}\n\n`
     for (const stream of streams) stream.enqueue(frame)
     provided?.inbox.tell('Change', change)
@@ -317,6 +327,25 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     }
   }
 
+  const keepMarks = (next: readonly Mark[]): void => {
+    if (JSON.stringify(next) === JSON.stringify(marks)) return
+    marks = next
+    broadcast({ items: [], person: {}, gone: { items: [], person: [] } })
+  }
+
+  const learnMarks = (event: MarkEvent | undefined): Promise<void> => {
+    if (markSource === undefined) return markReads
+    const { board } = markSource
+    markReads = markReads
+      .then(async () => {
+        if (event === undefined) return keepMarks(await marksOf(board))
+        const after = await marksAfter(marks, event, (id) => board.thread(id))
+        if (after !== undefined) keepMarks(after)
+      })
+      .catch((error: unknown) => console.error(`inbox serve could not read the Board threads that wait on the person, so Needs you keeps the ones read before: ${reasonOf(error)}`))
+    return markReads
+  }
+
   const poll = async (): Promise<void> => {
     const text = (await store.disk.exists(store.changed)) ? await store.disk.read(store.changed) : ''
     if (text === lastChanged) return
@@ -404,6 +433,8 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     }
     if (pathname === '/api/events' && request.method === 'GET') return events(request, url, server)
     if (pathname === '/api/outbox' && request.method === 'GET') return json(200, await inbox.outbox())
+    const [, markThread] = markAnswerRoute.exec(pathname) ?? []
+    if (markThread !== undefined && request.method === 'POST') return json(200, await inbox.answerMark(decodeURIComponent(markThread), (await bodyOf(request))['text']))
     const [, pageItem, pageRevision, pagePath] = pageRoute.exec(pathname) ?? []
     if (pageItem !== undefined && pageRevision !== undefined && pagePath !== undefined && request.method === 'GET') {
       const { html } = await inbox.page(pageItem, Number(pageRevision), pagePath)
@@ -421,7 +452,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
 
   await poll()
   const outbox = await outboxOf({ path: `${store.folder}/outbox.json`, disk: store.disk, reply: (thread, given) => (provided === undefined ? Promise.reject(new Error('inbox serve is not connected to cmod serve, so it reaches no other computer.')) : provided.reply(thread, given)) })
-  const inbox = inboxOf({ store, items: () => items, person: () => person, senders: () => senders, repositoryIn, outbox })
+  const inbox = inboxOf({ store, items: () => items, person: () => person, senders: () => senders, repositoryIn, outbox, marks: () => marks, ...(markSource === undefined ? {} : { markBoard: markSource.board }) })
   const server = Bun.serve({
     hostname: host,
     port,
@@ -459,6 +490,8 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   scanning = setTimeout(scan, busyScanMs)
   const sessionsWatch = sessions?.onChange((change) => learnSender(change))
   const tasksWatch = tasks?.onTask((task) => heardTask(task))
+  const marksWatch = markSource?.onEvent((event) => learnMarks(event))
+  void learnMarks(undefined)
   const renewing = setInterval(() => void writeSessions(true), renewLeaseMs)
   const itemLink = (id: string) => `${tailnet === undefined ? `http://127.0.0.1:${server.port ?? port}` : `https://${tailnet.name}`}/items/${id}`
   const board = boardOf({ store, items: () => [...items.values()], person: () => person, senders: () => senders, repositoryIn, itemLink })
@@ -479,6 +512,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       clearTimeout(scanning)
       sessionsWatch?.close()
       tasksWatch?.close()
+      marksWatch?.close()
       clearInterval(renewing)
       for (const stream of streams) stream.close()
       streams.clear()
