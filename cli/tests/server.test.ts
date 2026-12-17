@@ -71,7 +71,7 @@ let titles: Senders = { planner: { title: 'schema planning', color: 'purple' } }
 
 type Told = { readonly session: string; readonly part: string; readonly data?: { readonly id: string; readonly title: string; readonly color?: string; readonly project: string; readonly isRunning: boolean } }
 
-async function started({ senders = async () => titles, served = disk, provide, held = [], onRead, tasks, isListHeld = false, cmodCall }: { readonly senders?: () => Promise<Senders>; readonly served?: Disk; readonly provide?: Provide; readonly held?: readonly Promise<unknown>[]; readonly onRead?: (count: number) => unknown; readonly tasks?: unknown; readonly isListHeld?: boolean; readonly cmodCall?: (name: string, method: string, params: readonly unknown[]) => Promise<unknown> } = {}) {
+async function started({ senders = async () => titles, served = disk, provide, held = [], onRead, isListHeld = false, cmodCall }: { readonly senders?: () => Promise<Senders>; readonly served?: Disk; readonly provide?: Provide; readonly held?: readonly Promise<unknown>[]; readonly onRead?: (count: number) => unknown; readonly isListHeld?: boolean; readonly cmodCall?: (name: string, method: string, params: readonly unknown[]) => Promise<unknown> } = {}) {
   const root = folder()
   const project = join(root, 'project')
   mkdirSync(join(project, 'src'), { recursive: true })
@@ -91,7 +91,7 @@ async function started({ senders = async () => titles, served = disk, provide, h
     const sender = (await senders())[session]
     return sender === undefined ? {} : { [session]: sender }
   }
-  const serving: Serving = await serve({ store: storeIn(store.folder, served), port: 0, senders: listed, repositoryOf: async (each) => `${each}/.git`, sessions: { onChange: (listener) => ((toldSessions = listener as (told: Told) => unknown), { close: () => undefined }), sender: sessionSender }, ...(provide === undefined ? {} : { provide }), ...(tasks === undefined ? {} : ({ tasks } as object)), ...(cmodCall === undefined ? {} : ({ cmodCall } as object)) })
+  const serving: Serving = await serve({ store: storeIn(store.folder, served), port: 0, senders: listed, repositoryOf: async (each) => `${each}/.git`, sessions: { onChange: (listener) => ((toldSessions = listener as (told: Told) => unknown), { close: () => undefined }), sender: sessionSender }, ...(provide === undefined ? {} : { provide }), ...(cmodCall === undefined ? {} : ({ cmodCall } as object)) })
   cleanups.push(() => serving.stop())
   const listing = (toldSessions as (told: Told | undefined) => unknown)(undefined)
   if (!isListHeld) await listing
@@ -394,7 +394,7 @@ function sessionsWrites(base: Disk) {
   return { served, texts, at }
 }
 
-type SessionsFile = { readonly lease: { readonly holder: string | null; readonly renewedAt: string; readonly durationMs: number }; readonly sessions: Record<string, { readonly title: string; readonly isRunning?: boolean; readonly goal?: string; readonly tasks?: { readonly done: number; readonly total: number; readonly waitingOnYou: number } }> }
+type SessionsFile = { readonly lease: { readonly holder: string | null; readonly renewedAt: string; readonly durationMs: number }; readonly sessions: Record<string, { readonly title: string; readonly isRunning?: boolean }> }
 
 test('9 data-less Changes of a shown session during one read make at most 2 reads', async () => {
   cleanups.push(() => {
@@ -418,7 +418,7 @@ test('9 data-less Changes of a shown session during one read make at most 2 read
   expect([asked.sessions.length, written.sessions['planner']?.title]).toEqual([2, 'billing planning'])
 })
 
-test('data-less Changes of a session no item names and with no goal make no read', async () => {
+test('data-less Changes of a session no item names make no read', async () => {
   const { asked, sessionsChanged } = await started()
 
   for (let count = 0; count < 9; count += 1) sessionsChanged({ session: 'stranger', part: 'title' })
@@ -465,27 +465,6 @@ test('a lost cmod serve connection lists the sessions once', async () => {
   await listAgain()
 
   expect(asked.lists - before).toBe(1)
-})
-
-test('a task event for a goal session updates its counts in sessions.json', async () => {
-  cleanups.push(() => {
-    titles = { planner: { title: 'schema planning', color: 'purple' } }
-  })
-  titles = { planner: { title: 'schema planning', color: 'purple' }, reviewer: { title: 'code review', isRunning: true, goal: 'Every route has a test' } as Senders[string] }
-  const task = (id: string, state: string) => ({ id, labels: { session: 'reviewer' }, createdAt: '2026-12-14T13:00:00.000Z', task: { state, needs: [], claim: null, blocked: null, result: null, reason: null } })
-  let heardTask = (_: unknown): unknown => undefined
-  const tasks = { list: async () => [task('t1', 'completed'), task('t2', 'ready')], onTask: (listener: (task: unknown) => unknown) => ((heardTask = listener), { close: () => undefined }) }
-  const writes = sessionsWrites(disk)
-  await started({ served: writes.served, tasks })
-  const first = JSON.parse(await writes.at(1)) as SessionsFile
-
-  heardTask(task('t2', 'completed'))
-  const changed = JSON.parse(await writes.at(2)) as SessionsFile
-
-  expect([first.sessions['reviewer']?.tasks, changed.sessions['reviewer']?.tasks]).toEqual([
-    { done: 1, total: 2, waitingOnYou: 0 },
-    { done: 2, total: 2, waitingOnYou: 0 },
-  ])
 })
 
 test('every frame says whether each session runs, so a session that stops moves its items to the Archive in the tabs when cmod tells a session change', async () => {
@@ -844,6 +823,21 @@ test('inbox serve moves to a free port when another app holds the saved one, and
   expect(rewritten.port).not.toBe(holder.port)
   expect(moved.address).toBe(`127.0.0.1:${rewritten.port}`)
   expect(fresh.address).toBe(`127.0.0.1:${written.port}`)
+})
+
+test('inbox serve deletes the data folder goals/ at start and keeps the items, the person files, and the progress', async () => {
+  const data = folder()
+  const store = storeIn(data, disk)
+  const item = await createItem(store, proposal.title, (id) => itemOf(proposal, data, id))
+  await setNote(store, item, '', 0, 'Looks right', { base: 0, from: 'browser' })
+  await setProgress(store, rename, 'planner', [{ key: 'tests', markdown: '12 of 40' }])
+  mkdirSync(join(data, 'goals', 'planner'), { recursive: true })
+  writeFileSync(join(data, 'goals', 'planner', 'goal.md'), 'Ship the inbox')
+
+  await program(data)
+
+  expect(statSync(join(data, 'goals'), { throwIfNoEntry: false })).toBeUndefined()
+  expect([itemPath(store, item.id), personPath(store, item.id), join(data, 'progress', 'planner.json')].map((path) => statSync(path, { throwIfNoEntry: false })?.isFile())).toEqual([true, true, true])
 })
 
 test('inbox serve that cannot start ends its output with one line naming why, which cmod shows as the reason the program stopped', async () => {

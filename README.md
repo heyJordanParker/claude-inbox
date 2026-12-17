@@ -133,29 +133,6 @@ One `inbox` program serves the browser for the whole computer, at `http://127.0.
 
 Your items and answers stay in `~/.local/share/cmod/data/inbox/`, the same files the terminal reads, so both views always agree.
 
-## Each session's goal and tasks show beside it
-
-The **Tasks** view shows the session's goal, with **Edit goal**, then its tasks with a bar for those done, then the agent's progress. **Save and tell** sets the goal and tells the agent. A task waiting on you has **Open**, which opens the item it waits on. A done task's evidence unfolds. Pressing a task's title unfolds **Correct…**, which sends your correction to the session working on it. Each task is a cmod Board task in the `inbox-tasks` channel, which `cmod board tasks inbox-tasks` lists, so another session can take a planned one, and any mod reads them through `cmod/Board`.
-
-```text
-Tasks · claude inbox                             1 of 5 done
-You see each agent's progress in the Sidebar  [ Edit goal ]
-████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
-
-Active   Move the browser view to cmod 8.0
-Waiting  Draw the Tasks view                        [ Open ]
-         on you: Approve the Tasks view?
-Waiting  Hide the progress tool's chat row
-         after: Move the browser view to cmod 8.0
-Done     Store the tasks on the Board          ▸ ✓ evidence
-Planned  Write the README section
-
-Progress
-  Tests ██████████████████████████████░░░░░░░░░░░ 121 of 164
-```
-
-Three widgets show the gist without a view, and you place each in Settings, under cmod, Widgets: the goal with tasks done below the prompt, the active task under the spinner, and every running session's goal on the Dashboard. Pressing the goal or the task opens the Tasks view. The "Show or hide the session's goal, tasks, and progress" hotkey starts unbound, and you pick its key in Settings, under inbox, Hotkeys, or with `cmod hotkeys set inbox tasks <combo>`.
-
 ## Progress shows in the chat
 
 An agent keeps its session's progress in the inbox instead of repeating it in its replies. It writes each block of progress as Markdown with the tags cmod draws in replies: a `<progress>` bar, a `<mark>` for a number against its target, a task list, a table, or a `▁▂▃▅▇` sparkline for a number over time. Each block has a key, and a call replaces only the blocks with the keys it gives and the keys it removes, so a test run's block never wipes the agent's others.
@@ -168,7 +145,7 @@ An agent keeps its session's progress in the inbox instead of repeating it in it
 ] }
 ```
 
-Each call draws the session's whole progress as a card in the chat, as Claude Code draws its to-do list, and the card keeps the progress as it was then. Type `/progress` to draw the current progress at any time, as `/context` draws the context window, and while Claude works it shows at once. ctrl+o shows the raw call, and the Tasks view shows the progress too.
+Each call draws the session's whole progress as a card in the chat, as Claude Code draws its to-do list, and the card keeps the progress as it was then. Type `/progress` to draw the current progress at any time, as `/context` draws the context window, and while Claude works it shows at once. ctrl+o shows the raw call.
 
 A long command, such as a test run, updates its own block while it runs, with no tool call, and takes it away when it is done:
 
@@ -177,7 +154,7 @@ inbox progress tests '**Tests** <progress value="121" max="164"></progress> 121 
 inbox progress tests --remove
 ```
 
-It sets the progress of the session `cmod sessions current` names, or of the one `--session` names, and reads the Markdown from stdin when none is given. Each session's progress is `progress/<session>.json` in the data folder. That session's Tasks view rereads it as soon as it changes.
+It sets the progress of the session `cmod sessions current` names, or of the one `--session` names, and reads the Markdown from stdin when none is given. Each session's progress is `progress/<session>.json` in the data folder.
 
 ### A script keeps a block current
 
@@ -208,13 +185,7 @@ inbox progress suite --command 'bun test 2>&1 | bun scripts/progress.ts' --inter
 | `revise` | Replaces an item with a new revision, from any session, and subscribes that session |
 | `withdraw` | Takes an item out of the inbox |
 | `subscribe`, `unsubscribe` | Starts or stops hearing an item's changes in this session |
-| `read` | Lists the open items, or reads one with every answer. With `session`, reads that session's goal and its tasks |
-| `goal` | Sets what this session is for, in one plain sentence, on top of the Tasks view |
-| `plan` | Adds tasks to this session's list, each after the task it follows, or a template's list |
-| `start` | Takes a planned task, in this session's list or another session's, and the turn cannot end while it is active |
-| `finish` | Marks an active task done, with the evidence that shows it works |
-| `wait` | Makes a task wait on your answer to an open inbox item, or after another task in the same list |
-| `drop` | Drops a planned or active task with the reason, unless its template marks it required |
+| `read` | Lists the open items, or reads one with every answer |
 | `progress` | Sets this session's progress blocks by their keys, each Markdown or a script whose output is its Markdown, and draws the whole progress as a card in the chat |
 
 Claude sees each as `mcp__inbox__<tool>`. A project adds its own checks as ordinary `PreToolUse` hooks with the matcher `mcp__inbox__.*`. A hook that exits with code 2 refuses the call, and its stderr reaches the agent.

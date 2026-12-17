@@ -1,4 +1,5 @@
 import { expect, setSystemTime, test } from 'bun:test'
+import { join } from 'node:path'
 import { itemsIn } from '../src/actions.js'
 import { AbovePrompt, SessionId, sessions, type Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod, type FakeSession } from '../node_modules/@cmodjs/core/testing.js'
@@ -217,11 +218,29 @@ test('the toggle hotkey starts unbound and shows or hides the page like /inbox',
   const mod = tested()
   await filed(mod, 'propose', proposal)
 
-  expect(inbox.hotkeys?.toggle).toEqual({ title: 'Show or hide the inbox' })
+  expect(inbox.hotkeys).toEqual({ toggle: { title: 'Show or hide the inbox' } })
   await mod.hotkey('toggle')
   expect(personAt(mod)?.lastRead).toBe(0)
   await mod.hotkey('toggle')
   expect(mod.shown.view.id).toBe('inbox')
+})
+
+test("a session has no goal or task tools, and Claude Code's checklist tools run unrefused", async () => {
+  const mod = tested()
+  await mod.start()
+
+  const refusals = await Promise.all(['goal', 'plan', 'start', 'finish', 'wait', 'drop'].map((name) => mod.callTool(name, {}).then(String, (error: unknown) => String(error))))
+
+  expect(refusals).toEqual(['goal', 'plan', 'start', 'finish', 'wait', 'drop'].map((name) => `Error: inbox has no tool ${name}. Add it in setup with mod.use(tool({ name: '${name}', … })).`))
+  expect(await mod.raise.beforeToolCall({ name: 'TaskCreate', input: { subject: 'Draw the bar' } })).toBeUndefined()
+})
+
+test('the rule every session loads keeps progress out of replies and names the progress tool without a Harness prefix', async () => {
+  const rule = await Bun.file(join(import.meta.dir, '..', 'rules', 'inbox.md')).text()
+
+  expect(rule).toContain("Show your progress with the inbox's `progress` tool, never in a reply")
+  expect(rule).toContain("inbox progress <key> '<markdown>'")
+  expect(rule).not.toContain('mcp__')
 })
 
 test('a report is final: revising one is refused, and the next round of work is a new report', async () => {
@@ -1493,7 +1512,7 @@ test('a reread that finds nothing new writes no inbox state, so the hooks worker
   await mod.start()
   await tick()
   const items = itemsIn(mod)
-  const { person, repositories, senders, tasks, goalTexts } = mod.state.memory
+  const { person, repositories, senders } = mod.state.memory
 
   await tick()
   await tick()
@@ -1502,8 +1521,6 @@ test('a reread that finds nothing new writes no inbox state, so the hooks worker
   expect(mod.state.memory.person).toBe(person)
   expect(mod.state.memory.repositories).toBe(repositories)
   expect(mod.state.memory.senders).toBe(senders)
-  expect(mod.state.memory.tasks).toBe(tasks)
-  expect(mod.state.memory.goalTexts).toBe(goalTexts)
 })
 
 test('a reread after a save that finds nothing new writes no inbox state, so an idle session redraws nothing every 30 seconds', async () => {

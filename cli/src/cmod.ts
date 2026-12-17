@@ -4,20 +4,19 @@ import { connect } from '../../node_modules/@cmodjs/core/rpc.js'
 import { hearServe } from '../../node_modules/@cmodjs/core/runtime/bun.js'
 import { listeningOf } from '../../node_modules/@cmodjs/core/runtime/interfaces.js'
 import { person } from '../../src/items/board.js'
-import { factsOf, type SessionsFacts } from '../../src/items/sessions.js'
-import { taskChannel, type TaskMessage } from '../../src/items/tasks.js'
+import { sendersOf, type Senders } from '../../src/items/item.js'
 import type { MarkBoard, MarkEvent } from '../../src/items/marks.js'
 import { run } from './disk.js'
-import type { CmodCall, Marks, Provide, SessionChange, Sessions, SessionTasks } from './server.js'
+import type { CmodCall, Marks, Provide, SessionChange, Sessions } from './server.js'
 
 export const cmodStore = `${process.env['XDG_DATA_HOME'] || `${homedir()}/.local/share`}/cmod`
 
 export const cmodProgram = `${cmodStore}/programs/cmod`
 
-export async function sessionSenders(): Promise<SessionsFacts> {
+export async function sessionSenders(): Promise<Senders> {
   const { exitCode, stdout } = await run([cmodProgram, 'sessions', 'list', '--every-project', '--json'])
   if (exitCode !== 0) throw new Error(`${cmodProgram} sessions list --every-project --json exited with ${exitCode}, so the inbox cannot name the sessions.`)
-  return factsOf(JSON.parse(stdout) as Parameters<typeof factsOf>[0])
+  return sendersOf(JSON.parse(stdout) as Parameters<typeof sendersOf>[0])
 }
 
 let connecting: ReturnType<typeof connect> | undefined
@@ -38,29 +37,12 @@ export const provideInterfaces: Provide = async (board, inbox) => {
 
 export const cmodSessions: Sessions = {
   onChange(listener) {
-    const client = hearServe<SessionChange>([listeningOf('cmod/Sessions', 'on', 'Change', [], { part: ['running', 'title', 'metadata', 'deleted', 'indexed'] })], (change) => listener(change), (error) => console.error('inbox serve hears no session change from cmod serve, so items keep the session titles read before:', error))
+    const client = hearServe<SessionChange>([listeningOf('cmod/Sessions', 'on', 'Change', [], { part: ['running', 'title', 'deleted', 'indexed'] })], (change) => listener(change), (error) => console.error('inbox serve hears no session change from cmod serve, so items keep the session titles read before:', error))
     return { close: () => client.close() }
   },
   async sender(session) {
     const found = await (await connected()).call('cmod/Sessions', 'session', [session])
-    return factsOf([found as Parameters<typeof factsOf>[0][number]])
-  },
-}
-
-export const cmodTasks: SessionTasks = {
-  async list(session) {
-    const connection = await connected()
-    const listed: TaskMessage[] = []
-    for (let cursor: string | undefined; ; ) {
-      const page = (await connection.call('cmod/Board', 'tasksList', [person, { channel: taskChannel, label: { session }, limit: 200, ...(cursor === undefined ? {} : { cursor }) }])) as { readonly tasks: readonly TaskMessage[]; readonly cursor: string | null }
-      listed.push(...page.tasks)
-      if (page.cursor === null || page.tasks.length === 0) return listed
-      cursor = page.cursor
-    }
-  },
-  onTask(listener) {
-    const client = hearServe<{ readonly type?: string; readonly message?: TaskMessage }>([listeningOf('cmod/Board', 'on', 'Event', [], { message: { channel: taskChannel } })], (event) => (event === undefined ? listener(undefined) : event.type?.startsWith('task.') === true && event.message !== undefined ? listener(event.message) : undefined), (error) => console.error('inbox serve hears no task change from cmod serve, so the Sessions widget keeps the task counts read before:', error))
-    return { close: () => client.close() }
+    return sendersOf([found as Parameters<typeof sendersOf>[0][number]])
   },
 }
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env bun
 import { renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { rename } from 'node:fs/promises'
+import { rename, rm } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import plugin from '../../.claude-plugin/plugin.json'
 import { setProgress } from '../../src/progress.js'
 import { Invalid } from '../../src/progress.js'
 import { repositoryOf } from '../../src/items/item.js'
 import { reasonOf, savedServer, serverPath, storeIn, type Server } from '../../src/items/store.js'
-import { cmodCall, cmodMarks, cmodProgram, cmodSessions, cmodStore, cmodTasks, provideInterfaces, sessionSenders } from './cmod.js'
+import { cmodCall, cmodMarks, cmodProgram, cmodSessions, cmodStore, provideInterfaces, sessionSenders } from './cmod.js'
 import { disk, run } from './disk.js'
 import { serve, type Options, type Serving } from './server.js'
 
@@ -96,13 +96,14 @@ if (command !== 'serve' || flag !== '--data' || data === undefined || rest.lengt
 if (!statSync(data, { throwIfNoEntry: false })?.isDirectory()) refuse('serve', `${data} is not a folder.`)
 
 async function start(folder: string): Promise<Serving> {
+  await rm(`${folder}/goals`, { recursive: true, force: true })
   const store = storeIn(folder, disk)
   const saved = await savedServer(store)
   const options: Omit<Options, 'port'> = {
     store,
     senders: sessionSenders,
     repositoryOf: (project) => repositoryOf(run, project, (line) => console.error(`inbox serve: ${line}`)),
-    ...(process.env['CMOD_MOD'] ? { provide: provideInterfaces, sessions: cmodSessions, tasks: cmodTasks, cmodCall, marks: cmodMarks } : {}),
+    ...(process.env['CMOD_MOD'] ? { provide: provideInterfaces, sessions: cmodSessions, cmodCall, marks: cmodMarks } : {}),
   }
   const started = await serve({ ...options, port: saved?.port ?? 0 }).catch((error: unknown) => {
     if (saved === undefined || !isPortTaken(error)) throw error

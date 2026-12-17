@@ -2,10 +2,9 @@ import { watch } from 'node:fs'
 import type { Provided } from '../../node_modules/@cmodjs/core/mod.js'
 import { Moved, NotOffered } from '../../src/items/answers.js'
 import { boardThreadOf, person, threadIdOf } from '../../src/items/board.js'
-import { deliveriesOf, isUnnamed, personOf, sessionsOf, summaryOf, type Item, type Person, type Senders } from '../../src/items/item.js'
-import { factsOf, leaseMs, renewLeaseMs, sessionsFileText, sessionsPath, type SessionFacts, type SessionsFacts } from '../../src/items/sessions.js'
+import { deliveriesOf, isUnnamed, personOf, sendersOf, sessionsOf, summaryOf, type Item, type Person, type Senders } from '../../src/items/item.js'
+import { leaseMs, renewLeaseMs, sessionsFileText, sessionsPath } from '../../src/items/sessions.js'
 import { pagePolicy } from '../../src/items/pages.js'
-import { countsOf, type TaskMessage } from '../../src/items/tasks.js'
 import { marksAfter, marksOf, type Mark, type MarkBoard, type MarkEvent } from '../../src/items/marks.js'
 import { readerOf, reasonOf, repositoriesPath, savedRepositories, type Changed, type Store } from '../../src/items/store.js'
 import mermaid from '../build/mermaid.txt' with { type: 'file' }
@@ -28,11 +27,10 @@ export type Provide = (board: Board, inbox: Inbox) => Promise<{
 export type Options = {
   readonly store: Store
   readonly port: number
-  readonly senders: () => Promise<SessionsFacts>
+  readonly senders: () => Promise<Senders>
   readonly repositoryOf: (project: string) => Promise<string>
   readonly provide?: Provide
   readonly sessions?: Sessions
-  readonly tasks?: SessionTasks
   readonly cmodCall?: CmodCall
   readonly marks?: Marks
 }
@@ -44,16 +42,11 @@ export type Marks = {
 
 export type CmodCall = (name: string, method: string, params: readonly unknown[]) => Promise<unknown>
 
-export type SessionChange = { readonly session: string; readonly part: string; readonly data?: Parameters<typeof factsOf>[0][number] | undefined }
+export type SessionChange = { readonly session: string; readonly part: string; readonly data?: Parameters<typeof sendersOf>[0][number] | undefined }
 
 export type Sessions = {
   onChange(listener: (change: SessionChange | undefined) => unknown): { close(): void }
-  sender(session: string): Promise<SessionsFacts>
-}
-
-export type SessionTasks = {
-  list(session: string): Promise<readonly TaskMessage[]>
-  onTask(listener: (task: TaskMessage | undefined) => unknown): { close(): void }
+  sender(session: string): Promise<Senders>
 }
 
 export type Serving = {
@@ -154,7 +147,7 @@ function replyOf(body: Readonly<Record<string, unknown>>): Reply {
   return { text, id, ...(labels === undefined ? {} : { labels: labels as Record<string, string> }) }
 }
 
-export async function serve({ store, port, senders: listSenders, repositoryOf, provide, sessions, tasks, cmodCall, marks: markSource }: Options): Promise<Serving> {
+export async function serve({ store, port, senders: listSenders, repositoryOf, provide, sessions, cmodCall, marks: markSource }: Options): Promise<Serving> {
   const tailnet = tailnetOf(process.env)
   const items = new Map<string, Item>()
   const person = new Map<string, Person>()
@@ -164,12 +157,10 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   let provided: Awaited<ReturnType<Provide>> | undefined
   let lastChanged: string | undefined
   let senders: Senders = {}
-  let facts: SessionsFacts = {}
   let hasListed = false
   let learning: Promise<void> | undefined
   let listsAgain = false
   const holder = `${process.pid}@${new Date().toISOString()}`
-  const taskLists = new Map<string, Map<string, TaskMessage>>()
   const processing = new Set<string>()
   const dirty = new Set<string>()
   const versions = new Map<string, number>()
@@ -187,48 +178,24 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
 
   const namedSessions = (): Set<string> => new Set([...items.values()].flatMap(sessionsOf))
 
-  const isShown = (session: string, fact: SessionFacts | undefined, named: Set<string>): boolean => named.has(session) || (fact?.isRunning === true && (fact.goal ?? '') !== '')
-
-  const isGoalSession = (fact: SessionFacts): boolean => fact.isRunning === true && (fact.goal ?? '') !== ''
-
-  const senderOfFact = ({ title, color, isRunning }: SessionFacts): Senders[string] => ({ title, ...(color === undefined ? {} : { color }), ...(isRunning === undefined ? {} : { isRunning }) })
-
-  const withTasks = (session: string, fact: SessionFacts): SessionFacts => {
-    const listed = taskLists.get(session)
-    const plain = { ...senderOfFact(fact), ...(fact.goal === undefined ? {} : { goal: fact.goal }) }
-    if (listed === undefined || !isGoalSession(fact)) return plain
-    const { done, tasks: total, waitingOnYou } = countsOf([...listed.values()])
-    return { ...plain, tasks: { done, total, waitingOnYou } }
-  }
-
   const writeSessions = (isRenewal: boolean): Promise<void> => {
     writing = writing.then(async () => {
       if (!hasListed) return
-      const text = JSON.stringify(facts)
+      const text = JSON.stringify(senders)
       if (!isRenewal && text === writtenSessions) return
       writtenSessions = text
-      await store.disk.write(sessionsPath(store.folder), sessionsFileText({ holder, renewedAt: new Date().toISOString(), durationMs: leaseMs }, facts))
+      await store.disk.write(sessionsPath(store.folder), sessionsFileText({ holder, renewedAt: new Date().toISOString(), durationMs: leaseMs }, senders))
     }).catch((error: unknown) => console.error(`inbox serve could not write sessions.json, so sessions read the session titles written before: ${reasonOf(error)}`))
     return writing
   }
 
-  const loadTasks = async (session: string): Promise<void> => {
-    if (tasks === undefined || taskLists.has(session)) return
-    const listed = await tasks.list(session).catch((error: unknown) => (console.error(`inbox serve could not list the tasks of session ${session}, so the Sessions widget shows none for it: ${reasonOf(error)}`), undefined))
-    if (listed !== undefined) taskLists.set(session, new Map(listed.map((task) => [task.id, task])))
-  }
-
-  const setFacts = async (next: SessionsFacts): Promise<void> => {
+  const setSenders = async (next: Senders): Promise<void> => {
     const named = namedSessions()
-    const shown = Object.entries(next).filter(([session, fact]) => isShown(session, fact, named))
-    await Promise.all(shown.filter(([, fact]) => isGoalSession(fact)).map(([session]) => loadTasks(session)))
-    for (const session of taskLists.keys()) if (!shown.some(([each, fact]) => each === session && isGoalSession(fact))) taskLists.delete(session)
-    facts = Object.fromEntries(shown.map(([session, fact]) => [session, withTasks(session, fact)]))
-    const fresh = Object.fromEntries(Object.entries(facts).map(([session, fact]) => [session, senderOfFact(fact)]))
-    await writeSessions(false)
-    if (JSON.stringify(fresh) === JSON.stringify(senders)) return
+    const fresh = Object.fromEntries(Object.entries(next).filter(([session]) => named.has(session)))
+    const isChanged = JSON.stringify(fresh) !== JSON.stringify(senders)
     senders = fresh
-    broadcast({ items: [], person: {}, gone: { items: [], person: [] } })
+    await writeSessions(false)
+    if (isChanged) broadcast({ items: [], person: {}, gone: { items: [], person: [] } })
   }
 
   const learnSenders = (): Promise<void> => {
@@ -238,9 +205,9 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     }
     learning = listSenders()
       .then(async (listed) => {
-        const named = Object.fromEntries([...namedSessions()].map((session) => [session, listed[session] ?? { ...(facts[session] ?? { title: '' }), isRunning: false }]))
+        const named = Object.fromEntries([...namedSessions()].map((session) => [session, listed[session] ?? { ...(senders[session] ?? { title: '' }), isRunning: false }]))
         hasListed = true
-        await setFacts({ ...listed, ...named })
+        await setSenders({ ...listed, ...named })
       })
       .catch((error: unknown) => console.error(`inbox serve could not list the sessions, so items keep the session titles read before: ${reasonOf(error)}`))
       .finally(() => {
@@ -256,7 +223,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     const version = versions.get(session) ?? 0
     try {
       const read = await sessions?.sender(session)
-      if (read !== undefined && (versions.get(session) ?? 0) === version) await setFacts({ ...facts, [session]: read[session] ?? { ...(facts[session] ?? { title: '' }), isRunning: false } })
+      if (read !== undefined && (versions.get(session) ?? 0) === version) await setSenders({ ...senders, [session]: read[session] ?? { ...(senders[session] ?? { title: '' }), isRunning: false } })
     } catch (error) {
       console.error(`inbox serve could not read session ${session}, so its items keep the title read before: ${reasonOf(error)}`)
     } finally {
@@ -280,26 +247,14 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     if (part === 'deleted' || data !== undefined) {
       versions.set(session, (versions.get(session) ?? 0) + 1)
       dirty.delete(session)
-      const known = facts[session]
-      const fact = data !== undefined ? factsOf([data])[session] : known === undefined ? undefined : { ...senderOfFact(known), isRunning: false }
-      if (fact === undefined || (known === undefined && !isShown(session, fact, namedSessions()))) return undefined
-      return setFacts({ ...facts, [session]: fact })
+      const known = senders[session]
+      const sender = data !== undefined ? sendersOf([data])[session] : known === undefined ? undefined : { ...known, isRunning: false }
+      if (sender === undefined || (known === undefined && !namedSessions().has(session))) return undefined
+      return setSenders({ ...senders, [session]: sender })
     }
-    if (!isShown(session, facts[session], namedSessions())) return undefined
+    if (!namedSessions().has(session)) return undefined
     enqueue(session)
     return undefined
-  }
-
-  const heardTask = (task: TaskMessage | undefined): Promise<void> | undefined => {
-    if (task === undefined) {
-      taskLists.clear()
-      return hasListed ? setFacts(facts) : undefined
-    }
-    const session = task.labels['session']
-    const listed = session === undefined ? undefined : taskLists.get(session)
-    if (listed === undefined) return undefined
-    listed.set(task.id, task)
-    return setFacts(facts)
   }
 
   const reread = async (): Promise<void> => {
@@ -312,7 +267,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     if (changed.items.length > 0 || Object.keys(changed.person).length > 0 || changed.gone.items.length > 0 || changed.gone.person.length > 0) broadcast(changed)
     await Promise.all([tellThreads([...new Set([...changed.items.map((item) => item.id), ...Object.keys(changed.person)])]), saveRepositories()])
     if (sessions === undefined && isUnnamed([...items.values()], senders)) void learnSenders()
-    if (sessions !== undefined && hasListed) for (const session of namedSessions()) if (facts[session] === undefined) enqueue(session)
+    if (sessions !== undefined && hasListed) for (const session of namedSessions()) if (senders[session] === undefined) enqueue(session)
   }
 
   const tellThreads = async (ids: readonly string[]): Promise<void> => {
@@ -489,7 +444,6 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
   watcher.on('error', (error) => console.error('inbox serve stopped hearing file events, so it finds changes by its scan only:', error))
   scanning = setTimeout(scan, busyScanMs)
   const sessionsWatch = sessions?.onChange((change) => learnSender(change))
-  const tasksWatch = tasks?.onTask((task) => heardTask(task))
   const marksWatch = markSource?.onEvent((event) => learnMarks(event))
   void learnMarks(undefined)
   const renewing = setInterval(() => void writeSessions(true), renewLeaseMs)
@@ -511,7 +465,6 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       watcher.close()
       clearTimeout(scanning)
       sessionsWatch?.close()
-      tasksWatch?.close()
       marksWatch?.close()
       clearInterval(renewing)
       for (const stream of streams) stream.close()

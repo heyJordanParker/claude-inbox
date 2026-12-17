@@ -10,9 +10,6 @@
     "hotkeys": {
       "toggle": {
         "title": "Show or hide the inbox"
-      },
-      "tasks": {
-        "title": "Show or hide the session's goal, tasks, and progress"
       }
     }
   },
