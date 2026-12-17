@@ -1,5 +1,5 @@
 import { personOf, revisionNumber, type Item, type Person, type PersonFiles } from './item.js'
-import { itemMarkdown, parseItem, parsePerson, personMarkdown, revisionMarkdown } from './markdown.js'
+import { itemMarkdown, parseItem, parsePerson, personMarkdown, refuseFileLinks, revisionMarkdown } from './markdown.js'
 
 export type Disk = {
   read(path: string): Promise<string>
@@ -233,6 +233,7 @@ async function takenIds(store: Store): Promise<string[]> {
 
 export async function createItem(store: Store, title: string, build: (id: string) => Item, check?: Check): Promise<Item> {
   const named = async (): Promise<Item> => build(newId(title, await takenIds(store)))
+  refuseFileLinks((await named()).revisions)
   if (check !== undefined) {
     const item = await named()
     await check(item.id, itemMarkdown(item))
@@ -253,7 +254,9 @@ export async function personFileOf(store: Store, item: Item): Promise<Person> {
 export async function updateItem(store: Store, id: string, change: (fresh: Item, person: Person) => Item, check?: Check): Promise<Item> {
   const changed = async (): Promise<{ readonly written: number; readonly item: Item }> => {
     const fresh = await itemOf(store, id)
-    return { written: fresh.revisions.length - 1, item: change(fresh, await personFileOf(store, fresh)) }
+    const item = change(fresh, await personFileOf(store, fresh))
+    refuseFileLinks(item.revisions.slice(fresh.revisions.length))
+    return { written: fresh.revisions.length - 1, item }
   }
   if (check !== undefined) {
     const { item } = await changed()

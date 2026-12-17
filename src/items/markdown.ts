@@ -34,12 +34,23 @@ function headingText(text: string, what: string): string {
 function ideaText(text: string): string {
   if (text.startsWith('\n') || text.endsWith('\n')) throw new Error(`An idea cannot start or end with a line break: ${JSON.stringify(text)}`)
   if (/^~{3,}/m.test(text)) throw new Error(`An idea cannot hold a line that starts with "~~~", which fences a drawing in the stored Markdown. Fence code with \`\`\`: ${JSON.stringify(text)}`)
-  if (text.includes('](attachment:')) throw new Error(`An idea cannot link a Board file with attachment:, because the inbox shows no files. Draw what the file shows instead: ${JSON.stringify(text)}`)
   const tokens = tokensOf(text)
   if (tokens.some((token) => 'heading' in token)) throw new Error(`An idea cannot hold a line that starts with "#" outside a \`\`\` code block, which is a heading in the stored Markdown: ${JSON.stringify(text)}`)
   if (tokens.some((token) => 'line' in token && !token.line.includes('\n') && codeFence.test(token.line))) throw new Error(`An idea's \`\`\` code block must end with a \`\`\` line: ${JSON.stringify(text)}`)
   if (tokens.some((token, index) => isBlank(token) && isBlank(tokens[index + 1]))) throw new Error(`An idea cannot hold two blank lines in a row outside a \`\`\` code block, which separate ideas in the stored Markdown: ${JSON.stringify(text)}`)
   return text
+}
+
+function ideasIn(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(ideasIn)
+  if (typeof value !== 'object' || value === null) return []
+  const { idea } = value as { readonly idea?: unknown }
+  return [...(typeof idea === 'string' ? [idea] : []), ...Object.values(value).flatMap(ideasIn)]
+}
+
+export function refuseFileLinks(revisions: readonly { readonly content: Content }[]): void {
+  const linked = revisions.flatMap((revision) => ideasIn(revision.content)).find((idea) => idea.includes('](attachment:'))
+  if (linked !== undefined) throw new Error(`An idea cannot link a Board file with attachment:, because the inbox shows no files. Draw what the file shows instead: ${JSON.stringify(linked)}`)
 }
 
 function frontMatter(fields: Fields): string {
