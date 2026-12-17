@@ -934,7 +934,27 @@ test('board.threads with the Needs you query returns a filed proposal with its k
 
   const { threads } = await board.threads(null, needsYou)
 
-  expect(threads.map((each) => [each.message.id, each.message.labels])).toEqual([[`inbox:${item.id}`, { kind: 'proposal', status: 'open', project: `${project}/.git`, [`follows.${origin.session}`]: '' }]])
+  expect(threads.map((each) => [each.message.id, each.message.labels])).toEqual([[`inbox:${item.id}`, { kind: 'proposal', status: 'open', project: `${project}/.git`, [`follows.${origin.session}`]: '', unread: 'yes' }]])
+})
+
+test('a snooze that ends tells a Board Event for its thread, with no snoozed label', async () => {
+  jest.useFakeTimers()
+  cleanups.push(() => void jest.useRealTimers())
+  const { board, item, call, boardTold } = await boardServed()
+  const heard = await watched(call)
+  const until = new Date(Date.now() + 60_000).toISOString()
+  const snoozedIn = async () => (await board.threads(null, { channel: 'inbox:' })).threads[0]?.message.labels['snoozed']
+
+  await call(`/api/items/${item.id}/snooze`, { method: 'POST', body: { until } })
+  await heard('"snoozedUntil"')
+  const whileSnoozed = await snoozedIn()
+  const toldBefore = boardTold.length
+  jest.advanceTimersByTime(60_001)
+  const afterTheSnooze = await snoozedIn()
+  const told = boardTold.slice(toldBefore).map(([, payload]) => (payload as { readonly message: { readonly id: string; readonly labels: Readonly<Record<string, string>> } }).message)
+
+  expect([whileSnoozed, afterTheSnooze]).toEqual([until, undefined])
+  expect(told.map((message) => [message.id, message.labels['snoozed']])).toEqual([[`inbox:${item.id}`, undefined]])
 })
 
 test("the person's answer, a reply by no session, moves the thread from Needs you to the Archive", async () => {

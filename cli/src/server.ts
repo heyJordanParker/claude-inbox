@@ -67,6 +67,8 @@ const busyScanMs = 400
 
 const quietScanMs = 30_000
 
+const maxTimerMs = 2 ** 31 - 1
+
 const quietAfterMs = 60_000
 
 const csp = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
@@ -266,8 +268,21 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
     for (const line of skipped) console.error(`inbox serve skipped ${line}`)
     if (changed.items.length > 0 || Object.keys(changed.person).length > 0 || changed.gone.items.length > 0 || changed.gone.person.length > 0) broadcast(changed)
     await Promise.all([tellThreads([...new Set([...changed.items.map((item) => item.id), ...Object.keys(changed.person)])]), saveRepositories()])
+    watchSnoozes()
     if (sessions === undefined && isUnnamed([...items.values()], senders)) void learnSenders()
     if (sessions !== undefined && hasListed) for (const session of namedSessions()) if (senders[session] === undefined) enqueue(session)
+  }
+
+  let snoozeEnd: ReturnType<typeof setTimeout> | undefined
+  const watchSnoozes = (): void => {
+    clearTimeout(snoozeEnd)
+    const now = Date.now()
+    const ends = [...person].flatMap(([, each]) => (each.snoozedUntil !== undefined && Date.parse(each.snoozedUntil) > now ? [Date.parse(each.snoozedUntil)] : []))
+    if (ends.length === 0) return
+    snoozeEnd = setTimeout(() => {
+      const ended = [...person].flatMap(([id, each]) => (each.snoozedUntil !== undefined && Date.parse(each.snoozedUntil) <= Date.now() && Date.parse(each.snoozedUntil) > now ? [id] : []))
+      void tellThreads(ended).finally(watchSnoozes)
+    }, Math.min(Math.min(...ends) - now, maxTimerMs))
   }
 
   const tellThreads = async (ids: readonly string[]): Promise<void> => {
@@ -464,6 +479,7 @@ export async function serve({ store, port, senders: listSenders, repositoryOf, p
       provided?.inbox.remove()
       watcher.close()
       clearTimeout(scanning)
+      clearTimeout(snoozeEnd)
       sessionsWatch?.close()
       marksWatch?.close()
       clearInterval(renewing)

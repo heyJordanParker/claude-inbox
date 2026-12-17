@@ -1,4 +1,4 @@
-import { closingOf, isFollowed, personOf, revisedAt, revisionNumber, statusOf, type Answer, type Deliveries, type Item, type Kind, type Person, type PersonFiles, type Senders, type Status, type Summary } from './item.js'
+import { closingOf, isFollowed, isUnread, personOf, revisedAt, revisionNumber, statusOf, type Answer, type Deliveries, type Item, type Kind, type Person, type PersonFiles, type Senders, type Status, type Summary } from './item.js'
 import { itemMarkdown, revisionMarkdown, withPageLinks } from './markdown.js'
 
 export const channel = 'inbox:items'
@@ -197,11 +197,20 @@ function answerText(answer: Answer): string {
   return [answer.option === undefined ? [] : [answer.option], answer.words === undefined ? [] : [answer.words], notes].flat().join('\n')
 }
 
-export function boardThreadOf(item: Item, person: Person, deliveries: Deliveries, senders: Senders, repositories: Readonly<Record<string, string>>, itemLink: string): BoardThread {
+export function stateLabelsOf(item: Summary, person: Person, now: number): Labels {
+  const { snoozedUntil, removedAt } = person
+  return {
+    ...(isUnread(item, person) ? { unread: 'yes' } : {}),
+    ...(snoozedUntil !== undefined && Date.parse(snoozedUntil) > now ? { snoozed: snoozedUntil } : {}),
+    ...(removedAt !== undefined && removedAt >= revisedAt(item) ? { removed: removedAt } : {}),
+  }
+}
+
+export function boardThreadOf(item: Item, person: Person, deliveries: Deliveries, senders: Senders, repositories: Readonly<Record<string, string>>, itemLink: string, now = Date.now()): BoardThread {
   const root = threadIdOf(item.id)
   const [first] = item.revisions
   if (first === undefined) throw new Error(`The inbox item ${item.id} has no revision.`)
-  const message = messageOf(item, root, withPageLinks(item.revisions.length === 1 ? itemMarkdown(item) : revisionMarkdown(item, 0), itemLink), { ...labelsOf(item, person, deliveries, senders, repositories) }, actorOf(first.session), first.at, null)
+  const message = messageOf(item, root, withPageLinks(item.revisions.length === 1 ? itemMarkdown(item) : revisionMarkdown(item, 0), itemLink), { ...labelsOf(item, person, deliveries, senders, repositories), ...stateLabelsOf(item, person, now) }, actorOf(first.session), first.at, null)
   const revisions = item.revisions.slice(1).map((revision, index) => {
     const number = revisionNumber(index + 1)
     const text = withPageLinks(index + 1 === item.revisions.length - 1 ? itemMarkdown(item) : revisionMarkdown(item, index + 1), itemLink)
