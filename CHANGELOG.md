@@ -4,6 +4,12 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-17
+
+### Fixed
+
+- The Board lists the inbox's items again. Two old items that link a Board file in an idea made every read of the inbox channel fail. Filing a new idea that links a Board file is still refused.
+
 ## [0.15.0] - 2026-12-17
 
 ### Added
