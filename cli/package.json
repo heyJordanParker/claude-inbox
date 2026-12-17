@@ -6,7 +6,7 @@
     "inbox": "src/main.ts"
   },
   "scripts": {
-    "build": "trap 'rm -f .*.bun-build' EXIT; bun build.ts || exit 1; for machine in ${CMOD_MACHINES:-darwin-arm64 darwin-x64 linux-arm64 linux-x64}; do bun build --compile --production --no-compile-autoload-dotenv --no-compile-autoload-bunfig --target=bun-$machine src/main.ts --outfile dist/inbox-$machine || exit 1; done",
+    "build": "trap 'rm -f .*.bun-build' EXIT; for machine in ${CMOD_MACHINES:-darwin-arm64 darwin-x64 linux-arm64 linux-x64}; do bun build --compile --production --no-compile-autoload-dotenv --no-compile-autoload-bunfig --target=bun-$machine src/main.ts --outfile dist/inbox-$machine || exit 1; done",
     "check": "tsc --noEmit",
     "test": "bun test"
   },
@@ -14,20 +14,8 @@
     "build": "bun run build",
     "output": "dist"
   },
-  "dependencies": {
-    "@ui-sdk/react": "0.1.0-beta.23",
-    "@vercel/board": "0.75.0",
-    "lucide-react": "^1.90.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-markdown": "^10.1.0",
-    "remark-breaks": "^4.0.0",
-    "remark-gfm": "^4.0.1"
-  },
   "devDependencies": {
     "@types/bun": "^1.4.4",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2"
   }
 }

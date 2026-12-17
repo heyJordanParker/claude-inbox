@@ -2,7 +2,7 @@
   "name": "inbox",
   "displayName": "Inbox",
   "version": "0.17.0",
-  "description": "One inbox for every proposal, choice, question, and report your Claude Code agents bring you, across every session. Agents fill typed fields, the inbox checks them against the code and draws the Architecture, and your answer goes back to every session that follows the item.",
+  "description": "One Inbox for every cmod Board thread your Claude Code agents are waiting on you to answer, across every session. Answer, keep unread, snooze, or remove each one from the Sidebar, and keep each session's progress card in the chat.",
   "author": {
     "name": "Jordan Parker",
     "email": "jordan@parkerlabs.co"
@@ -11,7 +11,7 @@
   "repository": "https://github.com/heyJordanParker/claude-inbox",
   "supportUrl": "https://github.com/heyJordanParker/claude-inbox/issues",
   "license": "MIT",
-  "keywords": ["inbox", "proposals", "review", "agents", "cmod"],
+  "keywords": ["inbox", "board", "agents", "progress", "cmod"],
   "dependencies": [
     {
       "name": "cmod",

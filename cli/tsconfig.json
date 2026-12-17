@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "es2023",
-    "lib": ["es2023", "dom"],
+    "lib": ["es2023"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "strict": true,
@@ -11,8 +11,7 @@
     "noUncheckedSideEffectImports": false,
     "noEmit": true,
     "skipLibCheck": true,
-    "jsx": "react-jsx",
     "types": ["bun"]
   },
-  "include": ["src", "tests", "build.ts", "../.claude-plugin/types/claude-code"]
+  "include": ["src", "tests", "../.claude-plugin/types/claude-code"]
 }
