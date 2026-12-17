@@ -1,3 +1,0 @@
-$ bun docs/agents/20261214-inbox-computer-views/checks/markdown-check.ts /tmp/core-20.20.0/package   # @cmodjs/core@20.20.0 from npm, 2026-12-14T14:32:29Z
-<div class="markdown"><blockquote><p>[!NOTE]
-Read this first.</p></blockquote><p>The parser &#60;mark&#62;Passed 12/12&#60;/mark&#62;.</p><details><summary>Evidence</summary><ul><li><p>Ran the suite</p></li></ul></details></div>
