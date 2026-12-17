@@ -4,6 +4,13 @@ What changed in each version of inbox, for the people who use it. cmod publish r
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-17
+
+### Added
+
+- Needs you lists each Board thread that waits on you, beside the inbox's own items, in the Sidebar and the browser: its channel, its Owner, and the Owner's question. Your answer lands in that thread as you and wakes its Owner, and the thread leaves Needs you.
+- `inbox/Inbox` lists the same threads with `marks` and answers one with `answerMark`.
+
 ## [0.14.0] - 2026-12-17
 
 ### Added
