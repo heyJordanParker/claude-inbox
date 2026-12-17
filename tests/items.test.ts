@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { actionsOf, answer, dropNote, markRead, Moved, NotOffered, setNote, viewingAfterAnswer } from '../src/items/answers.js'
 import { changeCounts, diagramKindOf, diffOf, drawingLabel, kindOf, statsOf, treeOf } from '../src/items/drawings.js'
 import { advanced, marksIn, unheard } from '../src/items/heard.js'
-import { inView, labelsOf, matches, offeredViews, queryOf, viewHolding, type ViewId } from '../src/items/board.js'
+import { boardThreadOf, inView, labelsOf, matches, offeredViews, queryOf, viewHolding, type ViewId } from '../src/items/board.js'
 import { ago, cardStatusOf, cardTime, closingLines, closingOf, deliveriesOf, isArchived, isFollowed, isUnread, personOf, positionLine, queue, repositoryOf, shownOf, statusOf, threadLine, threadOf, unseenOf, type CodeDiff, type Content, type Item, type Note, type Person, type PersonFiles, type Run, type Senders } from '../src/items/item.js'
 import { format, parsePerson, personMarkdown } from '../src/items/markdown.js'
 import { createItem, itemPath, personPath, readerOf, readItems, readPerson, storeIn, updateItem, type Disk } from '../src/items/store.js'
@@ -700,4 +700,14 @@ test('an item says how long ago it changed in minutes, then hours, then days', (
   const now = Date.parse('2026-10-22T10:00:00.000Z')
 
   expect(['2026-10-22T09:15:00.000Z', '2026-10-22T07:00:00.000Z', '2026-10-19T10:00:00.000Z'].map((at) => ago(at, now))).toEqual(['45m ago', '3h ago', '3d ago'])
+})
+
+test('an item stored before ideas were refused a Board file link still reads as its Board thread, and a new one is refused', async () => {
+  const linking: Content = { ...question, kind: 'proposal', goal: 'A probe', problems: [{ title: 'A red square', ideas: [{ idea: 'A red square follows.\n\n![red square](attachment:6649fe37-f812)' }], solution: { title: 'Show it', ideas: [{ idea: 'It shows.', drawing: { kind: 'example', language: 'md', code: 'shown' } }] } }] } as Content
+  const stored = itemOf(linking, 'probe-an-image-attachment')
+
+  const thread = boardThreadOf(stored, nobody(stored), {}, {}, {}, 'http://127.0.0.1/items/probe-an-image-attachment')
+
+  expect(thread.message.text).toContain('](attachment:6649fe37-f812)')
+  await expect(filed(linking)).rejects.toThrow('An idea cannot link a Board file with attachment:')
 })
