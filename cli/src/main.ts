@@ -1,17 +1,14 @@
 #!/usr/bin/env bun
-import { renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { rename, rm } from 'node:fs/promises'
+import { statSync } from 'node:fs'
+import { rename } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import plugin from '../../.claude-plugin/plugin.json'
-import { setProgress } from '../../src/progress.js'
-import { Invalid } from '../../src/progress.js'
-import { repositoryOf } from '../../src/items/item.js'
-import { reasonOf, savedServer, serverPath, storeIn, type Server } from '../../src/items/store.js'
-import { cmodCall, cmodMarks, cmodProgram, cmodSessions, cmodStore, provideInterfaces, sessionSenders } from './cmod.js'
+import { messageOf } from '../../node_modules/@cmodjs/core/mod.js'
+import { Invalid, setProgress } from '../../src/progress.js'
+import { cmodProgram, cmodStore, provideInbox } from './cmod.js'
 import { disk, run } from './disk.js'
-import { serve, type Options, type Serving } from './server.js'
 
-const usage = 'Usage: inbox serve --data <folder>\n       inbox progress [--data <folder>] [--session <id>] <key> [<markdown>]\n       inbox progress [--data <folder>] [--session <id>] <key> --command <command> --interval <seconds|once>\n       inbox progress [--data <folder>] [--session <id>] <key> --remove\n       inbox --version'
+const usage = 'Usage: inbox serve\n       inbox progress [--data <folder>] [--session <id>] <key> [<markdown>]\n       inbox progress [--data <folder>] [--session <id>] <key> --command <command> --interval <seconds|once>\n       inbox progress [--data <folder>] [--session <id>] <key> --remove\n       inbox --version'
 
 function refuse(command: string, reason: string): never {
   console.error(`inbox ${command}: ${reason}\n${usage}`)
@@ -22,7 +19,7 @@ function orRefused<Value>(command: string, read: () => Value): Value {
   try {
     return read()
   } catch (error) {
-    return refuse(command, reasonOf(error))
+    return refuse(command, messageOf(error))
   }
 }
 
@@ -56,71 +53,36 @@ async function currentSession(): Promise<string> {
 }
 
 async function written(folder: string, session: string, blocks: unknown, remove: readonly string[]): Promise<void> {
-  await setProgress(storeIn(folder, disk), rename, session, blocks, remove).catch((error: unknown) => {
+  await setProgress({ folder, disk }, rename, session, blocks, remove).catch((error: unknown) => {
     if (error instanceof Invalid) refuse('progress', error.message)
     throw error
   })
 }
 
-function save(path: string, saved: Server): void {
-  const partial = `${path}.${process.pid}.tmp`
-  writeFileSync(partial, `${JSON.stringify(saved)}\n`)
-  try {
-    renameSync(partial, path)
-  } catch (error) {
-    rmSync(partial, { force: true })
-    throw error
-  }
-}
-
-function isPortTaken(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException | undefined)?.code === 'EADDRINUSE'
-}
-
-const [command, flag, data, ...rest] = Bun.argv.slice(2)
-if (command === '--version' && flag === undefined) {
+const [command, ...rest] = Bun.argv.slice(2)
+if (command === '--version' && rest.length === 0) {
   console.log(plugin.version)
   process.exit(0)
 }
 if (command === 'progress') {
-  await setProgressFrom(Bun.argv.slice(3)).catch((error: unknown) => {
-    console.error(`inbox progress could not set the progress: ${reasonOf(error)}`)
+  await setProgressFrom(rest).catch((error: unknown) => {
+    console.error(`inbox progress could not set the progress: ${messageOf(error)}`)
     process.exit(1)
   })
   process.exit(0)
 }
-if (command !== 'serve' || flag !== '--data' || data === undefined || rest.length > 0) {
+if (command !== 'serve' || rest.length > 0) {
   console.error(usage)
   process.exit(2)
 }
-if (!statSync(data, { throwIfNoEntry: false })?.isDirectory()) refuse('serve', `${data} is not a folder.`)
 
-async function start(folder: string): Promise<Serving> {
-  await rm(`${folder}/goals`, { recursive: true, force: true })
-  const store = storeIn(folder, disk)
-  const saved = await savedServer(store)
-  const options: Omit<Options, 'port'> = {
-    store,
-    senders: sessionSenders,
-    repositoryOf: (project) => repositoryOf(run, project, (line) => console.error(`inbox serve: ${line}`)),
-    ...(process.env['CMOD_MOD'] ? { provide: provideInterfaces, sessions: cmodSessions, cmodCall, marks: cmodMarks } : {}),
-  }
-  const started = await serve({ ...options, port: saved?.port ?? 0 }).catch((error: unknown) => {
-    if (saved === undefined || !isPortTaken(error)) throw error
-    return serve({ ...options, port: 0 })
-  })
-  save(serverPath(store), { port: started.port })
-  return started
-}
-
-const serving = await start(data).catch((error: unknown) => {
-  console.error(`inbox serve could not start: ${reasonOf(error)}`)
+const provided = await provideInbox().catch((error: unknown) => {
+  console.error(`inbox serve could not provide inbox/Inbox: ${messageOf(error)}`)
   return process.exit(1)
 })
-console.log(`127.0.0.1:${serving.port}`)
 
-function stopServing(): void {
-  void serving.stop().then(() => process.exit(0))
-}
-
-for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, stopServing)
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const)
+  process.on(signal, () => {
+    provided.remove()
+    process.exit(0)
+  })

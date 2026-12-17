@@ -1,7 +1,6 @@
-import { lstat, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
-import type { Run } from '../../src/items/item.js'
-import type { Disk } from '../../src/items/store.js'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import type { Disk } from '../../src/progress.js'
 
 export const disk: Disk = {
   read: (path) => readFile(path, 'utf8'),
@@ -17,18 +16,9 @@ export const disk: Disk = {
         throw error
       },
     ),
-  async list(folder) {
-    const entries = await readdir(folder, { withFileTypes: true })
-    return Promise.all(
-      entries.map(async (entry) => {
-        const { size, mtimeMs } = await lstat(join(folder, entry.name))
-        return { name: entry.name, isFile: entry.isFile(), size, modifiedAt: mtimeMs }
-      }),
-    )
-  },
 }
 
-export const run: Run = async (argv) => {
+export async function run(argv: readonly string[]): Promise<{ readonly exitCode: number; readonly stdout: string }> {
   const child = Bun.spawn([...argv], { stdout: 'pipe', stderr: 'inherit' })
   const [stdout, exitCode] = await Promise.all([new Response(child.stdout).text(), child.exited])
   return { exitCode, stdout }
