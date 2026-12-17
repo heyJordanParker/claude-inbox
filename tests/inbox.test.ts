@@ -82,7 +82,7 @@ test('Keep unread, Snooze, and Remove each make one Board inbox call as the pers
     ['inboxMark', null, shaping],
     ['inboxSnooze', null, shaping, until],
     ['inboxMark', null, checkout],
-    ['inboxDone', null, checkout],
+    ['inboxRemove', null, checkout],
   ])
   expect(mod.state.memory.inbox.map((thread) => ({ id: thread.id, unread: thread.unread }))).toEqual([{ id: login, unread: 1 }])
   expect(mod.state.memory.snoozed.map((thread) => thread.id)).toEqual([shaping])
@@ -95,7 +95,7 @@ test('Keep unread, Snooze, and Remove each make one Board inbox call as the pers
 test('Remove puts the thread back with a toast naming Remove when the Board refuses the call', async () => {
   const { fake, blocked, tested } = boardWith()
   const shaping = await blocked('dotfiles-session', 'dotfiles', 'The shaping Skills change', 'Do the shaping Skills replace /plan-work for new work?', 'jordan', false)
-  delete (fake.methods as Partial<typeof fake.methods>).inboxDone
+  delete (fake.methods as Partial<typeof fake.methods>).inboxRemove
   const mod = tested()
   await mod.type('/inbox')
   await mod.settle()
@@ -104,7 +104,7 @@ test('Remove puts the thread back with a toast naming Remove when the Board refu
   await mod.shown.view.press(`remove:${shaping}`)
 
   expect(mod.state.memory.inbox.map((thread) => thread.id)).toEqual([shaping])
-  expect(mod.shown.toasts.filter((toast) => toast.type === 'error')).toEqual([{ type: 'error', message: 'Remove did not reach the Board', description: 'cmod/Board has no method inboxDone' }])
+  expect(mod.shown.toasts.filter((toast) => toast.type === 'error')).toEqual([{ type: 'error', message: 'Remove did not reach the Board', description: 'cmod/Board has no method inboxRemove' }])
 })
 
 test("the person's answer posts as the person, and the thread leaves the Inbox", async () => {

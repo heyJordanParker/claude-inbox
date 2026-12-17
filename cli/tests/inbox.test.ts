@@ -20,7 +20,7 @@ test('inbox/Inbox calls the Board with the person as the caller for inbox, reply
   await inbox.unread(task.id)
   await inbox.snooze(task.id, until)
   expect((await inbox.inbox(true)).map((item) => item.id)).toEqual([task.id])
-  await inbox.done(task.id)
+  await inbox.remove(task.id)
   await inbox.reply(task.id, 'Yes, for new work.')
 
   expect(listed.map((item) => item.id)).toEqual([task.id])
@@ -30,7 +30,7 @@ test('inbox/Inbox calls the Board with the person as the caller for inbox, reply
     ['inboxMark', null, task.id, { unread: true }],
     ['inboxSnooze', null, task.id, until],
     ['inboxItems', null, { snoozed: true, limit: 500 }],
-    ['inboxDone', null, task.id],
+    ['inboxRemove', null, task.id],
     ['reply', null, task.id, { text: 'Yes, for new work.' }],
   ])
   expect(fake.replies.map((reply) => ({ re: reply.re, text: reply.text, actor: reply.by.actor }))).toEqual([{ re: task.id, text: 'Yes, for new work.', actor: 'person' }])
