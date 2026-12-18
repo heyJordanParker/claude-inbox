@@ -30,7 +30,7 @@ test('inbox/Inbox calls the Board with the person as the caller for inbox, reply
     ['inboxMark', null, task.id, { unread: true }],
     ['inboxSnooze', null, task.id, until],
     ['inboxItems', null, { snoozed: true, limit: 500 }],
-    ['inboxRemove', null, task.id],
+    ['inboxDone', null, task.id],
     ['reply', null, task.id, { text: 'Yes, for new work.' }],
   ])
   expect(fake.replies.map((reply) => ({ re: reply.re, text: reply.text, actor: reply.by.actor }))).toEqual([{ re: task.id, text: 'Yes, for new work.', actor: 'person' }])
