@@ -99,16 +99,16 @@ export function fakeBoard() {
       return itemOf(id)
     },
   }
-  const inboxRemove = (_as: string | null, id: string) => {
-    const item = itemOf(id)
+  const inboxDone = (_as: string | null, id: string) => {
+    itemOf(id)
     inbox.delete(id)
-    return item
+    return { ok: true as const }
   }
   const logged = <Method extends (as: string | null, ...args: never[]) => unknown>(method: string, run: Method) =>
     ((as: string | null, ...args: never[]) => {
       calls.push({ method, as, args })
       return run(as, ...args)
     }) as Method
-  const methods = Object.fromEntries(Object.entries({ ...typed, inboxRemove }).map(([name, run]) => [name, logged(name, run as (as: string | null, ...args: never[]) => unknown)])) as typeof typed & { inboxRemove: typeof inboxRemove }
+  const methods = Object.fromEntries(Object.entries({ ...typed, inboxDone }).map(([name, run]) => [name, logged(name, run as (as: string | null, ...args: never[]) => unknown)])) as typeof typed & { inboxDone: typeof inboxDone }
   return { methods, messages, replies, refusing, inbox, calls }
 }
