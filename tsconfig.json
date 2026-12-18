@@ -3,8 +3,7 @@
   "compilerOptions": {
     "jsx": "react",
     "jsxFactory": "h",
-    "jsxFragmentFactory": "Fragment",
-    "allowImportingTsExtensions": true
+    "jsxFragmentFactory": "Fragment"
   },
   "include": [
     "hooks",

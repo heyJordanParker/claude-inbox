@@ -1,25 +1,15 @@
-import { board, defineMod, device, fs, http, messageOf, process, sessions, ToolCall, ToolGroup, ToolResult, type Mod, type WidgetInit, type BoardEvent } from '../node_modules/@cmodjs/core/mod.js'
+import { board, defineMod, messageOf, sessions, ToolCall, ToolGroup, ToolResult, type BoardEvent, type WidgetInit } from '../node_modules/@cmodjs/core/mod.js'
 import { program } from '../node_modules/@cmodjs/core/jobs/program.js'
 import { slashCommand } from '../node_modules/@cmodjs/core/jobs/slash-command.js'
-import { List, Paragraph } from '../node_modules/@cmodjs/core/ui/markdown.js'
-import { followProgress, learnSessions, load, loadAll, shownIn, startDelivery, storeOf, widenTo, itemsIn } from './actions.js'
-import { isWriting, markRead, setEditing, view } from './answers.js'
-import { channel } from './items/board.js'
-import { current as contentOf, type Item } from './items/item.js'
-import { sessionsPath } from './items/sessions.js'
-import { repositoriesPath, savedServer, serverPath, type Server } from './items/store.js'
-import { LinkedBlock } from './links.js'
+import { tool } from '../node_modules/@cmodjs/core/jobs/tool.js'
+import { followProgress, rememberProgress, rename, storeOf, writingProgress } from './actions.js'
 import { ProgressCall, ProgressCard, ProgressGroup, ProgressResult } from './chat.js'
-import { progressMarkdown, storedProgress } from './progress.js'
-import { fileView, showFile } from './views/file.js'
-import { heardMark, loadMarks } from './marks.js'
-import { inboxView } from './views/inbox.js'
+import { heardEvent, loadInbox } from './inbox.js'
+import { progressInput, progressMarkdown, setProgress, storedProgress } from './progress.js'
 import { initialState, type InboxState } from './state.js'
 import { timed } from './timed.js'
-import { inboxTools } from './tools.js'
+import { inboxView } from './views/inbox.js'
 import { waitingWidget } from './widgets/waiting.js'
-
-const titleOf = (item: Item) => contentOf(item).title
 
 export const inbox = defineMod({
   name: 'inbox',
@@ -29,75 +19,41 @@ export const inbox = defineMod({
   },
 
   setup(mod) {
-    const store = storeOf(mod)
-    const answering = async (server: Server | undefined): Promise<string | undefined> => {
-      if (server === undefined) return undefined
-      const url = `http://127.0.0.1:${server.port}`
-      const answer = await http.fetch(url).catch(() => undefined)
-      return answer?.ok === true ? url : undefined
-    }
-    const openInBrowser = async (current: Mod<InboxState>, path: string): Promise<void> => {
-      try {
-        const url = (await answering(await savedServer(store))) ?? (await answering(await web.ready().then(() => savedServer(store))))
-        if (url === undefined) throw new Error(`No inbox server answered at the address in ${serverPath(store)}.`)
-        const scope = new URLSearchParams({ session: sessions.current.id, project: sessions.current.project })
-        const opener = (await device.read()).os === 'darwin' ? 'open' : 'xdg-open'
-        const opened = await process.run([opener, `${url}${path}${path.includes('?') ? '&' : '?'}${scope}`])
-        if (opened.exitCode !== 0) throw new Error(`${opener} exited with ${opened.exitCode}: ${opened.stderr.trim()}`)
-      } catch (error) {
-        current.toast.error('The inbox did not open in the browser', { description: messageOf(error) })
-      }
-    }
-    const file = mod.views.add(fileView)
-    const page = mod.views.add(inboxView((current, project, path, diff) => showFile(current, file, project, path, diff), openInBrowser, (key): Promise<void> => page.focus(key)))
-    const show = async (current: Mod<InboxState>, id: string, byPerson: boolean): Promise<void> => {
-      widenTo(current, id)
-      await Promise.all([view(current, id, byPerson && page.isShown), byPerson ? page.open({ focus: true }) : page.open()])
-    }
+    const page = mod.views.add(inboxView((key): Promise<void> => page.focus(key)))
     const open = () => page.open({ focus: true })
-    const toggle = async (current: Mod<InboxState>): Promise<void> => {
-      if (!page.isShown) return open()
-      const left = shownIn(current)
-      setEditing(current, null)
-      await Promise.all([page.close(), ...(left === undefined ? [] : [markRead(current, left)])])
-    }
-    const filed = async (current: Mod<InboxState>, id: string): Promise<void> => {
-      const item = itemsIn(current).find((each) => each.id === id)
-      if (!isWriting(current) || item === undefined) return show(current, id, false)
-      current.toast.info(`"${titleOf(item)}" is in the inbox`, { action: { label: 'Open', onClick: () => show(current, id, true) } })
-    }
-    const linked = (current: Mod<InboxState>, id: string) => {
-      const item = itemsIn(current).find((each) => each.id === id)
-      if (item === undefined) return current.toast.warning(`The inbox has no item ${id}`)
-      return show(current, id, true)
-    }
-
+    const toggle = (): Promise<void> => (page.isShown ? page.close() : open())
     const watched = (init: WidgetInit<InboxState>): WidgetInit<InboxState> => ({ ...init, render: timed(mod, `the ${init.title} widget`, init.render) })
-    const reload = timed(mod, 'reload', () => load(mod))
-    const loaded = startDelivery(mod).then(() => load(mod))
-    fs.onChange({ path: [store.changed, repositoriesPath(store)] }, reload)
-    board.onEvent({ message: { channel } }, reload)
-    board.onEvent(timed(mod, 'heard a mark', (event: BoardEvent) => heardMark(mod, event).catch((error: unknown) => mod.log(`could not read the Board thread ${event.message?.thread ?? ''} that waits on the person, so Needs you keeps its last copy: ${messageOf(error)}`))))
-    void loadMarks(mod).catch((error: unknown) => mod.log(`could not list the Board threads that wait on the person, so Needs you lists only the ones that change before the next session start: ${messageOf(error)}`))
+
+    const failedRead = (error: unknown) => mod.log(`could not read the person's Board inbox, so the Inbox keeps the list it read before: ${messageOf(error)}`)
+    board.onEvent(timed(mod, 'heard a Board event', (event: BoardEvent) => heardEvent(mod, event).catch(failedRead)))
+    void loadInbox(mod).catch(failedRead)
     void followProgress(mod)
-    fs.onChange({ path: sessionsPath(mod.dataFolder) }, timed(mod, 'learnSessions', () => learnSessions(mod)))
-    sessions.current.onSessionStart(timed(mod, 'onSessionStart', () => loadAll(mod)))
-    void learnSessions(mod)
-    for (const job of inboxTools(loaded, filed)) mod.use(job)
-    const web = mod.use(program({ command: ['inbox', 'serve', '--data', mod.dataFolder], isService: true, isWebApp: true }))
+    sessions.current.onSessionStart(timed(mod, 'onSessionStart', () => followProgress(mod)))
+    mod.use(program({ command: ['inbox', 'serve'], isService: true }))
 
     mod.widgets.add(watched(waitingWidget(open)))
-    mod.hotkeys.toggle.onPress(() => toggle(mod))
-    mod.use(slashCommand({ name: 'inbox', description: 'Show or hide the inbox: the proposals, options, questions, and reports agents bring you', immediate: true, reply: (_, current) => toggle(current) }))
-    mod.styles.add({ kind: Paragraph, render: (current, props) => <LinkedBlock props={props} onOpen={(id) => linked(current, id)} /> })
-    mod.styles.add({ kind: List, render: (current, props) => <LinkedBlock props={props} onOpen={(id) => linked(current, id)} /> })
+    mod.hotkeys.toggle.onPress(toggle)
+    mod.use(slashCommand({ name: 'inbox', description: 'Show or hide the inbox: the Board threads waiting on your answer', immediate: true, reply: () => toggle() }))
+    mod.use(
+      tool<typeof progressInput, InboxState>({
+        name: 'progress',
+        description:
+          "Set this session's progress: Markdown blocks the user reads as a card in the chat after each call, and with /progress. Write each block as Markdown with the tags replies draw: a <progress value max> bar with its count, a <mark> for a number against its target, a task list, a table, or a sparkline of ▁▂▃▄▅▆▇█ for a number over time. Give each block a key, and set only the blocks that changed: a block replaces the one with its key and leaves the others, and `remove` takes keys away. The card is the user's status display, so call it when a number or a step the user tracks changes, and leave progress out of your replies. The result is the session's whole progress. A block can instead be a script: `{ key, command, interval }` runs the shell command every `interval` seconds, or `\"once\"`, while the session runs, and whatever it prints is the block's Markdown, so a number stays current with no call of yours. A long command, such as a test run, sets one block while it runs with `inbox progress <key> '<markdown>'`, sets a script block with `inbox progress <key> --command '<command>' --interval <seconds|once>`, and takes a block away with `inbox progress <key> --remove`.",
+        inputSchema: progressInput,
+        execute: async (input, current) => {
+          const progress = await writingProgress(current, () => setProgress(storeOf(current), rename, sessions.current.id, input['blocks'], input['remove']))
+          rememberProgress(current, progress)
+          return progressMarkdown(progress)
+        },
+      }),
+    )
     mod.use(
       slashCommand({
         name: 'progress',
         description: "Show this session's progress: the bars, metrics, charts, and checklists its agent keeps",
         immediate: true,
         reply: async () => {
-          const markdown = progressMarkdown({ session: sessions.current.id, blocks: (await storedProgress(store, sessions.current.id))?.blocks ?? [], at: new Date().toISOString() })
+          const markdown = progressMarkdown({ session: sessions.current.id, blocks: (await storedProgress(storeOf(mod), sessions.current.id))?.blocks ?? [], at: new Date().toISOString() })
           return { text: markdown, element: <ProgressCard markdown={markdown} isTitled={false} /> }
         },
       }),

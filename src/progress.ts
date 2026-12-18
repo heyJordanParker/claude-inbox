@@ -1,6 +1,14 @@
 import { Validator } from './vendor/json-schema/index.js'
-import { isObject } from './items/markdown.js'
-import { readFresh, type Stamps, type Store } from './items/store.js'
+
+export type Disk = {
+  read(path: string): Promise<string>
+  write(path: string, text: string): Promise<void>
+  exists(path: string): Promise<boolean>
+}
+
+export type Store = { readonly folder: string; readonly disk: Disk }
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export class Invalid extends Error {}
 
@@ -93,10 +101,8 @@ function merged(known: readonly Stamped[], given: readonly Block[], remove: read
   return [...kept, ...setNow.filter((each) => !kept.some((other) => other.key === each.key))]
 }
 
-const progressFolder = (store: Store): string => `${store.folder}/progress`
-
 export function progressPath(store: Store, session: string): string {
-  return `${progressFolder(store)}/${session}.json`
+  return `${store.folder}/progress/${session}.json`
 }
 
 function parseProgress(session: string, text: string): Progress {
@@ -124,11 +130,6 @@ export function progressMarkdown(progress: Progress): string {
 export async function storedProgress(store: Store, session: string): Promise<Progress | undefined> {
   const path = progressPath(store, session)
   return (await store.disk.exists(path)) ? parseProgress(session, await store.disk.read(path)) : undefined
-}
-
-export async function readProgress(store: Store, known: Stamps) {
-  const { read, unreadable, stamps } = await readFresh(store, progressFolder(store), known, async (session) => parseProgress(session, await store.disk.read(progressPath(store, session))), { extension: '.json' })
-  return { progress: read.map(([, progress]) => progress), unreadable, stamps }
 }
 
 async function saved(store: Store, rename: Rename, progress: Progress): Promise<Progress> {

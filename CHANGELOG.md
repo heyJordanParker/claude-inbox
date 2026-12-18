@@ -2,7 +2,20 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
-## [Unreleased]
+## [0.18.0] - 2026-12-18
+
+### Changed
+
+- The Inbox lists every Board thread in your Board inbox whose task is blocked on you, with kind `jordan`, in the Sidebar, under two tabs, Inbox and Snoozed. You answer with a reply in the thread, which wakes the agent that owns it.
+- Keep unread, Snooze for 3 hours, until tomorrow 9:00, or for a week, and Remove work on every thread, and your Board inbox keeps them. Remove takes a thread out until its next post. Opening a thread marks it read. The cmod web app and Herdr list the same threads.
+- The count above the prompt reads `Inbox N`, plus `· M unread` while any thread has posts you haven't read.
+- Agents ask you with `cmod board tasks block <id> "<question>?" --kind jordan`, and post finished work in the work's own Board thread.
+
+### Removed
+
+- Proposals, options, questions, and reports, with the `propose`, `propose_options`, `ask_question`, `report`, `revise`, `withdraw`, `read`, `subscribe`, and `unsubscribe` tools and the `proposals` Skill. The `progress` tool stays as it was.
+- The Needs you list, the six views, and the browser inbox with its own port. The cmod web app shows the Board.
+- `inbox/Inbox`'s item methods. It now answers `inbox`, `read`, `reply`, `unread`, `snooze`, and `remove`, each one Board call as you.
 
 ## [0.17.0] - 2026-12-17
 
