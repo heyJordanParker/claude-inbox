@@ -1,5 +1,5 @@
 import { board, messageOf, providers, type BoardEvent, type InterfaceProvider, type Mod } from '../node_modules/@cmodjs/core/mod.js'
-import type {} from '../cli/src/inbox.js'
+import type {} from './items/program.js'
 import { isWaiting, newestFirst, snoozeUntil, threadOf, type InboxItem, type Message, type Snooze, type Thread } from './items/inbox.js'
 import type { InboxState } from './state.js'
 

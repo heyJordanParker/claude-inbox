@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { BoardMessage, Subprocess } from '../node_modules/@cmodjs/core/mod.js'
 import { testMod } from '../node_modules/@cmodjs/core/testing.js'
-import { inboxOf } from '../cli/src/inbox.js'
+import { inboxOf } from '../src/items/program.js'
 import { inbox } from '../src/mod.js'
 import { fakeBoard } from './board.js'
 

@@ -1,5 +1,5 @@
 import type { BoardMessage } from '../../node_modules/@cmodjs/core/mod.js'
-import { isWaiting, type InboxItem } from '../../src/items/inbox.js'
+import { isWaiting, type InboxItem } from './inbox.js'
 
 export type InboxMethods = {
   inbox(snoozed?: boolean): InboxItem[]

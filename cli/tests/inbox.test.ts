@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { BoardMessage } from '../../node_modules/@cmodjs/core/mod.js'
 import { fakeBoard } from '../../tests/board.js'
-import { inboxOf } from '../src/inbox.js'
+import { inboxOf } from '../../src/items/program.js'
 
 test('inbox/Inbox calls the Board with the person as the caller for inbox, reply, unread, snooze, and done', async () => {
   const fake = fakeBoard()
