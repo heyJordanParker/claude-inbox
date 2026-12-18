@@ -2,7 +2,7 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
-## [Unreleased]
+## [0.18.0] - 2026-12-18
 
 ### Changed
 
