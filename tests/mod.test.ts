@@ -58,7 +58,8 @@ test("a session has no goal or task tools, and Claude Code's checklist tools run
 test('the rule every session loads asks the person through a Board block, keeps progress out of replies, and names the progress tool without a Harness prefix', async () => {
   const rule = await Bun.file(join(import.meta.dir, '..', 'rules', 'inbox.md')).text()
 
-  expect(rule).toContain('cmod board tasks block <id> "<the one question>?" --kind jordan')
+  expect(rule).toContain("block your work's thread with `--kind jordan` as /board says")
+  expect(rule).not.toContain('cmod board tasks block')
   expect(rule).toContain("Show your progress with the inbox's `progress` tool, never in a reply")
   expect(rule).toContain("inbox progress <key> '<markdown>'")
   expect(rule).not.toContain('mcp__')

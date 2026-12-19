@@ -1,6 +1,6 @@
 # Inbox
 
-The person's Inbox lists every Board thread whose task waits on him. To ask him, block your work's thread as /board says: `cmod board tasks block <id> "<the one question>?" --kind jordan`. His reply in the thread wakes you. Unblock the task once you act on it.
+The person's Inbox lists every Board thread whose task waits on him. To ask him, block your work's thread with `--kind jordan` as /board says. His reply in the thread wakes you. Unblock the task once you act on it.
 
 Post finished work in the work's Board thread, for Jarvis and the project manager. The person receives no reports.
 
