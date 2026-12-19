@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.18.2] - 2026-12-19
+
+### Fixed
+
+- Agents answer only what you asked in their replies, and every session loads less of the progress card's how-to, which now lives only in the `progress` tool.
+
 ## [0.18.1] - 2026-12-19
 
 ### Fixed
