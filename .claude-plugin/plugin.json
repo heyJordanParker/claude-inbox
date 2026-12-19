@@ -1,7 +1,7 @@
 {
   "name": "inbox",
   "displayName": "Inbox",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "description": "One Inbox for every cmod Board thread your Claude Code agents are waiting on you to answer, across every session. Answer, keep unread, snooze, or remove each one from the Sidebar, and keep each session's progress card in the chat.",
   "author": {
     "name": "Jordan Parker",
