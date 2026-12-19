@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.18.1] - 2026-12-19
+
+### Fixed
+
+- Agents ask you the way /board says, so a design waiting on you arrives as the post that holds it, with no reminder to approve.
+
 ## [0.18.0] - 2026-12-18
 
 ### Changed
