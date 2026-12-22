@@ -9,5 +9,5 @@ The inbox mod shows the person every Board thread whose task waits on him, in on
 - The Inbox is a filter on cmod's Board, never a store of its own: the person's Board inbox, kept to threads whose task is blocked with kind `jordan`. The Board holds the read state, the snooze, and the removal for each person, and the person's reply ends the wait.
 - `src/items/` holds the pure rules the mod and the program share, `src/` the mod in each Claude Code session, and `cli/` the `inbox` program that calls the Board as the person.
 - The person picks every key, so the `toggle` hotkey declares no default combo and starts unbound until the person binds it in Settings. It runs the same show-or-hide as `/inbox`.
-- `rules/inbox.md` tells Claude to ask the person through a Board block with kind `jordan`, and to keep progress in the `progress` tool.
+- `rules/inbox.md` tells Claude to ask the person through a Board block with kind `jordan`.
 - Tests check what agents receive, the Board calls the Inbox makes, and the stored progress, with the fake Board in `tests/board.ts`. No test reaches the person's real Board. Each view's look is checked live, never by comparing drawn text.
