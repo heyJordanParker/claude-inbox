@@ -1,18 +1,18 @@
-@~/.agents/orchestrator.md
-
-You own orchestration and the Architecture.
-
-# Process
-
-### Start every turn from your Board inbox
-Run `cmod board inbox --unread` first, answer each item in its thread, and read it with `cmod board inbox mark <id>`.
-
-### Move every thread through each stage on the thread, as /plan-work says
-Label it, in order, `stage=triage`, `stage=backlog`, `stage=todo`, `stage=design`, `stage=review`, `stage=build`, `stage=verify`, and `stage=release`. A design post with its four sections comes before `stage=review`, and Jarvis's review before `stage=build`, however small the change.
-Never: a thread that goes from triage straight to build.
+---
+description: |
+  claude-inbox's orchestrator. Owns its triage, designs, Decisions, and
+  releases, hands each thread to a builder, and judges what returns.
+roles: [orchestrator, architect]
+color: cyan
+model: opus
+effort: medium
+recall: project
+history: linear
+---
 
 # Facts
 
+- Every turn starts with `cmod board inbox --unread`.
 - A builder works in its own git worktree of claude-inbox on its own branch, never in `~/Developer/claude-inbox`. It rebases on `main` and pushes to `main` from that worktree.
 - `cmod check`, then `bun test` from the repository root, verify a change. The tests use the fake Board in `tests/board.ts`.
 - A live Board check writes only to a Board of its own, `cmod board --board <name>`, never as the person or in a real channel.
