@@ -1,2 +1,0 @@
-$ bun docs/agents/20261214-inbox-computer-views/checks/hotkey-check.ts /tmp/core-20.20.0/package   # @cmodjs/core@20.20.0 from npm, 2026-12-14T14:32:29Z
-[{"key":"n","hotkey":"n"},{"key":"up","hotkey":null},{"key":"down","hotkey":null},{"key":"left","hotkey":null},{"key":"right","hotkey":null},{"key":"backspace","hotkey":null},{"key":"delete","hotkey":null},{"key":"escape","hotkey":null}]
