@@ -24,6 +24,17 @@ test('a session sees exactly one inbox tool, progress', async () => {
   expect(mod.shown.tools).toEqual(['progress'])
 })
 
+test("the progress tool's description leaves where progress goes to the shared rules", async () => {
+  const mod = tested()
+  await mod.start()
+
+  const registered = mod.calls.filter(({ call }) => call === 'tool.register').map(({ args }) => args[0] as { name: string; description: string })
+
+  expect(registered.map(({ name }) => name)).toEqual(['progress'])
+  expect(registered[0]?.description).not.toContain('status display')
+  expect(registered[0]?.description).not.toContain('out of your replies')
+})
+
 test('/inbox shows the Inbox view, and hides it again', async () => {
   const mod = tested()
   await mod.start()
@@ -55,12 +66,12 @@ test("a session has no goal or task tools, and Claude Code's checklist tools run
   expect(await mod.raise.beforeToolCall({ name: 'TaskCreate', input: { subject: 'Draw the bar' } })).toBeUndefined()
 })
 
-test('the rule every session loads asks the person through a Board block, keeps progress out of replies, and names the progress tool without a Harness prefix', async () => {
+test('the rule every session loads asks the person through a Board block', async () => {
   const rule = await Bun.file(join(import.meta.dir, '..', 'rules', 'inbox.md')).text()
 
   expect(rule).toContain("block your work's thread with `--kind jordan` as /board says")
   expect(rule).not.toContain('cmod board tasks block')
-  expect(rule).toContain("Show your progress with the inbox's `progress` tool, never in a reply")
+  expect(rule).not.toContain('progress')
   expect(rule).toContain('A reply to the person answers only what he asked.')
   expect(rule).not.toContain('receives no reports')
   expect(rule).not.toContain('{ key, command, interval }')

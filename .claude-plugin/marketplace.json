@@ -10,8 +10,8 @@
       "description": "One Inbox for every cmod Board thread your Claude Code agents are waiting on you to answer, across every session. Answer, keep unread, snooze, or remove each one from the Sidebar, and keep each session's progress card in the chat.",
       "source": {
         "source": "archive",
-        "url": "https://github.com/heyJordanParker/claude-inbox/releases/download/v0.18.1/inbox-0.18.1.zip",
-        "sha256": "9a6e99341e2bd7d6bbefdb34c91cb435f6d6ac056aa1333ad08d5ac7e31321cf"
+        "url": "https://github.com/heyJordanParker/claude-inbox/releases/download/v0.18.2/inbox-0.18.2.zip",
+        "sha256": "ce9eb2a8f5dfa0cd508b87cfd28a1081c30e8120bdb1c5053cab3c1f646894e3"
       }
     },
     {
