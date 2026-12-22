@@ -2,6 +2,12 @@
 
 What changed in each version of inbox, for the people who use it. cmod publish releases the section for the version, and the Updated toast and Settings show it.
 
+## [0.18.3] - 2026-12-22
+
+### Fixed
+
+- Agents no longer get two answers on where to show their progress. The inbox leaves it to your own rules, and the `progress` tool, `/progress`, and past progress cards still work.
+
 ## [0.18.2] - 2026-12-19
 
 ### Fixed
