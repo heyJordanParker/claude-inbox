@@ -61,6 +61,7 @@ test('the rule every session loads asks the person through a Board block, keeps 
   expect(rule).toContain("block your work's thread with `--kind jordan` as /board says")
   expect(rule).not.toContain('cmod board tasks block')
   expect(rule).toContain("Show your progress with the inbox's `progress` tool, never in a reply")
+  expect(rule).toContain('Update it when you start a new part, change the plan, or launch something slow.')
   expect(rule).toContain('A reply to the person answers only what he asked.')
   expect(rule).not.toContain('receives no reports')
   expect(rule).not.toContain('{ key, command, interval }')
