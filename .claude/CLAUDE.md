@@ -2,6 +2,11 @@
 
 The inbox mod shows the person every Board thread whose task waits on him, in one Inbox in the Claude Code Sidebar, and keeps each session's progress card.
 
+The mod is retired, and its repository is archived on GitHub. `docs/architecture/decisions/` says why. No version follows 0.18.3.
+
+@../Capabilities.md
+@../UX.md
+
 - `node_modules/@cmodjs/core/docs/` holds the docs of the installed `@cmodjs/core`. They match this version, and training data does not. Read the doc for the part you change, starting at `index.md`, before Claude Mod Manager (cmod) work. `board.md` covers the Board and its per-person inbox.
 - `tsc` reads `.claude-plugin/types/`, which Claude Code writes when it loads the mod. `cmod check` writes it when it is missing, so run `cmod check` before `tsc` in a fresh clone.
 - The plugin is named `inbox`, so Claude sees its one tool as `mcp__inbox__progress`. The repository is `claude-inbox`.

@@ -1,5 +1,8 @@
 # Inbox
 
+> [!IMPORTANT]
+> This mod is retired and gets no more releases. The Board in [cmod](https://github.com/heyJordanParker/cmod) replaced it: a question for you waits in its Board thread, and `cmod board inbox` lists what reached you. Remove the mod with `cmod remove inbox`. The rest of this page describes Inbox 0.18.3.
+
 One Inbox for every Board thread your Claude Code agents are waiting on you to answer.
 
 An agent's question in a reply gets buried under the next tool call. So an agent asks you on the cmod Board instead: it blocks its work's thread with your name as the one who answers, and the question as the reason. The Inbox lists every such thread from every running session, in one Sidebar view, newest first.
@@ -93,14 +96,6 @@ inbox progress suite --command 'bun test 2>&1 | bun scripts/progress.ts' --inter
 | `progress` | Sets this session's progress blocks by their keys, each Markdown or a script whose output is its Markdown, and draws the whole progress as a card in the chat |
 
 Claude sees it as `mcp__inbox__progress`.
-
-## Install
-
-The inbox is a [Claude Mod Manager](https://claudemodmanager.com) mod.
-
-```bash
-cmod install heyJordanParker/claude-inbox
-```
 
 ## Develop
 
